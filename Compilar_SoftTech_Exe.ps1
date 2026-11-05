@@ -8,11 +8,12 @@
 #   3. Al cerrar la ventana, AUTO-ELIMINA la carpeta temporal de inmediato.
 #   Cero residuos en la computadora del cliente!
 
-$root = "C:\Users\georg\Documents\proyectos\SoftTech"
+$root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $launcherPath = Join-Path $root "SoftTech_Launcher.ps1"
 $iconFile = Join-Path $root "SoftTech_Icon.ico"
 $outputExe = Join-Path $root "SoftTech_Suite.exe"
+$purificadorExe = Join-Path $root "EJECUTABLES\Purificador_Descargas.exe"
 
 # Comprobar si SoftTech_Suite.exe esta en ejecucion / bloqueado
 $isLocked = $false
@@ -53,6 +54,12 @@ foreach ($s in $scripts) {
 if (Test-Path -LiteralPath $iconFile) {
     $embedMap["%TEMP%\SoftTech\SoftTech_Icon.ico"] = $iconFile
     Write-Host "  -> Incrustando Icono Soberano: SoftTech_Icon.ico" -ForegroundColor Cyan
+}
+
+# Incrustar el ejecutable auxiliar Purificador de Descargas si existe
+if (Test-Path -LiteralPath $purificadorExe) {
+    $embedMap["%TEMP%\SoftTech\EJECUTABLES\Purificador_Descargas.exe"] = $purificadorExe
+    Write-Host "  -> Incrustando Binario Centinela: Purificador_Descargas.exe" -ForegroundColor Cyan
 }
 
 Write-Host "`n[*] Invocando PS2EXE para generar ejecutable con icono y privilegios..." -ForegroundColor Cyan

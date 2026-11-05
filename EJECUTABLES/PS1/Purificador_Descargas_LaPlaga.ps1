@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # ❄️ CENTINELA FANTASMA DE DESCARGAS - REINO DE LA PLAGA ❄️
 # ==============================================================================
 
@@ -263,9 +263,17 @@ function Instalar-CentinelaPermanente {
     $scriptParent = Split-Path -Parent $MyInvocation.MyCommand.Definition
     if (-not $scriptParent) { $scriptParent = $PSScriptRoot }
 
-    $origenExe = Join-Path $scriptParent "..\Purificador_Descargas.exe"
-    if (-not (Test-Path -LiteralPath $origenExe)) {
-        $origenExe = "C:\Users\georg\Documents\proyectos\SoftTech\EJECUTABLES\Purificador_Descargas.exe"
+    $candidatos = @(
+        (Join-Path $scriptParent "..\Purificador_Descargas.exe"),
+        (Join-Path $scriptParent "Purificador_Descargas.exe"),
+        "$env:TEMP\SoftTech\EJECUTABLES\Purificador_Descargas.exe"
+    )
+    $origenExe = $null
+    foreach ($cand in $candidatos) {
+        if ($cand -and (Test-Path -LiteralPath $cand)) {
+            $origenExe = (Resolve-Path -LiteralPath $cand).Path
+            break
+        }
     }
 
     if (Test-Path -LiteralPath $origenExe) {

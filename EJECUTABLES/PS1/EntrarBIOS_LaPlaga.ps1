@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # ACCESO DIRECTO AL FIRMWARE UEFI / BIOS - REINO DE LA PLAGA
 # ==============================================================================
 
@@ -97,5 +97,6 @@ if ($confirmacion -match "^[sS]") {
 else {
     Write-Host ""
     Write-Host "Operacion cancelada. Tu sistema permanece en el plano de los vivos." -ForegroundColor DarkGray
-    Start-Sleep -Seconds 2
+    Write-Host ""
+    Read-Host "Presiona Enter para cerrar la consola..."
 }
