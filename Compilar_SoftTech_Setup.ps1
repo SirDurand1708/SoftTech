@@ -1,0 +1,84 @@
+# ==============================================================================
+#   COMPILADOR DE INSTALADOR OFICIAL: SoftTech_Setup.exe
+# ==============================================================================
+
+$root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
+$ps1Dir = Join-Path $root "EJECUTABLES\PS1"
+$installerScript = Join-Path $root "Instalar_SoftTech.ps1"
+$iconFile = Join-Path $root "SoftTech_Icon.ico"
+$outputSetupExe = Join-Path $root "SoftTech_Setup.exe"
+
+Write-Host "==============================================================================" -ForegroundColor Cyan
+Write-Host "       COMPILADOR DE INSTALADOR DE SISTEMA -> SoftTech_Setup.exe              " -ForegroundColor Cyan
+Write-Host "==============================================================================" -ForegroundColor Cyan
+
+if (-not (Get-Command Invoke-ps2exe -ErrorAction SilentlyContinue)) {
+    Write-Host "[X] Error: El modulo PS2EXE no esta cargado en esta sesion." -ForegroundColor Red
+    exit
+}
+
+# Construir mapa de archivos para incrustar en el instalador
+$embedMap = @{}
+
+# Archivos base
+$baseFiles = @(
+    "SoftTech_Suite.exe",
+    "SoftTech_Launcher.ps1",
+    "SoftTech_Launcher.bat",
+    "SoftTech_Icon.ico",
+    "Compilar_SoftTech_Exe.ps1",
+    "Desinstalar_SoftTech.ps1",
+    "README.md"
+)
+
+foreach ($bf in $baseFiles) {
+    $src = Join-Path $root $bf
+    if (Test-Path -LiteralPath $src) {
+        $embedMap["%TEMP%\SoftTech_Setup\$bf"] = $src
+        Write-Host "  -> Incrustando: $bf" -ForegroundColor Gray
+    }
+}
+
+# Incrustar los 42 scripts
+$scripts = Get-ChildItem -Path "$ps1Dir\*.ps1" -File
+foreach ($s in $scripts) {
+    $embedMap["%TEMP%\SoftTech_Setup\EJECUTABLES\PS1\$($s.Name)"] = $s.FullName
+}
+Write-Host "  -> Incrustando 42 scripts en EJECUTABLES\PS1" -ForegroundColor Gray
+
+# Incrustar Purificador_Descargas.exe
+$purificadorExe = Join-Path $root "EJECUTABLES\Purificador_Descargas.exe"
+if (Test-Path -LiteralPath $purificadorExe) {
+    $embedMap["%TEMP%\SoftTech_Setup\EJECUTABLES\Purificador_Descargas.exe"] = $purificadorExe
+    Write-Host "  -> Incrustando: Purificador_Descargas.exe" -ForegroundColor Cyan
+}
+
+$ps2exeParams = @{
+    inputFile   = $installerScript
+    outputFile  = $outputSetupExe
+    embedFiles  = $embedMap
+    title       = "SoftTech Sovereign Suite v4.1 - Instalador de Sistema"
+    description = "Instalador oficial de SoftTech Sovereign Suite para Windows"
+    company     = "SoftTech Solutions"
+    product     = "SoftTech Sovereign Setup"
+    version     = "4.1.0.0"
+    noConsole   = $false
+    requireAdmin= $true
+}
+
+if (Test-Path -LiteralPath $iconFile) {
+    $ps2exeParams["iconFile"] = $iconFile
+}
+
+Write-Host "`n[*] Compilando SoftTech_Setup.exe con PS2EXE..." -ForegroundColor Cyan
+Invoke-ps2exe @ps2exeParams
+
+if (Test-Path -LiteralPath $outputSetupExe) {
+    $tamKB = [math]::Round((Get-Item $outputSetupExe).Length / 1KB, 1)
+    Write-Host "`n==============================================================================" -ForegroundColor Green
+    Write-Host "  INSTALADOR GENERADO CON EXITO: SoftTech_Setup.exe" -ForegroundColor Green
+    Write-Host "==============================================================================" -ForegroundColor Green
+    Write-Host "  Ruta de salida : $outputSetupExe" -ForegroundColor White
+    Write-Host "  Tamano final   : $tamKB KB" -ForegroundColor White
+    Write-Host "==============================================================================" -ForegroundColor Green
+}

@@ -1,31 +1,116 @@
-# SOFTTECH SOVEREIGN v4.0 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.1 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
 ![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-10b981?style=for-the-badge&logo=powershell)
-![Architecture](https://img.shields.io/badge/UI-WPF%20Native%20XAML-6366f1?style=for-the-badge)
+![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-6366f1?style=for-the-badge)
 ![Edicts](https://img.shields.io/badge/Edicts-42%20Tactical%20Tools-ec4899?style=for-the-badge)
-![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20External-eab308?style=for-the-badge)
+![Distribution](https://img.shields.io/badge/Editions-Portable%20%2B%20Setup%20Installer-eab308?style=for-the-badge)
+![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20External-10b981?style=for-the-badge)
 
 ---
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.0** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética oscura de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **42 herramientas avanzadas (edictos)** en una única interfaz gráfica nativa WPF de alta reactividad o en un ejecutable binario autónomo de solo ~500 KB sin dependencias externas.
+**SoftTech Sovereign v4.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **42 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
+
+Ofrece dos modalidades oficiales de distribución:
+1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~558 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta en memoria/temporal y al cerrarse auto-elimina cualquier residuo sin dejar huellas.
+2. **Edición Instalable de Sistema (`SoftTech_Setup.exe` / `Instalar_SoftTech.ps1`)**: Instalador permanente que despliega el arsenal en `Program Files` o `LocalAppData`, genera accesos directos en Menú Inicio y Escritorio con el icono soberano oficial (`SoftTech_Icon.ico`), y se registra formalmente en *Agregar o quitar programas* de Windows con desinstalador limpio (`Desinstalar_SoftTech.ps1`).
 
 ---
 
-## 🛡️ Características Principales
+## 🛡️ Arquitectura Split-Console Sovereign
 
-- **Zero Dependencias**: Se ejecuta directamente en cualquier instalación estándar de Windows 10 o Windows 11 sin necesidad de instalar .NET SDK, módulos de PowerShell externos o runtimes pesados.
-- **Cero Mojibake (100% Blindado)**: Código fuente estructurado en 7-bit ASCII estricto con decodificación dinámica en memoria y entidades XML nativas en XAML. Garantiza que ningún carácter o tilde se corrompa sin importar la versión o codificación regional del sistema operativo cliente.
-- **Modo AnyDesk / Remoto Ultraliviano**: Solo basta copiar `SoftTech_Suite.exe` al escritorio del cliente vía AnyDesk o USB. Al cerrar la ventana, la suite elimina automáticamente cualquier rastro o archivo temporal generado en `%TEMP%`.
-- **Telemetría en Tiempo Real**: Monitor de hardware integrado en la cabecera (CPU, memoria RAM utilizada/total, espacio libre en almacenamiento C:, versión exacta de compilación del Kernel y verificación de conexión WAN activa con baja latencia).
-- **Control de Privilegios UAC**: Detección inteligente de elevación. Si se inicia como usuario estándar, muestra la advertencia y habilita el botón de elevación inmediata con 1 clic (`RunAs`).
+La interfaz abandona el mosaico disperso de tarjetas para adoptar un diseño de cabina de control profesional dividido en dos zonas reactivas:
+
+- **Panel Maestro Izquierdo (~410px)**:
+  - Buscador reactivo en tiempo real con atajo `Ctrl + F`.
+  - Píldoras de filtrado por categoría (Todos, Automatización, Diagnóstico, Cirugía, Limpieza, Redes, Utilidades).
+  - Listado compacto de alta densidad (12-14 edictos visibles simultáneamente sin scroll) con código numérico, nombre, descripción concisa e indicador de nivel de riesgo (`SEGURO`, `ATENCIÓN`, `CRÍTICO`).
+  - Navegación fluida por teclado (flechas `Arriba` / `Abajo`, `Enter` para ejecutar, `Esc` para limpiar búsqueda).
+
+- **Inspector Maestro Derecho (Zona de Análisis Contextual)**:
+  - Tarjeta de detalle profundo del edicto seleccionado.
+  - Indicador visual de riesgo y credenciales UAC requeridas.
+  - Descripción técnica ampliada y ruta física del script ejecutable.
+  - **Gauge de Telemetría Contextual en Vivo**: Muestra instantáneamente el estado del recurso del sistema afectado antes del disparo (uso de CPU, memoria RAM disponible, espacio libre en C:, conectividad de red y versión del SO).
+  - Botón de disparo con iluminación cian de alta potencia y acelerador por tecla `Enter`.
+
+- **Telemetría de Cabecera**:
+  - Monitor en vivo de CPU, RAM, Disco C:, versión del Kernel y ping de conectividad.
+  - Detección automática de privilegios de Administrador con botón de elevación en 1 clic.
 
 ---
 
-## 🏛️ Los 42 Edictos Tácticos (Módulos)
+## 📦 Estructura del Repositorio
+
+```
+SoftTech/
+│
+├── SoftTech_Suite.exe               # Versión Portable Standalone (Todo en 1 binario)
+├── SoftTech_Setup.exe               # Instalador Oficial para Windows
+├── SoftTech_Launcher.ps1            # Interfaz gráfica Split-Console Sovereign (WPF)
+├── SoftTech_Launcher.bat            # Lanzador rápido con auto-elevación UAC
+├── SoftTech_Icon.ico                # Icono soberano multi-resolución (16px a 256px)
+│
+├── Instalar_SoftTech.ps1            # Script de instalación permanente en el sistema
+├── Desinstalar_SoftTech.ps1         # Desinstalador limpio con purga total de residuos
+├── Compilar_SoftTech_Exe.ps1        # Compilador a binario portable único (.EXE)
+├── Compilar_SoftTech_Setup.ps1      # Compilador de instalador de sistema (.EXE)
+│
+├── EJECUTABLES/
+│   ├── Purificador_Descargas.exe    # Binario centinela de organización en segundo plano
+│   └── PS1/                         # Cripta de los 42 scripts tácticos de la suite
+│       ├── AnalizadorBSOD_LaPlaga.ps1
+│       ├── AuditorConexiones_LaPlaga.ps1
+│       ├── AuditoriaBateria_LaPlaga.ps1
+│       ├── AuditoriaSuministros_LaPlaga.ps1
+│       ├── AuditoriaWiFi_LaPlaga.ps1
+│       ├── BlindajeRestauracion_LaPlaga.ps1
+│       ├── CongeladorWindowsUpdate_LaPlaga.ps1
+│       ├── ConmutadorDNS_LaPlaga.ps1
+│       ├── CopiaRescate_LaPlaga.ps1
+│       ├── DesbloqueadorArchivos_LaPlaga.ps1
+│       ├── EntrarBIOS_LaPlaga.ps1
+│       ├── ExorcismoUSB_LaPlaga.ps1
+│       ├── ExtractorLicenciaOEM_LaPlaga.ps1
+│       ├── GenerarInforme_LaPlaga.ps1
+│       ├── GestorCuentas_LaPlaga.ps1
+│       ├── InstaladorEsencial_LaPlaga.ps1
+│       ├── InvocadorDrivers_LaPlaga.ps1
+│       ├── InvocadorGodMode_LaPlaga.ps1
+│       ├── InvocadorMAS_LaPlaga.ps1
+│       ├── Invocar_Titus_LaPlaga.ps1
+│       ├── LiberadorHibernacion_LaPlaga.ps1
+│       ├── LimpiarPC_LaPlaga.ps1
+│       ├── MantenimientoExpres_LaPlaga.ps1
+│       ├── MaximoRendimiento_LaPlaga.ps1
+│       ├── MenuContextualClasico_LaPlaga.ps1
+│       ├── ModeloEquipo_LaPlaga.ps1
+│       ├── OraculoHardware_LaPlaga.ps1
+│       ├── ProbadorPerifericos_LaPlaga.ps1
+│       ├── PurgaBloatware_LaPlaga.ps1
+│       ├── Purgar_OneDrive_LaPlaga.ps1
+│       ├── PurgaUniversalOffice_LaPlaga.ps1
+│       ├── PurgaVirusProfunda_LaPlaga.ps1
+│       ├── PurificadorHosts_LaPlaga.ps1
+│       ├── Purificador_Descargas_LaPlaga.ps1
+│       ├── RepararBarraTareas_LaPlaga.ps1
+│       ├── RepararConexion_LaPlaga.ps1
+│       ├── RepararSpoolerImpresion_LaPlaga.ps1
+│       ├── RepararTiendaAppX_LaPlaga.ps1
+│       ├── RepararWindowsUpdate_LaPlaga.ps1
+│       ├── RepararWindows_LaPlaga.ps1
+│       ├── SemaforoDiscos_LaPlaga.ps1
+│       └── TestEstresTermico_LaPlaga.ps1
+│
+└── README.md                        # Documentación técnica maestra del proyecto
+```
+
+---
+
+## 🔮 Los 42 Edictos Tácticos (Módulos)
 
 ### 1. ⚡ Automatización & Comandos Milagrosos (3 Edictos)
 | Edicto | Archivo | Descripción |
@@ -34,7 +119,7 @@
 | **Blindaje Inmediato (Restore Point)** | `BlindajeRestauracion_LaPlaga.ps1` | Crea un punto de restauración del sistema con sello de tiempo forense antes de cualquier intervención crítica. |
 | **Generador de Acta Técnica / Certificado** | `GenerarInforme_LaPlaga.ps1` | Genera un informe estético HTML/PDF con la auditoría completa del trabajo realizado listo para entregar al cliente. |
 
-### 2. 🔮 Oráculo & Diagnóstico Forense (11 Edictos)
+### 2. 🔍 Oráculo & Diagnóstico Forense (11 Edictos)
 | Edicto | Archivo | Descripción |
 | :--- | :--- | :--- |
 | **Oráculo de Hardware y Componentes** | `OraculoHardware_LaPlaga.ps1` | Radiografía integral de placa madre, slots RAM libres, socket CPU, GPU, buses PCIe y estado térmico. |
@@ -49,7 +134,7 @@
 | **Bóveda de Licencia OEM/BIOS** | `ExtractorLicenciaOEM_LaPlaga.ps1` | Extrae de las tablas MSDM en UEFI la clave genuina original de fábrica y permite activar Windows en 1 clic. |
 | **Auditor de Conexiones Activas** | `AuditorConexiones_LaPlaga.ps1` | Vigilancia forense de puertos TCP/UDP abiertos y sockets activos con resolución inmediata de PID ejecutable. |
 
-### 3. ⚔️ Cirugía del Kernel & Reparación (10 Edictos)
+### 3. 🛠️ Cirugía del Kernel & Reparación (10 Edictos)
 | Edicto | Archivo | Descripción |
 | :--- | :--- | :--- |
 | **Sanación Profunda de Windows** | `RepararWindows_LaPlaga.ps1` | DISM ScanHealth / RestoreHealth, comprobación SFC /scannow, reseteo de componentes de red y chequeo NTFS. |
@@ -58,69 +143,68 @@
 | **Máximo Rendimiento Rúnico** | `MaximoRendimiento_LaPlaga.ps1` | Desbloquea el plan oculto *Ultimate Performance*, anula stuttering, fija CPU al 100% y anula suspensión USB. |
 | **Reparar Barra y Menú Inicio** | `RepararBarraTareas_LaPlaga.ps1` | Cirugía al Explorer y ShellExperienceHost: re-registro AppX del Shell, purga de caché de iconos y reinicio limpio. |
 | **DNS Gaming Ultra-Rápidas** | `ConmutadorDNS_LaPlaga.ps1` | Aplica servidores DNS de baja latencia con ping ultra-rápido (Cloudflare 1.1.1.1, Google 8.8.8.8, Quad9 9.9.9.9). |
-| **Reseteo Total de Windows Update** | `RepararWindowsUpdate_LaPlaga.ps1` | Detiene wuauserv/BITS, purga `SoftwareDistribution` y `Catroot2`, re-registra DLLs de actualización y limpia cola. |
-| **Purga de Cola de Impresión Bloqueada** | `RepararSpoolerImpresion_LaPlaga.ps1` | Detiene Spooler, elimina archivos `.SHD` y `.SPL` atascados en `System32\spool\PRINTERS` y reactiva el servicio. |
-| **Sanador de Microsoft Store y AppX** | `RepararTiendaAppX_LaPlaga.ps1` | Ejecuta WSReset, registra de nuevo todos los manifiestos AppX corruptos y restaura la tienda nativa. |
-| **Desbloqueador de Archivos en Uso** | `DesbloqueadorArchivos_LaPlaga.ps1` | Identifica qué proceso tiene bloqueado un archivo o carpeta mediante RestartManager y fuerza su liberación. |
+| **Resurrección Windows Update** | `RepararWindowsUpdate_LaPlaga.ps1` | Detención de servicios wuauserv/bits, purga total de `SoftwareDistribution` y re-registro completo de librerías DLL. |
+| **Restaurar Spooler de Impresión** | `RepararSpoolerImpresion_LaPlaga.ps1` | Purga forzada de la cola trabada `System32\spool\PRINTERS` y reactivación automática del servicio spooler. |
+| **Reparación Microsoft Store / AppX** | `RepararTiendaAppX_LaPlaga.ps1` | Re-registro universal masivo de todos los paquetes AppX y reseteo del catálogo WSReset. |
+| **Menú Clásico Windows 11** | `MenuContextualClasico_LaPlaga.ps1` | Restaura el menú contextual clásico de Windows 10 en Windows 11 sin recortes ("Mostrar más opciones"). |
 
-### 4. 🧹 Exorcismo, Limpieza & Respaldo (8 Edictos)
+### 4. 🧹 Limpieza & Exorcismo de Residuos (7 Edictos)
 | Edicto | Archivo | Descripción |
 | :--- | :--- | :--- |
-| **Purga Profunda de Basura y Caché** | `LimpiarPC_LaPlaga.ps1` | Erradica temporales del sistema y de usuarios, volcados de memoria, logs obsoletos y archivos residuales. |
-| **Rescate Exprés de Perfiles de Usuario** | `CopiaRescate_LaPlaga.ps1` | Respaldo en 1 clic de Escritorio, Documentos, Descargas, Fotos, Videos y marcadores de Chrome/Edge a USB. |
-| **Purga Universal de Malware y Mineros** | `PurgaVirusProfunda_LaPlaga.ps1` | Rastreo forense en `%APPDATA%`, tareas programadas dudosas, entradas RUN en el Registro y puertos de minería. |
-| **Inmunizador y Vacunador USB** | `ExorcismoUSB_LaPlaga.ps1` | Erradica accesos directos maliciosos (.lnk) en memorias USB, desoculta carpetas legítimas y bloquea Autorun. |
-| **Centinela Purificador de Descargas** | `Purificador_Descargas_LaPlaga.ps1` | Servicio centinela en segundo plano que vigila Descargas y clasifica automáticamente instaladores, zips e imágenes. |
-| **Restaurador de Archivo Hosts** | `PurificadorHosts_LaPlaga.ps1` | Desinfecta secuestros de DNS en `C:\Windows\System32\drivers\etc\hosts` y restaura la plantilla pura de fábrica. |
-| **Liberador de Espacio por Hibernación** | `LiberadorHibernacion_LaPlaga.ps1` | Elimina o comprime el archivo `hiberfil.sys` recuperando de 8 GB a 32 GB inmediatos en la unidad C:. |
-| **Congelador Táctico de Actualizaciones** | `CongeladorWindowsUpdate_LaPlaga.ps1` | Pausa selectivamente Windows Update por 30 a 365 días en máquinas de clientes con hardware crítico o drivers delicados. |
+| **Limpieza Profunda de Temporales** | `LimpiarPC_LaPlaga.ps1` | Purgado profundo de `%TEMP%`, `Prefetch`, volcados de error, papeleras de reciclaje y cachés de navegadores. |
+| **Desbloqueador de Archivos en Uso** | `DesbloqueadorArchivos_LaPlaga.ps1` | Identifica qué proceso tiene secuestrado un archivo o carpeta, cierra el bloqueo y permite borrarlo. |
+| **Purga de Bloatware de Fábrica** | `PurgaBloatware_LaPlaga.ps1` | Remoción limpia de software basura preinstalado (Candy Crush, Xbox Game Bar, telemetría y apps innecesarias). |
+| **Purga Universal de Microsoft Office** | `PurgaUniversalOffice_LaPlaga.ps1` | Erradicación forzada de cualquier versión instalada o corrupta de Office (Click-to-Run / MSI) con purga de licencias. |
+| **Purgar OneDrive y Respaldar** | `Purgar_OneDrive_LaPlaga.ps1` | Desvincula OneDrive, restaura las rutas locales del usuario (Documentos, Escritorio, Imágenes) y remueve el binario. |
+| **Liberador de Espacio Hibernación** | `LiberadorHibernacion_LaPlaga.ps1` | Deshabilita o compacta `hiberfil.sys`, liberando inmediatamente entre 8 GB y 32 GB de espacio en SSD/C:. |
+| **Centinela Fantasma de Descargas** | `Purificador_Descargas_LaPlaga.ps1` | Servicio que renombra descargas con formato estándar ISO cronológico y elimina inmundicias en tiempo real. |
 
-### 5. 🧪 Purga, Debloat & Software Esencial (10 Edictos)
+### 5. 🛡️ Desinfección, Seguridad & Redes (5 Edictos)
 | Edicto | Archivo | Descripción |
 | :--- | :--- | :--- |
-| **Invocador de Activación MAS** | `InvocadorMAS_LaPlaga.ps1` | Lanzador del script de activación legítima HWID / KMS38 (Microsoft Activation Scripts) libre de virus. |
-| **Caja de Herramientas Chris Titus** | `Invocar_Titus_LaPlaga.ps1` | Despliega la utilidad táctica `ctt` (Chris Titus Tech Windows Utility) para tweaks avanzados del sistema operativo. |
-| **Erradicador Total de OneDrive** | `Purgar_OneDrive_LaPlaga.ps1` | Desinstalación profunda de OneDrive, remoción del árbol en el Explorador y detención de sincronizaciones indeseadas. |
-| **Desinstalador Quirúrgico de Office** | `PurgaUniversalOffice_LaPlaga.ps1` | Limpieza nuclear de restos de Office (2013-2024 / 365), licencias residuales vNext y entradas de registro obsoletas. |
-| **Gestor Maestro de Cuentas y Contraseñas** | `GestorCuentas_LaPlaga.ps1` | Quita claves locales, configura AutoLogon sin contraseña, resetea PIN / Windows Hello o activa el Administrador raíz. |
-| **Instalador Básicos Post-Formateo** | `InstaladorEsencial_LaPlaga.ps1` | Instalación masiva silenciosa de Chrome, 7-Zip, VLC, Adobe Reader, AnyDesk y Runtimes en un clic vía Winget. |
-| **Debloat Windows 10/11** | `PurgaBloatware_LaPlaga.ps1` | Erradica apps preinstaladas (Candy Crush, TikTok, etc.), telemetría DiagTrack y búsquedas de Bing en el menú Inicio. |
-| **Menú Contextual Clásico Win11** | `MenuContextualClasico_LaPlaga.ps1` | Elimina "Mostrar más opciones" de Windows 11 y devuelve el menú clásico de Windows 10 al instante sin reiniciar. |
-| **Invocador de God Mode** | `InvocadorGodMode_LaPlaga.ps1` | Despliega en el Escritorio la carpeta maestra con GUID especial con los 200+ controles avanzados de Windows. |
-| **Probador Express de Periféricos** | `ProbadorPerifericos_LaPlaga.ps1` | Certificación de entrega: detector de píxeles muertos RGB fullscreen, barrido estéreo de audio y test de teclado. |
+| **Purga de Virus Profunda** | `PurgaVirusProfunda_LaPlaga.ps1` | Análisis y purga de persistencias maliciosas en Registro (Run/RunOnce), tareas programadas y carpetas Startup. |
+| **Exorcismo de Memorias USB** | `ExorcismoUSB_LaPlaga.ps1` | Revela archivos ocultos por troyanos de acceso directo (.lnk), elimina ejecutables maliciosos y vacuna la raíz. |
+| **Purificador de Archivo Hosts** | `PurificadorHosts_LaPlaga.ps1` | Restaura `hosts` original de Windows, eliminando redirecciones maliciosas inyectadas por malware o cracks. |
+| **Congelador de Windows Update** | `CongeladorWindowsUpdate_LaPlaga.ps1` | Pausa o deshabilita Windows Update indefinidamente para evitar reinicios forzados en servidores o puestos críticos. |
+| **Gestor Forense de Cuentas Locales** | `GestorCuentas_LaPlaga.ps1` | Creación de cuentas de emergencia, reseteo de contraseñas olvidadas y habilitación del Administrador nativo. |
+
+### 6. 🚀 Periféricos, Invocadores & Scripts Clave (6 Edictos)
+| Edicto | Archivo | Descripción |
+| :--- | :--- | :--- |
+| **Probador Integral de Teclado y Audio** | `ProbadorPerifericos_LaPlaga.ps1` | Herramienta interactiva para verificar pulsación de teclas, respuesta de mouse, prueba estéreo y micrófono. |
+| **Copia de Rescate de Emergencia** | `CopiaRescate_LaPlaga.ps1` | Respaldo selectivo ultrarrápido de carpetas de usuario (Escritorio, Documentos, Fotos, etc.) a disco externo. |
+| **Instalador de Software Esencial** | `InstaladorEsencial_LaPlaga.ps1` | Despliegue automatizado vía Winget de Chrome, 7-Zip, VLC, AnyDesk, LibreOffice y herramientas técnicas. |
+| **Invocador de Chris Titus Tool** | `Invocar_Titus_LaPlaga.ps1` | Descarga y ejecuta en memoria el reconocido toolkit de optimización de Chris Titus Tech (`winutil`). |
+| **Invocador de MAS (Microsoft Activation Scripts)** | `InvocadorMAS_LaPlaga.ps1` | Acceso directo al orquestador oficial abierto de activación de Windows y Office vía HWID/KMS38. |
+| **Invocador de Modo Dios (GodMode)** | `InvocadorGodMode_LaPlaga.ps1` | Crea en el Escritorio la carpeta maestra con acceso directo a las 200+ opciones del Panel de Control de Windows. |
 
 ---
 
-## 🚀 Cómo Usar y Compilar
+## 🚀 Guía de Uso Rápido
 
-### Opción 1: Ejecución Directa (PowerShell)
-Puedes ejecutar directamente el script orquestador:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\SoftTech_Launcher.ps1
-```
-O simplemente hacer doble clic en `SoftTech_Launcher.bat`.
+### Modalidad 1: Asistencia Remota o USB (Portable)
+1. Copia `SoftTech_Suite.exe` en el Escritorio del equipo cliente o ejecútalo directamente desde una memoria USB.
+2. Haz doble clic en `SoftTech_Suite.exe` (solicitará privilegios de Administrador UAC).
+3. Utiliza el buscador o las categorías para seleccionar el edicto deseado, revisa la telemetría en el inspector derecho y pulsa **Invocar Edicto** o presiona `Enter`.
+4. Al cerrar la ventana, la aplicación limpiará automáticamente todos los archivos temporales generados en `%TEMP%\SoftTech`.
 
-### Opción 2: Compilar en Ejecutable Único (.EXE)
-El repositorio incluye el compilador automatizado `Compilar_SoftTech_Exe.ps1` que utiliza PS2EXE para empaquetar los 42 scripts, el launcher y el icono `SoftTech_Icon.ico` en un único binario portátil:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Compilar_SoftTech_Exe.ps1
-```
-Resultado: `SoftTech_Suite.exe` (~500 KB, listo para llevar en USB o enviar a clientes por AnyDesk).
+### Modalidad 2: Instalación Permanente en el Taller / Puesto Técnico
+1. Ejecuta `SoftTech_Setup.exe` (o ejecuta `Instalar_SoftTech.ps1` desde PowerShell como Administrador).
+2. El instalador copiará toda la suite a `C:\Program Files\SoftTech`, generará accesos directos en el **Menú Inicio** y en el **Escritorio** con el icono oficial, y registrará la aplicación en *Configuración > Aplicaciones > Aplicaciones instaladas*.
+3. Para desinstalarla por completo en cualquier momento, usa *Desinstalar* desde Windows o ejecuta `Desinstalar_SoftTech.ps1`.
 
 ---
 
-## ⌨️ Atajos de Teclado Rúnicos
+## ⚙️ Requisitos Técnicos
 
-| Atajo | Acción |
-| :--- | :--- |
-| `Ctrl + F` | Enfocar inmediatamente la barra de búsqueda táctica. |
-| `Esc` | Limpiar el texto de búsqueda o volver a la vista general *"Todos los Edictos"*. |
-| `F5` | Refrescar cuadrícula de tarjetas, estado de red WAN y cálculo de simetría. |
+- **Sistema Operativo**: Windows 10 (1809 o superior) / Windows 11 (todas las ediciones: Home, Pro, Enterprise, LTSC).
+- **Consola**: PowerShell 5.1 (incluido de fábrica en Windows) o PowerShell 7+.
+- **Arquitectura**: x86 / x64 / ARM64.
+- **Permisos**: Privilegios de Administrador recomendados para operaciones que modifican el Kernel o registros del sistema.
 
 ---
 
-## 📄 Licencia
+## 📜 Licencia & Créditos
 
-Desarrollado para propósitos técnicos independientes y optimización avanzada de sistemas Windows.  
-**Autor:** SirDurand1708  
-**Edición:** Sovereign v4.0 // La Plaga Edition
+Desarrollado para la comunidad de técnicos y especialistas de soporte por **SoftTech Solutions** // SirDurand1708.  
+*La Plaga Edition* — Diseñado para ser rápido, certero y soberano.

@@ -69,13 +69,13 @@ Write-Host "  Plataforma UEFI GPT validada con exito." -ForegroundColor Green
 Write-Host "  La sentencia hacia la BIOS esta lista para ser ejecutada." -ForegroundColor Yellow
 Write-Host ""
 
-$confirmacion = Read-Host "¿Deseas ejecutar el reinicio forzado a la BIOS en este instante? (S/N)"
+$confirmacion = Read-Host "Deseas ejecutar el reinicio forzado a la BIOS en este instante? (S/N)"
 
 if ($confirmacion -match "^[sS]") {
     Write-Host ""
     Write-Host "  [1/2] Vaciando buffers de disco y cerrando subprocesos..." -ForegroundColor Cyan
     
-    # Sincronización preventiva del kernel antes de forzar apagado
+    # Sincronizacion preventiva del kernel antes de forzar apagado
     [System.GC]::Collect()
     [System.GC]::WaitForPendingFinalizers()
     
@@ -89,7 +89,7 @@ if ($confirmacion -match "^[sS]") {
     if ($procesoReinicio.ExitCode -ne 0) {
         Write-Host ""
         Write-Host "  [FALLO DE FIRMWARE OEM]: La placa madre no acepto la bandera directa /fw." -ForegroundColor Red
-        Write-Host "  Desviando hacia el Menú de Recuperación Avanzada (UEFI Settings)..." -ForegroundColor Yellow
+        Write-Host "  Desviando hacia el Menu de Recuperacion Avanzada (UEFI Settings)..." -ForegroundColor Yellow
         Start-Sleep -Seconds 1
         & shutdown.exe /r /o /f /t 0
     }

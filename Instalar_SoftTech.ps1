@@ -1,0 +1,157 @@
+# ==============================================================================
+#   SOFTTECH SOVEREIGN SUITE - INSTALADOR OFICIAL DE SISTEMA
+# ==============================================================================
+
+try {
+    if ([System.Console]::Title) {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        $OutputEncoding = [System.Text.Encoding]::UTF8
+    }
+} catch {}
+
+$Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - INSTALADOR DE SISTEMA"
+Clear-Host
+
+Write-Host "==============================================================================" -ForegroundColor Cyan
+Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.1 // LA PLAGA             " -ForegroundColor Cyan
+Write-Host "==============================================================================" -ForegroundColor Cyan
+Write-Host "Iniciando despliegue de instalacion permanente en el sistema operativo..." -ForegroundColor DarkGray
+Write-Host ""
+
+# 1. Comprobacion de Privilegios Administrativos
+$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
+$isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+$sourceDir = if (Test-Path "$env:TEMP\SoftTech_Setup") {
+    "$env:TEMP\SoftTech_Setup"
+} elseif ($PSScriptRoot) {
+    $PSScriptRoot
+} elseif ($PSCommandPath) {
+    Split-Path -Parent $PSCommandPath
+} else {
+    (Get-Location).Path
+}
+
+# Definir ruta de instalacion segun nivel de privilegios
+if ($isAdmin) {
+    $installDir = Join-Path $env:ProgramFiles "SoftTech"
+    $startMenuDir = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\SoftTech"
+    $uninstallReg = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftTech"
+    Write-Host "  -> Nivel: Administrador (Instalacion para todos los usuarios)" -ForegroundColor Green
+} else {
+    $installDir = Join-Path $env:LOCALAPPDATA "SoftTech"
+    $startMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\SoftTech"
+    $uninstallReg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftTech"
+    Write-Host "  -> Nivel: Usuario Local (Instalacion en perfil de usuario)" -ForegroundColor Yellow
+}
+
+Write-Host "  -> Directorio de destino: $installDir" -ForegroundColor Cyan
+
+# 2. Creacion de Carpetas
+if (-not (Test-Path -LiteralPath $installDir)) {
+    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+}
+if (-not (Test-Path -LiteralPath $startMenuDir)) {
+    New-Item -ItemType Directory -Path $startMenuDir -Force | Out-Null
+}
+
+# 3. Copiado de Archivos del Arsenal
+Write-Host "`n[*] Desplegando archivos del arsenal..." -ForegroundColor Cyan
+
+$filesToCopy = @(
+    "SoftTech_Suite.exe",
+    "SoftTech_Launcher.ps1",
+    "SoftTech_Launcher.bat",
+    "SoftTech_Icon.ico",
+    "Compilar_SoftTech_Exe.ps1",
+    "Desinstalar_SoftTech.ps1",
+    "README.md"
+)
+
+foreach ($f in $filesToCopy) {
+    $src = Join-Path $sourceDir $f
+    if (Test-Path -LiteralPath $src) {
+        Copy-Item -LiteralPath $src -Destination (Join-Path $installDir $f) -Force
+        Write-Host "  [OK] Copiado: $f" -ForegroundColor DarkCyan
+    }
+}
+
+# Copiar directorio de ejecutables
+$srcEjs = Join-Path $sourceDir "EJECUTABLES"
+if (Test-Path -LiteralPath $srcEjs) {
+    Copy-Item -Path $srcEjs -Destination $installDir -Recurse -Force
+    Write-Host "  [OK] Desplegada cripta de 42 herramientas en EJECUTABLES\PS1" -ForegroundColor Green
+}
+
+# 4. Creacion de Accesos Directos (Start Menu y Escritorio)
+Write-Host "`n[*] Forjando accesos directos con icono soberano..." -ForegroundColor Cyan
+
+$wshShell = New-Object -ComObject WScript.Shell
+$targetExe = Join-Path $installDir "SoftTech_Suite.exe"
+if (-not (Test-Path -LiteralPath $targetExe)) {
+    $targetExe = Join-Path $installDir "SoftTech_Launcher.bat"
+}
+$targetIco = Join-Path $installDir "SoftTech_Icon.ico"
+
+# Acceso directo en Menu Inicio
+$startLnkPath = Join-Path $startMenuDir "SoftTech Sovereign Suite.lnk"
+$startLnk = $wshShell.CreateShortcut($startLnkPath)
+$startLnk.TargetPath = $targetExe
+$startLnk.WorkingDirectory = $installDir
+$startLnk.Description = "Suite Tecnica Soberana de Diagnostico y Cirugia del Kernel"
+if (Test-Path -LiteralPath $targetIco) {
+    $startLnk.IconLocation = "$targetIco,0"
+}
+$startLnk.Save()
+Write-Host "  [OK] Acceso directo en Menu Inicio forjado." -ForegroundColor Green
+
+# Acceso directo en Escritorio
+$desktopDir = [Environment]::GetFolderPath("Desktop")
+$desktopLnkPath = Join-Path $desktopDir "SoftTech Sovereign Suite.lnk"
+$desktopLnk = $wshShell.CreateShortcut($desktopLnkPath)
+$desktopLnk.TargetPath = $targetExe
+$desktopLnk.WorkingDirectory = $installDir
+$desktopLnk.Description = "Suite Tecnica Soberana de Diagnostico y Cirugia del Kernel"
+if (Test-Path -LiteralPath $targetIco) {
+    $desktopLnk.IconLocation = "$targetIco,0"
+}
+$desktopLnk.Save()
+Write-Host "  [OK] Acceso directo en Escritorio forjado." -ForegroundColor Green
+
+# 5. Registro en Windows (Panel de Control / Aplicaciones y Caracteristicas)
+Write-Host "`n[*] Registrando en el Registro de Windows (Panel de Control)..." -ForegroundColor Cyan
+
+try {
+    if (-not (Test-Path -LiteralPath $uninstallReg)) {
+        New-Item -Path $uninstallReg -Force | Out-Null
+    }
+    
+    $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
+    $uninstCmd = "powershell.exe -ExecutionPolicy Bypass -File `"$uninstScript`""
+    
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.1 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.1.0" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
+    Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force
+    if (Test-Path -LiteralPath $targetIco) {
+        Set-ItemProperty -Path $uninstallReg -Name "DisplayIcon" -Value "$targetIco,0" -Force
+    }
+    Write-Host "  [OK] Suite registrada en Programas y Caracteristicas de Windows." -ForegroundColor Green
+} catch {
+    Write-Host "  [!] Advertencia: No se pudo escribir en el registro de desinstalacion: $($_.Exception.Message)" -ForegroundColor Yellow
+}
+
+Write-Host "`n==============================================================================" -ForegroundColor Green
+Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.1            " -ForegroundColor Green
+Write-Host "==============================================================================" -ForegroundColor Green
+Write-Host "  Ubicacion: $installDir" -ForegroundColor White
+Write-Host "  Accesos  : Menu Inicio y Escritorio con icono oficial." -ForegroundColor White
+Write-Host "==============================================================================" -ForegroundColor Green
+Write-Host ""
+
+$lanzar = Read-Host "Deseas iniciar SoftTech Sovereign Suite ahora mismo? (S/N)"
+if ($lanzar -match "^[sSyY]") {
+    Start-Process -FilePath $targetExe
+}

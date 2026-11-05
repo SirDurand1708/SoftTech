@@ -1,5 +1,5 @@
 # ==============================================================================
-# ❄️ CENTINELA FANTASMA DE DESCARGAS - REINO DE LA PLAGA ❄️
+#    CENTINELA FANTASMA DE DESCARGAS - REINO DE LA PLAGA   
 # ==============================================================================
 
 param(
@@ -16,10 +16,10 @@ try {
     }
 } catch {}
 
-$Host.UI.RawUI.WindowTitle = "❄️ PURIFICADOR Y CENTINELA DE DESCARGAS - LA PLAGA ❄️"
+$Host.UI.RawUI.WindowTitle = "   PURIFICADOR Y CENTINELA DE DESCARGAS - LA PLAGA   "
 Clear-Host
 
-# 1. Obtención certera de la carpeta Descargas (incluso si fue redirigida)
+# 1. Obtencion certera de la carpeta Descargas (incluso si fue redirigida)
 $CarpetaDescargas = $null
 try {
     $shellApp = New-Object -ComObject Shell.Application
@@ -31,7 +31,7 @@ if (-not $CarpetaDescargas -or -not (Test-Path -LiteralPath $CarpetaDescargas)) 
 }
 
 if (-not (Test-Path -LiteralPath $CarpetaDescargas)) {
-    Write-Host "❌ Error: No se localizó la carpeta de Descargas del usuario." -ForegroundColor Red
+    Write-Host "  Error: No se localizo la carpeta de Descargas del usuario." -ForegroundColor Red
     exit
 }
 
@@ -41,7 +41,7 @@ $global:ExtensionesIgnoradas = @(
     ".partial", ".!ut", ".torrent"
 )
 
-# 3. Función de Normalización y Renombrado
+# 3. Funcion de Normalizacion y Renombrado
 function global:Normalizar-NombreArchivo {
     param (
         [Parameter(Mandatory=$true)][System.IO.FileInfo]$Archivo
@@ -54,7 +54,7 @@ function global:Normalizar-NombreArchivo {
     $extension  = $Archivo.Extension.ToLower()
     $nombrePuro = [System.IO.Path]::GetFileNameWithoutExtension($Archivo.Name)
 
-    # Limpieza de inmundicias y normalización
+    # Limpieza de inmundicias y normalizacion
     $limpio = $nombrePuro -replace '%20', ' '
     $limpio = $limpio -replace '[_]+', ' '
     $limpio = $limpio -replace '\s*\(\d+\)$', ''
@@ -65,7 +65,7 @@ function global:Normalizar-NombreArchivo {
         $limpio = "Descarga"
     }
 
-    # Inyección cronológica ISO (AAAA-MM-DD)
+    # Inyeccion cronologica ISO (AAAA-MM-DD)
     $fechaPrefijo = $Archivo.LastWriteTime.ToString("yyyy-MM-dd")
     if ($limpio -notmatch '^\d{4}-\d{2}-\d{2}') {
         $nombreFinal = "$fechaPrefijo-$limpio$extension"
@@ -100,7 +100,7 @@ function global:Normalizar-NombreArchivo {
     }
 }
 
-# 4. Función de Rastreo de Instalaciones Activas del Centinela
+# 4. Funcion de Rastreo de Instalaciones Activas del Centinela
 function Buscar-InstalacionesCentinela {
     $hallazgos = [System.Collections.Generic.List[PSCustomObject]]::new()
 
@@ -166,7 +166,7 @@ function Buscar-InstalacionesCentinela {
         }
     }
 
-    # E. Carpeta de Inicio Común (CommonStartup)
+    # E. Carpeta de Inicio Comun (CommonStartup)
     $startupCommon = [Environment]::GetFolderPath('CommonStartup')
     if (Test-Path -LiteralPath $startupCommon) {
         Get-ChildItem -LiteralPath $startupCommon -File -ErrorAction SilentlyContinue | Where-Object {
@@ -197,9 +197,9 @@ function Buscar-InstalacionesCentinela {
     return $hallazgos
 }
 
-# 5. Función de Desinstalación y Erradicación Total
+# 5. Funcion de Desinstalacion y Erradicacion Total
 function Desinstalar-Centinela ($hallazgos) {
-    Write-Host "`n⚡ Iniciando desinstalación y erradicación del Centinela..." -ForegroundColor Cyan
+    Write-Host "`n  Iniciando desinstalacion y erradicacion del Centinela..." -ForegroundColor Cyan
     $eliminados = 0
 
     if ($hallazgos) {
@@ -248,12 +248,12 @@ function Desinstalar-Centinela ($hallazgos) {
         }
     }
 
-    Write-Host "❄️ [ÉXITO]: Centinela completamente desinstalado de esta máquina ($eliminados rastros neutralizados)." -ForegroundColor Green
+    Write-Host "   [EXITO]: Centinela completamente desinstalado de esta maquina ($eliminados rastros neutralizados)." -ForegroundColor Green
 }
 
-# 6. Función de Instalación Permanente en el Cliente
+# 6. Funcion de Instalacion Permanente en el Cliente
 function Instalar-CentinelaPermanente {
-    Write-Host "`n📦 Instalando Centinela en este equipo (Auto-arranque silencioso con Windows)..." -ForegroundColor Yellow
+    Write-Host "`n   Instalando Centinela en este equipo (Auto-arranque silencioso con Windows)..." -ForegroundColor Yellow
 
     $installDir = "$env:LOCALAPPDATA\SoftTech"
     if (-not (Test-Path -LiteralPath $installDir)) {
@@ -313,27 +313,27 @@ function Instalar-CentinelaPermanente {
         Write-Host "  [OK] Centinela iniciado y vigilando en segundo plano." -ForegroundColor Green
     }
 
-    Write-Host "❄️ Centinela activo permanentemente. Vigilará la carpeta Descargas de forma transparente." -ForegroundColor Cyan
+    Write-Host "   Centinela activo permanentemente. Vigilara la carpeta Descargas de forma transparente." -ForegroundColor Cyan
 }
 
 # ==============================================================================
-# FLUJO PRINCIPAL DE EJECUCIÓN
+# FLUJO PRINCIPAL DE EJECUCION
 # ==============================================================================
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "       👑 PURIFICACIÓN Y GESTIÓN DEL CENTINELA DE DESCARGAS - ARTHAS ❄️       " -ForegroundColor Cyan
+Write-Host "          PURIFICACION Y GESTION DEL CENTINELA DE DESCARGAS - ARTHAS          " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Carpeta de Descargas supervisada: $CarpetaDescargas" -ForegroundColor DarkGray
 Write-Host ""
 
-# Parámetro explícito de Desinstalación directa
+# Parametro explicito de Desinstalacion directa
 if ($Desinstalar) {
     $hallazgosDirectos = Buscar-InstalacionesCentinela
     Desinstalar-Centinela $hallazgosDirectos
     exit
 }
 
-# Parámetro explícito de Instalación directa
+# Parametro explicito de Instalacion directa
 if ($Instalar) {
     Instalar-CentinelaPermanente
     exit
@@ -344,30 +344,30 @@ $hallazgosExistentes = Buscar-InstalacionesCentinela
 
 if ($hallazgosExistentes.Count -gt 0 -and -not $UnaVez -and -not $Daemon) {
     Write-Host "==============================================================================" -ForegroundColor DarkYellow
-    Write-Host "  ⚠️  CENTINELA PREVIAMENTE ACTIVO / CONFIGURADO EN ESTE EQUIPO" -ForegroundColor Yellow
+    Write-Host "      CENTINELA PREVIAMENTE ACTIVO / CONFIGURADO EN ESTE EQUIPO" -ForegroundColor Yellow
     Write-Host "==============================================================================" -ForegroundColor DarkYellow
-    Write-Host "Se detectaron $($hallazgosExistentes.Count) rastro(s) de configuración en esta máquina:" -ForegroundColor White
+    Write-Host "Se detectaron $($hallazgosExistentes.Count) rastro(s) de configuracion en esta maquina:" -ForegroundColor White
     foreach ($h in $hallazgosExistentes) {
-        Write-Host "  • [$($h.Tipo)]: $($h.Detalle)" -ForegroundColor Cyan
+        Write-Host "  * [$($h.Tipo)]: $($h.Detalle)" -ForegroundColor Cyan
     }
     Write-Host ""
     
-    $respQuitar = Read-Host "¿Deseas DESINSTALAR y QUITAR el Centinela por completo de esta computadora? (S/N)"
+    $respQuitar = Read-Host "Deseas DESINSTALAR y QUITAR el Centinela por completo de esta computadora? (S/N)"
     if ($respQuitar -match "^[sS]") {
         Desinstalar-Centinela $hallazgosExistentes
         Write-Host ""
-        $respBarrido = Read-Host "¿Deseas realizar un barrido único para organizar los archivos actuales antes de salir? (S/N)"
+        $respBarrido = Read-Host "Deseas realizar un barrido unico para organizar los archivos actuales antes de salir? (S/N)"
         if ($respBarrido -notmatch "^[sS]") {
-            Write-Host "❄️ Operación concluida. Cerrando..." -ForegroundColor Cyan
+            Write-Host "   Operacion concluida. Cerrando..." -ForegroundColor Cyan
             Start-Sleep -Seconds 2
             exit
         }
     }
 }
 
-# Parámetro explícito de Barrido Único
+# Parametro explicito de Barrido Unico
 if ($UnaVez) {
-    Write-Host "⚡ Realizando barrido único de archivos..." -ForegroundColor Yellow
+    Write-Host "  Realizando barrido unico de archivos..." -ForegroundColor Yellow
     $archivos = Get-ChildItem -LiteralPath $CarpetaDescargas -File -ErrorAction SilentlyContinue
     $total = 0
     foreach ($a in $archivos) {
@@ -375,13 +375,13 @@ if ($UnaVez) {
         $total++
     }
     Write-Host "  [OK] Se auditaron $total archivos en Descargas." -ForegroundColor Green
-    Write-Host "❄️ Barrido concluido." -ForegroundColor Cyan
+    Write-Host "   Barrido concluido." -ForegroundColor Cyan
     exit
 }
 
-# Parámetro explícito de Vigilancia en Vivo (Daemon)
+# Parametro explicito de Vigilancia en Vivo (Daemon)
 if ($Daemon) {
-    Write-Host "👁️ Centinela activo y vigilando en tiempo real (Modo Daemon)..." -ForegroundColor Cyan
+    Write-Host "    Centinela activo y vigilando en tiempo real (Modo Daemon)..." -ForegroundColor Cyan
     $watcher = New-Object System.IO.FileSystemWatcher
     $watcher.Path = $CarpetaDescargas
     $watcher.Filter = "*.*"
@@ -412,21 +412,21 @@ if ($Daemon) {
     exit
 }
 
-# MENÚ INTERACTIVO PARA EL TÉCNICO
+# MENU INTERACTIVO PARA EL TECNICO
 Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
-Write-Host "SELECCIONA LA ACCIÓN A REALIZAR EN ESTE EQUIPO:" -ForegroundColor Yellow
-Write-Host "  [1] Barrido Único      : Organizar y renombrar descargas actuales y salir." -ForegroundColor White
+Write-Host "SELECCIONA LA ACCION A REALIZAR EN ESTE EQUIPO:" -ForegroundColor Yellow
+Write-Host "  [1] Barrido Unico      : Organizar y renombrar descargas actuales y salir." -ForegroundColor White
 Write-Host "  [2] Centinela en Vivo  : Mantener vigilando en esta consola activa (Ctrl+C)." -ForegroundColor White
 Write-Host "  [3] Instalar Permanente: Configurar para iniciar silencioso con Windows." -ForegroundColor White
 Write-Host "  [4] Desinstalar Centinela: Neutralizar y borrar cualquier rastro en el equipo." -ForegroundColor White
 Write-Host "  [5] Salir sin cambios." -ForegroundColor DarkGray
 Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
 
-$opcion = Read-Host "Ingresa el número de tu elección (1-5)"
+$opcion = Read-Host "Ingresa el numero de tu eleccion (1-5)"
 
 switch ($opcion.Trim()) {
     "1" {
-        Write-Host "`n⚡ Realizando barrido único de archivos..." -ForegroundColor Yellow
+        Write-Host "`n  Realizando barrido unico de archivos..." -ForegroundColor Yellow
         $archivos = Get-ChildItem -LiteralPath $CarpetaDescargas -File -ErrorAction SilentlyContinue
         $total = 0
         foreach ($a in $archivos) {
@@ -434,15 +434,15 @@ switch ($opcion.Trim()) {
             $total++
         }
         Write-Host "  [OK] Se auditaron $total archivos en Descargas." -ForegroundColor Green
-        Write-Host "❄️ Barrido completado." -ForegroundColor Cyan
+        Write-Host "   Barrido completado." -ForegroundColor Cyan
         Read-Host "`nPresiona Enter para cerrar..."
     }
     "2" {
-        Write-Host "`n⚡ Realizando barrido inicial..." -ForegroundColor Yellow
+        Write-Host "`n  Realizando barrido inicial..." -ForegroundColor Yellow
         Get-ChildItem -LiteralPath $CarpetaDescargas -File -ErrorAction SilentlyContinue | ForEach-Object {
             Normalizar-NombreArchivo -Archivo $_
         }
-        Write-Host "👁️ Centinela en guardia activa. Presiona Ctrl + C en cualquier momento para detener." -ForegroundColor Cyan
+        Write-Host "    Centinela en guardia activa. Presiona Ctrl + C en cualquier momento para detener." -ForegroundColor Cyan
         
         $watcher = New-Object System.IO.FileSystemWatcher
         $watcher.Path = $CarpetaDescargas
@@ -482,7 +482,7 @@ switch ($opcion.Trim()) {
         Read-Host "`nPresiona Enter para cerrar..."
     }
     default {
-        Write-Host "`nOperación cancelada. El santuario permanece intacto." -ForegroundColor DarkGray
+        Write-Host "`nOperacion cancelada. El santuario permanece intacto." -ForegroundColor DarkGray
         Start-Sleep -Seconds 1
     }
 }
