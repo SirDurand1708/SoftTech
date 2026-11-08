@@ -14,11 +14,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Verificación de privilegios de Administrador
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) {
-    Write-Host " [!] Elevando privilegios de nigromante a Administrador..." -ForegroundColor Yellow
-    Start-Process powershell.exe -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"") -Verb RunAs
-    exit
-}
+if (-not $isAdmin) { Write-Host "  [AVISO]: Ejecutando con permisos estandar. Los datos se recolectaran con normalidad." -ForegroundColor DarkYellow }
 
 Clear-Host
 Write-Host ""

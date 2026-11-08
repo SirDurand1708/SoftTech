@@ -29,7 +29,7 @@ $progPs1 = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
 $localAppPs1 = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
 
 if (Test-Path -LiteralPath $tempPs1) {
-    # Modo Ejecutable Autonomo (PS2EXE extrajo los 42 scripts en TEMP)
+    # Modo Ejecutable Autonomo (PS2EXE extrajo los 43 scripts en TEMP)
     $ps1Dir = $tempPs1
 } elseif (Test-Path -LiteralPath $progPs1) {
     # Modo Instalado en Program Files
@@ -84,7 +84,7 @@ try {
     $telemetriaNetColor = "#f87171"
 }
 
-# 4. Catalogo Oficial de Edictos Tecnicos (42 Herramientas)
+# 4. Catalogo Oficial de Edictos Tecnicos (43 Herramientas)
 $tools = @(
     # --- AUTOMATIZACION & MILAGRO EXPRES (3) ---
     [PSCustomObject]@{
@@ -556,6 +556,17 @@ $tools = @(
         Icono       = [char]::ConvertFromUtf32(0x1F451)
         Descripcion = (f "Despliega en el Escritorio la carpeta maestra God Mode con GUID especial reuniendo los m~as de 200 controles avanzados de Windows en una sola lista.")
         RequiereAdmin = $false
+    },
+    [PSCustomObject]@{
+        Id          = "spicetify_cli"
+        Nombre      = (f "Invocador Spicetify CLI")
+        Archivo     = "InvocadorSpicetify_LaPlaga.ps1"
+        Categoria   = "Herramientas"
+        CatNombre   = "SPOTIFY"
+        ColorTema   = "#1ed760"
+        Icono       = [char]::ConvertFromUtf32(0x1F3A7)
+        Descripcion = (f "Despliegue y personalizaci~on de Spotify con Spicetify CLI y Marketplace: instalaci~on oficial v~ia iwr, inyecci~on de temas oscuros, extensiones y respaldo.")
+        RequiereAdmin = $false
     }
 )
 
@@ -684,7 +695,7 @@ $xaml = @'
                         </Border>
                         <TextBlock Text="SOFTTECH SOVEREIGN v4.1 // LA PLAGA" Foreground="#00f0ff" FontSize="16" FontWeight="Black"/>
                     </StackPanel>
-                    <TextBlock Text="CONSOLA T&#xC1;CTICA MAESTRO-DETALLE // ARSENAL FORENSE [42 EDICTOS]" Foreground="#64748b" FontSize="10" Margin="0,2,0,0"/>
+                    <TextBlock Text="CONSOLA T&#xC1;CTICA MAESTRO-DETALLE // ARSENAL FORENSE [43 EDICTOS]" Foreground="#64748b" FontSize="10" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <!-- Comandos Milagrosos de Acceso Inmediato -->
@@ -809,12 +820,12 @@ $xaml = @'
 
                         <!-- Pildoras de Categorias en WrapPanel -->
                         <WrapPanel Orientation="Horizontal">
-                            <Button Name="BtnCatTodos"  Style="{StaticResource ScourgePillBtn}" Content="&#x1F310; Todos (42)"/>
+                            <Button Name="BtnCatTodos"  Style="{StaticResource ScourgePillBtn}" Content="&#x1F310; Todos (43)"/>
                             <Button Name="BtnCatExpres" Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; Auto (3)"/>
                             <Button Name="BtnCatDiag"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F52E; Diag (11)"/>
                             <Button Name="BtnCatRep"    Style="{StaticResource ScourgePillBtn}" Content="&#x2694; Kernel (10)"/>
                             <Button Name="BtnCatLimp"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F9F9; Limp (8)"/>
-                            <Button Name="BtnCatHerr"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F9EA; Soft (10)"/>
+                            <Button Name="BtnCatHerr"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F9EA; Soft (11)"/>
                         </WrapPanel>
                     </StackPanel>
 
@@ -830,7 +841,7 @@ $xaml = @'
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="42 EDICTOS EN CRIPTA" Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="43 EDICTOS EN CRIPTA" Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="[FLECHAS / ENTER]" Foreground="#334155" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>

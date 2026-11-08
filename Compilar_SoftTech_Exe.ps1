@@ -1,7 +1,7 @@
 # ================================================================================
 #   SOFTTECH - COMPILADOR A EJECUTABLE PORTABLE STANDALONE (.EXE)
 # ================================================================================
-#   Empaqueta el Launcher y los 42 scripts PS1 en un unico ejecutable autonomo.
+#   Empaqueta el Launcher y los 43 scripts PS1 en un unico ejecutable autonomo.
 #   Al ejecutarse en la maquina del cliente (USB o AnyDesk):
 #   1. Extrae los scripts y el icono a %TEMP%\SoftTech\EJECUTABLES\PS1.
 #   2. Abre la consola grafica en modo Administrador con icono personalizado.

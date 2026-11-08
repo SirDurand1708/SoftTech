@@ -81,7 +81,7 @@ foreach ($f in $filesToCopy) {
 $srcEjs = Join-Path $sourceDir "EJECUTABLES"
 if (Test-Path -LiteralPath $srcEjs) {
     Copy-Item -Path $srcEjs -Destination $installDir -Recurse -Force
-    Write-Host "  [OK] Desplegada cripta de 42 herramientas en EJECUTABLES\PS1" -ForegroundColor Green
+    Write-Host "  [OK] Desplegada cripta de 43 herramientas en EJECUTABLES\PS1" -ForegroundColor Green
 }
 
 # 4. Creacion de Accesos Directos (Start Menu y Escritorio)

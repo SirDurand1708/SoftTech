@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
 ![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-10b981?style=for-the-badge&logo=powershell)
 ![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-6366f1?style=for-the-badge)
-![Edicts](https://img.shields.io/badge/Edicts-42%20Tactical%20Tools-ec4899?style=for-the-badge)
+![Edicts](https://img.shields.io/badge/Edicts-43%20Tactical%20Tools-ec4899?style=for-the-badge)
 ![Distribution](https://img.shields.io/badge/Editions-Portable%20%2B%20Setup%20Installer-eab308?style=for-the-badge)
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20External-10b981?style=for-the-badge)
 
@@ -12,7 +12,7 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **42 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
+**SoftTech Sovereign v4.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **43 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
 
 Ofrece dos modalidades oficiales de distribución:
 1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~558 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta en memoria/temporal y al cerrarse auto-elimina cualquier residuo sin dejar huellas.
@@ -81,6 +81,7 @@ SoftTech/
 │       ├── InvocadorDrivers_LaPlaga.ps1
 │       ├── InvocadorGodMode_LaPlaga.ps1
 │       ├── InvocadorMAS_LaPlaga.ps1
+│       ├── InvocadorSpicetify_LaPlaga.ps1
 │       ├── Invocar_Titus_LaPlaga.ps1
 │       ├── LiberadorHibernacion_LaPlaga.ps1
 │       ├── LimpiarPC_LaPlaga.ps1
@@ -168,12 +169,13 @@ SoftTech/
 | **Congelador de Windows Update** | `CongeladorWindowsUpdate_LaPlaga.ps1` | Pausa o deshabilita Windows Update indefinidamente para evitar reinicios forzados en servidores o puestos críticos. |
 | **Gestor Forense de Cuentas Locales** | `GestorCuentas_LaPlaga.ps1` | Creación de cuentas de emergencia, reseteo de contraseñas olvidadas y habilitación del Administrador nativo. |
 
-### 6. 🚀 Periféricos, Invocadores & Scripts Clave (6 Edictos)
+### 6. 🚀 Periféricos, Invocadores & Scripts Clave (7 Edictos)
 | Edicto | Archivo | Descripción |
 | :--- | :--- | :--- |
 | **Probador Integral de Teclado y Audio** | `ProbadorPerifericos_LaPlaga.ps1` | Herramienta interactiva para verificar pulsación de teclas, respuesta de mouse, prueba estéreo y micrófono. |
 | **Copia de Rescate de Emergencia** | `CopiaRescate_LaPlaga.ps1` | Respaldo selectivo ultrarrápido de carpetas de usuario (Escritorio, Documentos, Fotos, etc.) a disco externo. |
 | **Instalador de Software Esencial** | `InstaladorEsencial_LaPlaga.ps1` | Despliegue automatizado vía Winget de Chrome, 7-Zip, VLC, AnyDesk, LibreOffice y herramientas técnicas. |
+| **Invocador de Spicetify CLI (Spotify)** | `InvocadorSpicetify_LaPlaga.ps1` | Despliegue oficial de Spicetify CLI y Marketplace para personalizar Spotify con temas, extensiones y respaldo. |
 | **Invocador de Chris Titus Tool** | `Invocar_Titus_LaPlaga.ps1` | Descarga y ejecuta en memoria el reconocido toolkit de optimización de Chris Titus Tech (`winutil`). |
 | **Invocador de MAS (Microsoft Activation Scripts)** | `InvocadorMAS_LaPlaga.ps1` | Acceso directo al orquestador oficial abierto de activación de Windows y Office vía HWID/KMS38. |
 | **Invocador de Modo Dios (GodMode)** | `InvocadorGodMode_LaPlaga.ps1` | Crea en el Escritorio la carpeta maestra con acceso directo a las 200+ opciones del Panel de Control de Windows. |

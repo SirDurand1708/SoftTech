@@ -1,26 +1,26 @@
-﻿<#
-================================================================================
-  ⚔️ SOFTTECH SOVEREIGN // AUDITOR DE CONEXIONES OCULTAS [LA PLAGA] ⚔️
-================================================================================
-  Radar Forense de Red y Caza de Telemetría / Conexiones Clandestinas.
-  Interroga sockets TCP/UDP activos, asocia direcciones IP remotas con procesos
-  reales en disco, detecta backdoors escuchando y permite aniquilar procesos.
-================================================================================
-#>
+# ==============================================================================
+# SOFTTECH SOVEREIGN // AUDITOR DE CONEXIONES OCULTAS [LA PLAGA]
+# ==============================================================================
+# Radar Forense de Red y Caza de Telemetria / Conexiones Clandestinas.
+# Interroga sockets TCP/UDP activos, asocia direcciones IP remotas con procesos
+# reales en disco, detecta backdoors escuchando y permite aniquilar procesos.
+# ==============================================================================
 
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+    if ([System.Console]::Title) {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        $OutputEncoding = [System.Text.Encoding]::UTF8
+    }
+} catch {}
+
 $Host.UI.RawUI.WindowTitle = "SOFTTECH // RADAR FORENSE DE CONEXIONES OCULTAS"
-
-$banner = @"
-╔══════════════════════════════════════════════════════════════════════════════╗
-║         ⚔️  SOFTTECH SOVEREIGN // RADAR FORENSE DE RED (NETSTAT HUNTER) ⚔️    ║
-║             Auditoría de Sockets Activos, Tráfico Remoto y Procesos          ║
-╚══════════════════════════════════════════════════════════════════════════════╝
-"@
 
 function Mostrar-Banner {
     Clear-Host
-    Write-Host $banner -ForegroundColor Cyan
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "        SOFTTECH SOVEREIGN // RADAR FORENSE DE RED (NETSTAT HUNTER)           " -ForegroundColor Cyan
+    Write-Host "             Auditoria de Sockets Activos, Trafico Remoto y Procesos          " -ForegroundColor Gray
+    Write-Host "==============================================================================" -ForegroundColor Cyan
     Write-Host ""
 }
 
@@ -34,14 +34,13 @@ function Obtener-ConexionesCompletas {
         $conns = $conns | Where-Object { $_.State -eq $FiltroEstado }
     }
 
-    # Caché de procesos para no consultar repetidamente
+    # Cache de procesos para no consultar repetidamente
     $procCache = @{}
     Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
         $procCache[$_.Id] = $_
     }
 
     foreach ($c in $conns) {
-        # Omitir loopback si es Established
         if ($c.RemoteAddress -eq "127.0.0.1" -or $c.RemoteAddress -eq "::1" -or $c.RemoteAddress -eq "0.0.0.0") {
             if ($FiltroEstado -eq "Established") { continue }
         }
@@ -51,7 +50,6 @@ function Obtener-ConexionesCompletas {
         $procPath = if ($p -and $p.Path) { $p.Path } else { "N/A" }
         $company  = if ($p -and $p.Company) { $p.Company } else { "Desconocido" }
 
-        # Detección de sospecha
         $esSospechoso = $false
         if ($company -ne "Microsoft Corporation" -and $company -ne "Google LLC" -and $company -ne "Mozilla Corporation" -and $c.State -eq "Established") {
             $esSospechoso = $true
@@ -74,12 +72,12 @@ function Obtener-ConexionesCompletas {
 
 do {
     Mostrar-Banner
-    Write-Host "  [1] 🌐 Escaneo de Conexiones Activas (Tráfico Remoto Establecido)" -ForegroundColor Cyan
-    Write-Host "  [2] 🚪 Escaneo de Puertos a la Escucha (Listen - Posibles Puertas Abiertas)" -ForegroundColor Yellow
-    Write-Host "  [3] 🕵️ Filtro Cazador: Mostrar Solo Conexiones No-Microsoft (Sospechosas)" -ForegroundColor Magenta
-    Write-Host "  [4] 💥 Aniquilar Proceso por PID (Terminar Conexión Inmediata)" -ForegroundColor Red
-    Write-Host "  [5] 📋 Exportar Reporte Forense a Archivo de Texto" -ForegroundColor Green
-    Write-Host "  [0] 🚪 Regresar a la Consola Principal" -ForegroundColor Gray
+    Write-Host "  [1] Escaneo de Conexiones Activas (Trafico Remoto Establecido)" -ForegroundColor Cyan
+    Write-Host "  [2] Escaneo de Puertos a la Escucha (Listen - Puertas Abiertas)" -ForegroundColor Yellow
+    Write-Host "  [3] Filtro Cazador: Mostrar Solo Conexiones No-Microsoft (Sospechosas)" -ForegroundColor Magenta
+    Write-Host "  [4] Aniquilar Proceso por PID (Terminar Conexion Inmediata)" -ForegroundColor Red
+    Write-Host "  [5] Exportar Reporte Forense a Archivo de Texto" -ForegroundColor Green
+    Write-Host "  [0] Regresar a la Consola Principal" -ForegroundColor Gray
     Write-Host ""
     $opcion = Read-Host "  Selecciona un edicto [0-5]"
 
@@ -91,7 +89,8 @@ do {
             
             Write-Host "`n  Total de conexiones activas detectadas: $($conns.Count)`n" -ForegroundColor Yellow
             $conns | Select-Object PID, Proceso, DireccionLocal, DireccionRemota, Compania | Format-Table -AutoSize
-            Pause
+            Write-Host ""
+            Read-Host "  Presiona Enter para continuar..."
         }
 
         "2" {
@@ -101,21 +100,23 @@ do {
             
             Write-Host "`n  Total de puertos escuchando: $($conns.Count)`n" -ForegroundColor Yellow
             $conns | Select-Object PID, Proceso, DireccionLocal, Compania | Format-Table -AutoSize
-            Pause
+            Write-Host ""
+            Read-Host "  Presiona Enter para continuar..."
         }
 
         "3" {
             Mostrar-Banner
-            Write-Host "  [*] Filtrando conexiones de terceros (posible telemetría o malware)..." -ForegroundColor Magenta
+            Write-Host "  [*] Filtrando conexiones de terceros (posible telemetria o sospechosos)..." -ForegroundColor Magenta
             $conns = Obtener-ConexionesCompletas -FiltroEstado "Established" | Where-Object { $_.Sospechoso -eq $true }
             
             if ($conns.Count -eq 0) {
-                Write-Host "`n  [✓] No se detectaron conexiones de procesos desconocidos en este momento." -ForegroundColor Green
+                Write-Host "`n  [OK] No se detectaron conexiones de procesos desconocidos en este momento." -ForegroundColor Green
             } else {
-                Write-Host "`n  ⚠️ ALERTA: Conexiones de terceros activas:" -ForegroundColor Red
+                Write-Host "`n  [ALERTA]: Conexiones de terceros activas:" -ForegroundColor Red
                 $conns | Select-Object PID, Proceso, DireccionRemota, Compania, Ruta | Format-Table -AutoSize
             }
-            Pause
+            Write-Host ""
+            Read-Host "  Presiona Enter para continuar..."
         }
 
         "4" {
@@ -126,14 +127,15 @@ do {
                     $p = Get-Process -Id $pidMatar -ErrorAction Stop
                     Write-Host "  [*] Terminando proceso $($p.ProcessName) (PID: $pidMatar)..." -ForegroundColor Yellow
                     Stop-Process -Id $pidMatar -Force
-                    Write-Host "  [✓] Proceso erradicado con éxito. Conexión cerrada." -ForegroundColor Green
+                    Write-Host "  [OK] Proceso erradicado con exito. Conexion cerrada." -ForegroundColor Green
                 } catch {
                     Write-Host "  [!] No se pudo terminar el proceso: $_" -ForegroundColor Red
                 }
             } else {
-                Write-Host "  [!] PID inválido." -ForegroundColor Yellow
+                Write-Host "  [!] PID invalido." -ForegroundColor Yellow
             }
-            Pause
+            Write-Host ""
+            Read-Host "  Presiona Enter para continuar..."
         }
 
         "5" {
@@ -156,13 +158,13 @@ do {
                 "================================================================================"
             )
 
-            $utf8 = New-Object System.Text.UTF8Encoding($true)
-            [System.IO.File]::WriteAllLines($rutaReporte, $lineas, $utf8)
+            [System.IO.File]::WriteAllLines($rutaReporte, $lineas, [System.Text.Encoding]::UTF8)
 
-            Write-Host "  [✓] Reporte exportado al Escritorio:" -ForegroundColor Green
+            Write-Host "  [OK] Reporte exportado al Escritorio:" -ForegroundColor Green
             Write-Host "      $rutaReporte" -ForegroundColor Yellow
             Start-Process explorer.exe -ArgumentList "/select,`"$rutaReporte`""
-            Pause
+            Write-Host ""
+            Read-Host "  Presiona Enter para continuar..."
         }
     }
 } while ($opcion -ne "0")

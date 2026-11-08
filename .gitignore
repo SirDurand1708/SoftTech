@@ -7,6 +7,7 @@
 
 # Testing and scratch files
 test_*.ps1
+!Test_Suite_SoftTech.ps1
 scratch/
 
 # OS specific files

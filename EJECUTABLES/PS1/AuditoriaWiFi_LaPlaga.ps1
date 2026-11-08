@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # RESTAURACION Y AUDITORIA SUPREMA DE REDES WI-FI - REINO DE LA PLAGA
 # ==============================================================================
 
@@ -7,37 +7,47 @@ try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
         $OutputEncoding = [System.Text.Encoding]::UTF8
     }
-}
-catch {}
+} catch {}
 
-$Host.UI.RawUI.WindowTitle = "AUDITORIA Y CENTINELA WI-FI - EL REY EXANIME"
+$Host.UI.RawUI.WindowTitle = "AUDITORIA Y CENTINELA WI-FI - SOFTTECH SOVEREIGN"
 Clear-Host
 
-# 1. Validacion de corona (Administrador obligatorio para revelar llaves)
+# 1. Validacion de corona
 $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if (-not $isAdmin) {
-    Write-Host "[ELEVACION] Los privilegios son indignos para interrogar la boveda de claves." -ForegroundColor Yellow
-    Write-Host "Invocando la autoridad imperial de Frostmourne..." -ForegroundColor DarkYellow
-    $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
-    $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
-    Start-Process -FilePath "powershell.exe" -ArgumentList $elevArgs -Verb RunAs
-    exit
+    Write-Host "  [AVISO]: Ejecutando con permisos estandar. La extraccion de claves en texto plano requiere Administrador." -ForegroundColor DarkYellow
 }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "       AUDITORIA Y CENTINELA WI-FI: EL JUICIO DE LA PLAGA                     " -ForegroundColor Cyan
+Write-Host "       AUDITORIA Y CENTINELA WI-FI // REINO DE LA PLAGA                       " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Interrogando adaptadores inalambricos, telemetria de enlace y boveda..." -ForegroundColor DarkGray
 Write-Host ""
 
-# 2. VERIFICACION DEL SERVICIO WLAN
+# 2. VERIFICACION DEL SERVICIO WLAN Y ADAPTADORES
 $wlanService = Get-Service -Name "WlanSvc" -ErrorAction SilentlyContinue
+if ($wlanService -and $wlanService.Status -ne "Running") {
+    Start-Service -Name "WlanSvc" -ErrorAction SilentlyContinue
+    $wlanService = Get-Service -Name "WlanSvc" -ErrorAction SilentlyContinue
+}
+
 if (-not $wlanService -or $wlanService.Status -ne "Running") {
-    Write-Host "[ERROR FATAL]: El servicio WlanSvc yace inerte o no existe hardware inalambrico." -ForegroundColor Red
-    Read-Host "`nPresiona Enter para retirarte en desgracia..."
+    Write-Host "  [SENTENCIA]: No se detecto adaptador Wi-Fi activo en este equipo." -ForegroundColor Yellow
+    Write-Host "               El equipo opera mediante conexion Ethernet por cable (LAN) o carece de antena." -ForegroundColor Gray
+    
+    $eth = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" }
+    if ($eth) {
+        Write-Host "`n  [ENLACE ETHERNET ACTIVO DETECTADO]:" -ForegroundColor Cyan
+        foreach ($e in $eth) {
+            Write-Host "    * Interfaz : $($e.Name) ($($e.InterfaceDescription))" -ForegroundColor White
+            Write-Host "    * Velocidad: $($e.LinkSpeed) | MAC: $($e.MacAddress)" -ForegroundColor Gray
+        }
+    }
+    Write-Host ""
+    Read-Host "Presiona Enter para cerrar la consola..."
     exit
 }
 
@@ -51,7 +61,6 @@ $estadoConexion = if ($estadoMatch) { $estadoMatch.Matches.Groups[1].Value.Trim(
 $ssidActivo = $null
 
 if ($estadoConexion -match "(?:conectado|connected)") {
-    # Extraer nombre exacto de la interfaz Wi-Fi
     $interfazNombreMatch = $interfazRaw | Select-String "^\s*(?:Nombre|Name)\s*:\s*(.+)$"
     $nombreInterfaz = if ($interfazNombreMatch) { $interfazNombreMatch.Matches.Groups[1].Value.Trim() } else { "Wi-Fi" }
 
@@ -60,105 +69,97 @@ if ($estadoConexion -match "(?:conectado|connected)") {
     $radioMatch = $interfazRaw | Select-String "(?:Tipo de radio|Radio type)\s*:\s*(.+)$"
     $bandaMatch = $interfazRaw | Select-String "(?:Banda|Band)\s*:\s*(.+)$"
     $canalMatch = $interfazRaw | Select-String "(?:Canal|Channel)\s*:\s*(.+)$"
-    $senalMatch = $interfazRaw | Select-String "(?:Senal|Señal|Signal)\s*:\s*(.+)$"
-    $rxMatch = $interfazRaw | Select-String "(?:Velocidad de recepcion|Velocidad de recepci\S*|Receive rate)\s*:\s*(.+)$"
-    $txMatch = $interfazRaw | Select-String "(?:Velocidad de transmision|Velocidad de transmisi\S*|Transmit rate)\s*:\s*(.+)$"
+    $senalMatch = $interfazRaw | Select-String "(?:Senal|Signal)\s*:\s*(.+)$"
+    $rxMatch = $interfazRaw | Select-String "(?:Velocidad de recepcion|Receive rate)\s*:\s*(.+)$"
+    $txMatch = $interfazRaw | Select-String "(?:Velocidad de transmision|Transmit rate)\s*:\s*(.+)$"
 
     $ssidActivo = if ($ssidMatch) { $ssidMatch.Matches.Groups[1].Value.Trim() } else { "Desconocido" }
     $bssid = if ($bssidMatch) { $bssidMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
     $protocolo = if ($radioMatch) { $radioMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
     $banda = if ($bandaMatch) { $bandaMatch.Matches.Groups[1].Value.Trim() } else { "Auto/5GHz" }
     $canal = if ($canalMatch) { $canalMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
-    $senal = if ($senalMatch) { $senalMatch.Matches.Groups[1].Value.Trim() } else { "0%" }
-    
-    $rxVel = if ($rxMatch -and $rxMatch.Matches.Groups.Count -gt 1) { $rxMatch.Matches.Groups[1].Value.Trim() } else { "Dinamica" }
-    $txVel = if ($txMatch -and $txMatch.Matches.Groups.Count -gt 1) { $txMatch.Matches.Groups[1].Value.Trim() } else { "Dinamica" }
-    $velocidad = "$rxVel (Rx) / $txVel (Tx)"
+    $senal = if ($senalMatch) { $senalMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
+    $rx = if ($rxMatch) { $rxMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
+    $tx = if ($txMatch) { $txMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
 
-    # Telemetria IP de la interfaz conectada
-    $ipConfig = Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias $nombreInterfaz -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $ipConfig) {
-        $ipConfig = Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias "*Wi-Fi*", "*Inalambrico*", "*Wireless*" -ErrorAction SilentlyContinue | Select-Object -First 1
-    }
-    $ipActual = if ($ipConfig) { $ipConfig.IPAddress } else { "Sin Asignacion" }
-    
-    $rutaGateway = if ($ipConfig) {
-        Get-NetRoute -DestinationPrefix "0.0.0.0/0" -InterfaceIndex $ipConfig.InterfaceIndex -ErrorAction SilentlyContinue | Select-Object -First 1
-    } else { $null }
-    $gatewayActual = if ($rutaGateway) { $rutaGateway.NextHop } else { "Sin Gateway" }
+    $velocidad = "$rx (Rx) / $tx (Tx)"
 
-    # Prueba de enlace exterior (Ping 1.1.1.1)
-    $testPing = Test-Connection -ComputerName "1.1.1.1" -Count 1 -Quiet -ErrorAction SilentlyContinue
-    $salidaNet = if ($testPing) { "EN LINEA (Latencia Optima)" } else { "AISLADO / SIN INTERNET" }
+    $ipConfig = Get-NetIPAddress -InterfaceAlias $nombreInterfaz -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
+    $ipActual = if ($ipConfig) { $ipConfig.IPAddress } else { "No asignada (DHCP pendiente)" }
 
-    $senalNum = [int]("0" + ($senal -replace '\D', ''))
+    $routeConfig = Get-NetRoute -InterfaceAlias $nombreInterfaz -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $gatewayActual = if ($routeConfig) { $routeConfig.NextHop } else { "Desconocido" }
 
-    Write-Host "  ┌── [CONECTADO]: $ssidActivo" -ForegroundColor Green
-    Write-Host "  │   Interfaz Adaptador      : $nombreInterfaz" -ForegroundColor Gray
-    Write-Host "  │   Punto de Acceso (BSSID) : $bssid" -ForegroundColor Gray
-    Write-Host "  │   Calidad de Senal        : $senal" -ForegroundColor $(if ($senalNum -ge 60) { "Green" } else { "DarkYellow" })
-    Write-Host "  │   Frecuencia y Canal      : $banda (Canal $canal)" -ForegroundColor Cyan
-    Write-Host "  │   Protocolo de Radio      : $protocolo" -ForegroundColor Gray
-    Write-Host "  │   Tasa de Transferencia   : $velocidad" -ForegroundColor White
-    Write-Host "  │   Direccion IPv4 Local    : $ipActual" -ForegroundColor Yellow
-    Write-Host "  │   Puerta de Enlace (GW)   : $gatewayActual" -ForegroundColor Yellow
-    Write-Host "  └── Estado de Salida WAN    : $salidaNet" -ForegroundColor $(if ($testPing) { "Green" } else { "Red" })
-}
-else {
-    Write-Host "  [ESTADO]: La maquina NO esta asociada a ninguna red inalambrica." -ForegroundColor DarkYellow
-    Write-Host "            (Puede estar operando mediante enlace Ethernet o fuera de linea)." -ForegroundColor DarkGray
+    $pingTest = Test-Connection -ComputerName 1.1.1.1 -Count 1 -Quiet -ErrorAction SilentlyContinue
+    $salidaNet = if ($pingTest) { "Conectividad WAN Nominal (Internet OK)" } else { "Aislado / Sin acceso a Internet" }
+
+    Write-Host "  Interfaz Activa   : $nombreInterfaz" -ForegroundColor Cyan
+    Write-Host "  SSID Enlazado     : $ssidActivo" -ForegroundColor Green
+    Write-Host "  BSSID Punto Acceso: $bssid" -ForegroundColor Gray
+    Write-Host "  Intensidad Senal  : $senal" -ForegroundColor $(if ($senal -match "100%|9\d%|8\d%") { "Green" } else { "Yellow" })
+    Write-Host "  Banda y Frecuencia: $banda (Canal: $canal)" -ForegroundColor Gray
+    Write-Host "  Protocolo IEEE    : $protocolo" -ForegroundColor Gray
+    Write-Host "  Tasa de Enlace    : $velocidad" -ForegroundColor White
+    Write-Host "  Direccion IP Local: $ipActual" -ForegroundColor White
+    Write-Host "  Puerta de Enlace  : $gatewayActual" -ForegroundColor Gray
+    Write-Host "  Estado del Trafico: $salidaNet" -ForegroundColor $(if ($pingTest) { "Green" } else { "Red" })
+} else {
+    Write-Host "  El adaptador inalambrico se encuentra desconectado de cualquier red." -ForegroundColor DarkYellow
 }
 Write-Host ""
 
-# 4. EXTRACCION DE CREDENCIALES ALMACENADAS
-Write-Host "[2/2] BOVEDA DE PERFILES REGISTRADOS" -ForegroundColor Yellow
+# 4. EXTRACCION DE PERFILES GUARDADOS Y CLAVES
+Write-Host "[2/2] INVENTARIO DE REDES GUARDADAS Y CLAVES EN BOVEDA" -ForegroundColor Yellow
 
 $perfilesRaw = netsh wlan show profiles
-$perfiles = $perfilesRaw | Select-String "(?:Perfil de todos los usuarios|All User Profile)\s*:\s*(.+)$" | ForEach-Object {
-    $_.Matches.Groups[1].Value.Trim()
+$nombresPerfiles = @()
+
+foreach ($linea in ($perfilesRaw -split "`r?`n")) {
+    if ($linea -match "(?:Perfil de todos los usuarios|All User Profile)\s*:\s*(.+)$") {
+        $nombresPerfiles += $matches[1].Trim()
+    }
 }
 
-if (-not $perfiles -or $perfiles.Count -eq 0) {
-    Write-Host "No se hallaron perfiles Wi-Fi guardados en este equipo." -ForegroundColor Red
-    Read-Host "`nPresiona Enter para disolver el oraculo..."
+if ($nombresPerfiles.Count -eq 0) {
+    Write-Host "  No se encontraron perfiles Wi-Fi almacenados en este equipo." -ForegroundColor DarkYellow
+    Read-Host "`nPresiona Enter para cerrar la consola..."
     exit
 }
 
-$botin = [System.Collections.Generic.List[PSCustomObject]]::new()
+Write-Host "  Total de redes registradas en la boveda: $($nombresPerfiles.Count)" -ForegroundColor Cyan
+Write-Host ""
 
-foreach ($red in $perfiles) {
-    $detalle = netsh wlan show profile name="$red" key=clear
+$botin = @()
 
-    $authMatch = $detalle | Select-String "(?:Autenticaci|Authentication)\S*\s*:\s*(.+)$"
-    $auth = if ($authMatch) { $authMatch.Matches.Groups[1].Value.Trim() } else { "Desconocida" }
+foreach ($red in $nombresPerfiles) {
+    $detalleRaw = netsh wlan show profile name="$red" key=clear
 
-    $cifradoMatch = $detalle | Select-String "(?:Cifrado|Cipher)\s*:\s*(.+)$"
-    $cifrado = if ($cifradoMatch) { $cifradoMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }
+    $authMatch = $detalleRaw | Select-String "(?:Autenticaci|Authentication)\S*\s*:\s*(.+)$"
+    $cifradoMatch = $detalleRaw | Select-String "(?:Cifrado|Cipher)\s*:\s*(.+)$"
+    $claveMatch = $detalleRaw | Select-String "(?:Contenido de la clave|Key Content)\s*:\s*(.+)$"
 
-    $claveMatch = $detalle | Select-String "(?:Contenido de la clave|Key Content)\s*:\s*(.+)$"
-    $clave = if ($claveMatch) {
-        $claveMatch.Matches.Groups[1].Value.Trim()
+    $auth = if ($authMatch) { $authMatch.Matches.Groups[1].Value.Trim() } else { "Abierta/Desconocida" }
+    $cifrado = if ($cifradoMatch) { $cifradoMatch.Matches.Groups[1].Value.Trim() } else { "Ninguno" }
+    $clave = if ($claveMatch) { $claveMatch.Matches.Groups[1].Value.Trim() } else { 
+        if ($auth -match "Open|Abierta") { "[RED ABIERTA / SIN CLAVE]" } else { "[REQUIERE ADMINISTRADOR]" }
     }
-    else {
-        "[Red Abierta / 802.1X Enterprise]"
+
+    $estado = if ($red -eq $ssidActivo) { "[CONECTADA]" } else { "[GUARDADA]" }
+
+    $botin += [PSCustomObject]@{
+        "Estado"           = $estado
+        "Red Wi-Fi (SSID)" = $red
+        "Seguridad"        = $auth
+        "Cifrado"          = $cifrado
+        "Contrasena"       = $clave
     }
-
-    $esActual = if ($ssidActivo -and ($red -ieq $ssidActivo)) { ">> ACTIVA <<" } else { "Almacenada" }
-
-    $botin.Add([PSCustomObject]@{
-            "Estado"           = $esActual
-            "Red Wi-Fi (SSID)" = $red
-            "Seguridad"        = $auth
-            "Cifrado"          = $cifrado
-            "Contrasena"       = $clave
-        })
 }
 
 $botin | Format-Table -AutoSize
 
 # 5. EXPORTACION TACTICA
 Write-Host "------------------------------------------------------------------------------" -ForegroundColor Cyan
-$exportar = Read-Host "¿Deseas exportar este inventario al Escritorio? (S/N)"
+$exportar = Read-Host "Deseas exportar este inventario al Escritorio? (S/N)"
 
 if ($exportar -match "^[sS]") {
     $rutaDestino = [System.IO.Path]::Combine([Environment]::GetFolderPath("Desktop"), "Reporte_WiFi_LaPlaga.txt")
@@ -200,5 +201,5 @@ if ($exportar -match "^[sS]") {
     Write-Host "`n[CONQUISTA]: Archivo sellado en: $rutaDestino" -ForegroundColor Green
 }
 
-Write-Host "`nJuicio concluido. El espectro yace doblegado." -ForegroundColor Cyan
+Write-Host "`nJuicio concluido. Auditoria finalizada con exito." -ForegroundColor Cyan
 Read-Host "Presiona Enter para cerrar la consola..."

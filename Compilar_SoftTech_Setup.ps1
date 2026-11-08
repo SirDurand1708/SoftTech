@@ -39,12 +39,12 @@ foreach ($bf in $baseFiles) {
     }
 }
 
-# Incrustar los 42 scripts
+# Incrustar los 43 scripts
 $scripts = Get-ChildItem -Path "$ps1Dir\*.ps1" -File
 foreach ($s in $scripts) {
     $embedMap["%TEMP%\SoftTech_Setup\EJECUTABLES\PS1\$($s.Name)"] = $s.FullName
 }
-Write-Host "  -> Incrustando 42 scripts en EJECUTABLES\PS1" -ForegroundColor Gray
+Write-Host "  -> Incrustando 43 scripts en EJECUTABLES\PS1" -ForegroundColor Gray
 
 # Incrustar Purificador_Descargas.exe
 $purificadorExe = Join-Path $root "EJECUTABLES\Purificador_Descargas.exe"

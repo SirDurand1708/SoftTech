@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # ORACULO SUPREMO DE HARDWARE REAL - REINO DE LA PLAGA (ANTI-FRAUDE)
 # ==============================================================================
 
@@ -19,12 +19,7 @@ $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 if (-not $isAdmin) {
-    Write-Host "[ELEVACION] Los privilegios son insuficientes para desnudar el silicio." -ForegroundColor Yellow
-    Write-Host "Invocando la autoridad de Frostmourne..." -ForegroundColor DarkYellow
-    $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
-    $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
-    Start-Process -FilePath "powershell.exe" -ArgumentList $elevArgs -Verb RunAs
-    exit
+    Write-Host "  [AVISO]: Ejecutando con permisos estandar. Los sensores WMI/CIM seran leidos con normalidad." -ForegroundColor DarkYellow
 }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan

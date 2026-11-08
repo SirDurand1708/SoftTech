@@ -18,14 +18,7 @@ $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-if (-not $isAdmin) {
-    Write-Host "[ELEVACION] Los privilegios son indignos para gobernar el sistema." -ForegroundColor Yellow
-    Write-Host "Invocando la autoridad imperial de Frostmourne..." -ForegroundColor DarkYellow
-    $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
-    $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
-    Start-Process -FilePath "powershell.exe" -ArgumentList $elevArgs -Verb RunAs
-    exit
-}
+if (-not $isAdmin) { Write-Host "  [AVISO]: Ejecutando con permisos estandar. La telemetria se recolectara con normalidad." -ForegroundColor DarkYellow }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "       AUDITORIA PORTATIL DE SISTEMA: EL JUICIO DE LA PLAGA                   " -ForegroundColor Cyan
