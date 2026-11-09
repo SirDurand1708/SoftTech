@@ -80,9 +80,13 @@ Write-Host "`n [1/3] 🧹 Purgando aplicaciones basura del usuario y del sistema
 
 $removidas = 0
 
+Write-Host "   [*] Indexando catálogo de paquetes AppX y provisión DISM en memoria (caché 10x)..." -ForegroundColor DarkCyan
+$allAppx = Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+$allProv = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue
+
 foreach ($patron in $bloatwarePatrones) {
-    # 1. Desinstalar de usuarios actuales
-    $pkgs = Get-AppxPackage -AllUsers $patron -ErrorAction SilentlyContinue
+    # 1. Desinstalar de usuarios actuales (filtrado en memoria ultrarrápido)
+    $pkgs = if ($allAppx) { $allAppx | Where-Object { $_.Name -like $patron } } else { $null }
     if ($pkgs) {
         foreach ($p in $pkgs) {
             Write-Host "   -> Desinstalando AppX: $($p.Name)..." -ForegroundColor Yellow
@@ -91,8 +95,8 @@ foreach ($patron in $bloatwarePatrones) {
         }
     }
 
-    # 2. Desaprovisionar de la imagen de Windows (para que no vuelvan a crearse)
-    $provPkgs = Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like $patron }
+    # 2. Desaprovisionar de la imagen de Windows (filtrado en memoria de caché DISM)
+    $provPkgs = if ($allProv) { $allProv | Where-Object { $_.DisplayName -like $patron } } else { $null }
     if ($provPkgs) {
         foreach ($prov in $provPkgs) {
             Write-Host "   -> Desaprovisionando de Windows: $($prov.DisplayName)..." -ForegroundColor DarkYellow

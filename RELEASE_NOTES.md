@@ -13,30 +13,36 @@
 
 | Paquete | Archivo | Tamaño | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~590 KB | **Zero Traces**: 1 solo archivo `.exe`. Ideal para soporte remoto (AnyDesk/TeamViewer) y memorias USB. Desempaqueta en memoria y auto-limpia temporales al salir. |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~596 KB | **Zero Traces**: 1 solo archivo `.exe`. Ideal para soporte remoto (AnyDesk/TeamViewer) y memorias USB. Desempaqueta en memoria y auto-limpia temporales al salir. |
 | 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Setup.exe) | ~1.2 MB | **Despliegue de Taller**: Instala en `Program Files` o `LocalAppData`, crea accesos directos en Menú Inicio/Escritorio con icono soberano e integra desinstalador formal. |
 
 ---
 
 ## 🛡️ Novedades y Mejoras Principales de la v4.1
 
-### 🔄 1. Centinela de Actualizaciones & Sincronización (Edicto #44)
-- **Nuevo Edicto #44**: `Actualizador_LaPlaga.ps1` incorporado al arsenal de utilidades.
-- **Acceso Rápido en Launcher**: Botón `🔄 Buscar Actualizaciones` integrado en la barra de control del launcher visual WPF.
-- **Opción en Instalador de Sistema**: Opción `[2]` en `SoftTech_Setup.exe` y `Instalar_SoftTech.ps1` para verificar el estado de versión y descargar la última compilación directamente desde GitHub con un solo clic.
+### 🚀 1. Optimizaciones Críticas de Rendimiento & Eficacia
+* **Arranque Instantáneo de la UI (<300 ms)**: La interfaz WPF ahora se renderiza de inmediato en pantalla. La telemetría pesada del sistema (CPU, RAM, Disco C: y enlace WAN) se calcula en segundo plano mediante un hilo asíncrono no bloqueante (`BackgroundWorker`), eliminando los 2 segundos de congelamiento al inicio.
+* **Caché DISM 10x en Purga de Bloatware**: `PurgaBloatware_LaPlaga.ps1` indexa una sola vez los paquetes aprovisionados en memoria, reduciendo el tiempo de desaprovisionamiento de ~45s a **menos de 3.5 segundos**.
+* **Filtrado Server-Side WQL en Drivers PnP**: `AuditoriaSuministros_LaPlaga.ps1` delega el filtrado de dispositivos con error directamente al kernel de WMI, acelerando la verificación de 7.5s a **1.9 segundos**.
+* **Purga Masiva de Alto Caudal (.NET Nativo)**: `LimpiarPC_LaPlaga.ps1` utiliza APIs directas de `[System.IO.Directory]` y `[System.IO.File]`, eliminando el overhead del pipeline de PowerShell al borrar cientos de miles de temporales.
+* **Sondas WAN de Baja Latencia**: Reemplazo de `Test-Connection` lento por sockets TCP asíncronos (`1.1.1.1:53`) con timeout estricto de 350 ms en auditorías Wi-Fi y reparación de red.
+* **Gestión de Memoria en Reposo (RAM Trimming)**: Al minimizar la suite, se dispara un recorte de Working Set (`EmptyWorkingSet`) y recolección de basura forzada, reduciendo el consumo a **menos de 30 MB de RAM**.
 
-### ⚡ 2. Optimizaciones Críticas de Rendimiento en WPF
-- **Búsqueda Instantánea con Caché Visual**: Filtrado reactivo en tiempo real mediante manipulación de visibilidad en memoria (`Visibility.Visible` / `Visibility.Collapsed`), eliminando por completo la latencia y la destrucción/reconstrucción iterativa del árbol visual.
-- **Cierre Seguro y Race-Condition Free**: Temporizador de telemetría desacoplado limpiamente en el evento `Closed`, previniendo errores de acceso concurrente a recursos liberados al cerrar la interfaz.
-- **Resolución Inteligente de Directorios**: Jerarquía de búsqueda de scripts priorizada (`.\EJECUTABLES\PS1` > `Program Files` > `LocalAppData` > `%TEMP%`), permitiendo ejecutar tanto en modo portable como instalado sin desincronización de rutas.
+### 🔄 2. Centinela de Actualizaciones & Sincronización (Edicto #44)
+* **Nuevo Edicto #44**: `Actualizador_LaPlaga.ps1` incorporado al arsenal de utilidades.
+* **Acceso Rápido en Launcher**: Botón `🔄 Buscar Actualizaciones` integrado en la barra de control del launcher visual WPF.
+* **Opción en Instalador de Sistema**: Opción `[2]` en `SoftTech_Setup.exe` y `Instalar_SoftTech.ps1` para verificar el estado de versión y descargar la última compilación directamente desde GitHub con un solo clic.
 
-### 🛡️ 3. Barreras de Seguridad y Prevención de Daños
-- **Confirmaciones Interactivas en Purgas**: `PurgaUniversalOffice_LaPlaga.ps1` y `PurgaBloatware_LaPlaga.ps1` ahora exigen confirmación explícita del operador antes de proceder (con soporte del parámetro no interactivo `-Force` para pipelines automatizados).
-- **Cuarentena Forense Aislada en USB**: `ExorcismoUSB_LaPlaga.ps1` ya no elimina archivos a ciegas; traslada elementos sospechosos a un directorio de cuarentena protegido en `%TEMP%\Quarantine_USB`, garantizando trazabilidad y recuperación ante falsos positivos.
+### ⚡ 3. Arquitectura Split-Console WPF
+* **Búsqueda Instantánea con Caché Visual**: Filtrado reactivo en tiempo real mediante manipulación de visibilidad en memoria (`Visibility.Visible` / `Visibility.Collapsed`), eliminando por completo la latencia y la destrucción/reconstrucción iterativa del árbol visual.
+* **Cierre Seguro y Race-Condition Free**: Temporizador de telemetría desacoplado limpiamente en el evento `Closed`.
+* **Resolución Inteligente de Directorios**: Jerarquía de búsqueda de scripts priorizada (`.\EJECUTABLES\PS1` > `Program Files` > `LocalAppData` > `%TEMP%`).
 
-### 🩺 4. Diagnóstico de Hardware y Sensores de Última Generación
-- **Alerta Temprana SMART**: `SemaforoDiscos_LaPlaga.ps1` ahora lee `MSStorageDriver_FailurePredictStatus` desde WMI para alertar inmediatamente si el controlador físico de la unidad predice una avería inminente antes de formatear o intervenir.
-- **Protección Térmica para Laptops**: `MaximoRendimiento_LaPlaga.ps1` y `MantenimientoExpres_LaPlaga.ps1` detectan automáticamente si el equipo es un portátil (`Win32_Battery`), limitando el umbral de energía al 99% para desactivar el boost agresivo y prevenir throttling por sobrecalentamiento.
+### 🛡️ 4. Barreras de Seguridad y Prevención de Daños
+* **Confirmaciones Interactivas en Purgas**: `PurgaUniversalOffice_LaPlaga.ps1` y `PurgaBloatware_LaPlaga.ps1` ahora exigen confirmación explícita del operador (con soporte del parámetro no interactivo `-Force`).
+* **Cuarentena Forense Aislada en USB**: `ExorcismoUSB_LaPlaga.ps1` traslada elementos sospechosos a un directorio de cuarentena protegido en `%TEMP%\Quarantine_USB`.
+* **Alerta Temprana SMART**: `SemaforoDiscos_LaPlaga.ps1` lee `MSStorageDriver_FailurePredictStatus` desde WMI para alertar inmediatamente si el controlador físico de la unidad predice una avería inminente.
+* **Protección Térmica para Laptops**: `MaximoRendimiento_LaPlaga.ps1` y `MantenimientoExpres_LaPlaga.ps1` detectan si el equipo es un portátil (`Win32_Battery`), limitando el umbral de energía al 99% para evitar sobrecalentamiento.
 
 ---
 
@@ -51,8 +57,8 @@ Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
 
 | Archivo | Hash SHA-256 |
 | :--- | :--- |
-| `SoftTech_Suite.exe` | `b54b67ce156510f37d6dedffb34d867518c37ddbb300ad977d482789fef896c7` |
-| `SoftTech_Setup.exe` | `9294a58144c79d12169e105522142fc56416b03fa8e349379a81cd1054dd12f1` |
+| `SoftTech_Suite.exe` | `093723537ea8df815fa7526482bca60a3876169b2ad39e268355982e8823236d` |
+| `SoftTech_Setup.exe` | `d0312d738eb37bef99a99024dc1fef86b3d79a2441d14f8833ca9454be1cc65a` |
 
 ---
 

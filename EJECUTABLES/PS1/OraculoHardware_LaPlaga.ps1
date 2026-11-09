@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # ORACULO SUPREMO DE HARDWARE REAL - REINO DE LA PLAGA (ANTI-FRAUDE)
 # ==============================================================================
 
@@ -28,10 +28,10 @@ Write-Host "====================================================================
 Write-Host "Desgarrando las capas del sistema operativo hasta el silicio puro..." -ForegroundColor DarkGray
 Write-Host ""
 
-# 1. PLACA BASE, BIOS Y SEGURIDAD CRIPTOGRAFICA
+# 1. PLACA BASE, BIOS Y SEGURIDAD CRIPTOGRAFICA (CIM Selectivo de Alta Velocidad)
 Write-Host "[1/8] PLACA BASE, FIRMWARE Y TPM" -ForegroundColor Yellow
-$board = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue
-$bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue
+$board = Get-CimInstance Win32_BaseBoard -Property Manufacturer, Product, SerialNumber -ErrorAction SilentlyContinue
+$bios = Get-CimInstance Win32_BIOS -Property SMBIOSBIOSVersion, ReleaseDate -ErrorAction SilentlyContinue
 
 $secBoot = $null
 try {
@@ -41,26 +41,26 @@ catch {
     $secBoot = $null
 }
 
-$tpmInfo = Get-Tpm -ErrorAction SilentlyContinue
+# Consulta rápida de TPM vía CIM nativo (evita latencia pesada de Get-Tpm)
 $tpmCim = Get-CimInstance -Namespace "Root\CIMv2\Security\MicrosoftTpm" -ClassName Win32_Tpm -ErrorAction SilentlyContinue
-
 $tpmStatus = "Ausente o Deshabilitado en BIOS (fTPM OFF)"
 $tpmColor = "DarkYellow"
 
-if ($tpmInfo -and $tpmInfo.TpmPresent) {
+if ($tpmCim) {
     $verTpm = if ($tpmCim.SpecVersion) { " (Version $($tpmCim.SpecVersion))" } else { "" }
-    if ($tpmInfo.TpmEnabled) {
-        $tpmStatus = "Habilitado y Listo [OK]$verTpm"
-        $tpmColor = "Green"
-    }
-    else {
-        $tpmStatus = "Presente pero Deshabilitado en Firmware$verTpm"
-        $tpmColor = "Yellow"
-    }
-}
-elseif ($tpmCim) {
-    $tpmStatus = "Presente en Firmware (Version $($tpmCim.SpecVersion))"
+    $tpmStatus = "Habilitado y Listo [OK]$verTpm"
     $tpmColor = "Green"
+} else {
+    $tpmInfo = Get-Tpm -ErrorAction SilentlyContinue
+    if ($tpmInfo -and $tpmInfo.TpmPresent) {
+        if ($tpmInfo.TpmEnabled) {
+            $tpmStatus = "Habilitado y Listo [OK]"
+            $tpmColor = "Green"
+        } else {
+            $tpmStatus = "Presente pero Deshabilitado en Firmware"
+            $tpmColor = "Yellow"
+        }
+    }
 }
 
 $fechaBios = if ($bios -and $bios.ReleaseDate) { 
@@ -82,7 +82,7 @@ Write-Host ""
 
 # 2. PROCESADOR (CPU REAL Y TOPOLOGIA)
 Write-Host "[2/8] UNIDAD CENTRAL DE PROCESAMIENTO (CPU)" -ForegroundColor Yellow
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$cpu = Get-CimInstance Win32_Processor -Property Name, ProcessorId, SocketDesignation, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L2CacheSize, L3CacheSize -ErrorAction SilentlyContinue | Select-Object -First 1
 $cpuName = if ($cpu -and $cpu.Name) { $cpu.Name.Trim() } else { "CPU no identificada" }
 $l2MB = if ($cpu.L2CacheSize) { [math]::Round($cpu.L2CacheSize / 1024, 1) } else { 0 }
 $l3MB = if ($cpu.L3CacheSize) { [math]::Round($cpu.L3CacheSize / 1024, 1) } else { 0 }
@@ -97,8 +97,8 @@ Write-Host ""
 
 # 3. MEMORIA RAM FISICA (GENERACION DDR, FRECUENCIA Y ANALISIS XMP)
 Write-Host "[3/8] MEMORIA RAM FISICA Y ARQUITECTURA SPD" -ForegroundColor Yellow
-$dimms = Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue
-$csInfo = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
+$dimms = Get-CimInstance Win32_PhysicalMemory -Property Capacity, Manufacturer, SMBIOSMemoryType, ConfiguredClockSpeed, Speed, DeviceLocator -ErrorAction SilentlyContinue
+$csInfo = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
 $totalRamGB = if ($csInfo.TotalPhysicalMemory) { [math]::Round(($csInfo.TotalPhysicalMemory / 1GB), 2) } else { 0 }
 Write-Host "  Memoria Utilizable : $totalRamGB GB" -ForegroundColor Cyan
 
@@ -131,7 +131,7 @@ Write-Host ""
 
 # 4. GRAFICA / GPU (VRAM REAL DE 64-BITS)
 Write-Host "[4/8] PROCESADOR GRAFICO Y MONITORES" -ForegroundColor Yellow
-$gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
+$gpus = Get-CimInstance Win32_VideoController -Property Name, DriverVersion, DriverDate, AdapterRAM, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate, PNPDeviceID -ErrorAction SilentlyContinue
 
 foreach ($g in $gpus) {
     $regPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
@@ -197,7 +197,7 @@ Write-Host ""
 
 # VOLUMENES LOGICOS
 Write-Host "  VOLUMENES LOGICOS (ESPACIO DISPONIBLE)" -ForegroundColor Yellow
-$volumes = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction SilentlyContinue
+$volumes = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -Property DeviceID, VolumeName, Size, FreeSpace -ErrorAction SilentlyContinue
 foreach ($vol in $volumes) {
     $total = [math]::Round($vol.Size / 1GB, 2)
     $libre = [math]::Round($vol.FreeSpace / 1GB, 2)
@@ -228,11 +228,12 @@ if ($thermal) {
     }
 }
 
-# Intento 2: Detección para NVIDIA GPUs via nvidia-smi
-$nvidiaSmi = Get-Command "nvidia-smi" -ErrorAction SilentlyContinue
-if (-not $nvidiaSmi -and (Test-Path "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe")) {
-    $nvidiaSmi = "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe"
-}
+# Intento 2: Detección rápida para NVIDIA GPUs (ruta directa antes de búsqueda PATH)
+$nvidiaSmi = if (Test-Path "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") {
+    "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe"
+} elseif (Get-Command "nvidia-smi" -ErrorAction SilentlyContinue) {
+    "nvidia-smi"
+} else { $null }
 if ($nvidiaSmi) {
     try {
         $nvTemp = & $nvidiaSmi --query-gpu=temperature.gpu,name --format=csv,noheader,nounits 2>$null

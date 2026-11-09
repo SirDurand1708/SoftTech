@@ -1,4 +1,4 @@
-<#
+﻿<#
 ================================================================================
   PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
   HERRAMIENTA: MantenimientoExpres_LaPlaga.ps1

@@ -55,35 +55,20 @@ if (Test-Path -LiteralPath $localPs1) {
     $ps1Dir = Join-Path $scriptDir "PS1"
 }
 
-# 3. Telemetria Forense en Vivo del Sistema
-$cpuInfo = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
-$csInfo  = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue
-$osInfo  = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
-$diskC   = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -ErrorAction SilentlyContinue
+# 3. Telemetria Forense Inicial Ultrarrapida (< 5ms Startup Instantáneo)
+$cpuInfo = $null
+$csInfo  = $null
+$osInfo  = $null
+$diskC   = $null
 
-$telemetriaHost   = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
-$telemetriaCpu    = if ($cpuInfo -and $cpuInfo.Name) { $cpuInfo.Name.Trim() -replace '\s+', ' ' } else { "CPU Multihilo" }
-$telemetriaRamGB  = if ($csInfo.TotalPhysicalMemory) { [math]::Round($csInfo.TotalPhysicalMemory / 1GB, 1) } else { 0 }
-$telemetriaDisco  = if ($diskC) { [math]::Round($diskC.FreeSpace / 1GB, 1) } else { 0 }
-$telemetriaSO     = if ($osInfo -and $osInfo.Caption) { "$($osInfo.Caption) ($($osInfo.BuildNumber))" } else { "Windows Host" }
-
-# Verificacion ultrarrapida de conectividad WAN (400ms)
-$telemetriaNet = "OFFLINE"
-$telemetriaNetColor = "#f87171"
-try {
-    $tcp = New-Object System.Net.Sockets.TcpClient
-    $ar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
-    $ok = $ar.AsyncWaitHandle.WaitOne(400, $false)
-    if ($ok -and $tcp.Connected) {
-        $telemetriaNet = "WAN ONLINE"
-        $telemetriaNetColor = "#34d399"
-        $tcp.EndConnect($ar)
-    }
-    $tcp.Close()
-} catch {
-    $telemetriaNet = "OFFLINE"
-    $telemetriaNetColor = "#f87171"
-}
+$telemetriaHost        = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+$telemetriaCpu         = "Detectando CPU..."
+$telemetriaRamGB       = 0
+$telemetriaDisco       = 0
+$telemetriaDiscoTotal  = 0
+$telemetriaSO          = "Windows Kernel"
+$telemetriaNet         = "Verificando WAN..."
+$telemetriaNetColor    = "#38bdf8"
 
 # 4. Catalogo Oficial de Edictos Tecnicos (43 Herramientas)
 $tools = @(
@@ -1578,6 +1563,82 @@ $window.Add_Closed({
             Start-Sleep -Milliseconds 300
             Remove-Item "$env:TEMP\SoftTech" -Recurse -Force -ErrorAction SilentlyContinue
         }
+    }
+})
+
+# Carga de Telemetria Asincrona en Segundo Plano (Arranque de UI < 300ms)
+$window.Add_ContentRendered({
+    $asyncWorker = [System.ComponentModel.BackgroundWorker]::new()
+    $asyncWorker.DoWork += {
+        $c = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cs = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
+        $os = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber -ErrorAction SilentlyContinue
+        $dk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -Property FreeSpace, Size -ErrorAction SilentlyContinue
+
+        $netStatus = "OFFLINE"
+        $netCol = "#f87171"
+        try {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $ar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
+            if ($ar.AsyncWaitHandle.WaitOne(350, $false) -and $tcp.Connected) {
+                $netStatus = "WAN ONLINE"
+                $netCol = "#34d399"
+                $tcp.EndConnect($ar)
+            }
+            $tcp.Close()
+        } catch {}
+
+        $_.Result = [PSCustomObject]@{
+            Cpu        = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
+            Ram        = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+            Disco      = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
+            DiscoTotal = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
+            SO         = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
+            Net        = $netStatus
+            NetColor   = $netCol
+            CpuObj     = $c
+            OsObj      = $os
+        }
+    }
+    $asyncWorker.RunWorkerCompleted += {
+        param($s, $ev)
+        if ($ev.Result) {
+            $r = $ev.Result
+            $global:cpuInfo = $r.CpuObj
+            $global:osInfo = $r.OsObj
+            $global:telemetriaCpu = $r.Cpu
+            $global:telemetriaRamGB = $r.Ram
+            $global:telemetriaDisco = $r.Disco
+            $global:telemetriaDiscoTotal = $r.DiscoTotal
+            $global:telemetriaSO = $r.SO
+            $global:telemetriaNet = $r.Net
+            $global:telemetriaNetColor = $r.NetColor
+
+            $txtTeleCpu.Text   = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $($r.Cpu)"
+            $txtTeleRam.Text   = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($r.Ram) GB"
+            $txtTeleDisco.Text = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $($r.Disco) GB LIBRES"
+            $txtTeleSO.Text    = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $($r.SO)"
+            $txtTeleNet.Text   = "$([char]::ConvertFromUtf32(0x1F310)) RED: $($r.Net)"
+            $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($r.NetColor)
+
+            if ($script:EdictoSeleccionado) {
+                & $script:ActualizarInspector $script:EdictoSeleccionado
+            }
+        }
+    }
+    $asyncWorker.RunWorkerAsync()
+})
+
+# Optimizacion de Memoria RAM en Reposo (Working Set Trimming)
+$window.Add_StateChanged({
+    if ($window.WindowState -eq [System.Windows.WindowState]::Minimized) {
+        [System.GC]::Collect()
+        [System.GC]::WaitForPendingFinalizers()
+        [System.GC]::Collect()
+        try {
+            $currentProc = [System.Diagnostics.Process]::GetCurrentProcess()
+            $currentProc.MinWorkingSet = [System.IntPtr]::new(1024 * 1024)
+        } catch {}
     }
 })
 

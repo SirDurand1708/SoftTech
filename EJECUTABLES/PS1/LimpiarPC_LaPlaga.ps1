@@ -50,8 +50,29 @@ foreach ($srv in $serviciosAdormecer) {
 Write-Host "  [OK] Servicios de actualización e impresión contenidos." -ForegroundColor Green
 Write-Host ""
 
-# 4. PURGA DE LOS TEMPORALES DEL SISTEMA Y USUARIO
-Write-Host "🧹 [2/5] Demoliendo criptas de archivos temporales..." -ForegroundColor Yellow
+# Función de Purga de Alto Caudal (.NET Nativo Directo sin Pipeline)
+function Purge-DirectoryFast([string]$dirPath) {
+    if (-not (Test-Path -LiteralPath $dirPath)) { return }
+    try {
+        $entries = [System.IO.Directory]::EnumerateFileSystemEntries($dirPath)
+        foreach ($entry in $entries) {
+            try {
+                if ([System.IO.Directory]::Exists($entry)) {
+                    [System.IO.Directory]::Delete($entry, $true)
+                } else {
+                    [System.IO.File]::Delete($entry)
+                }
+            } catch {
+                # Archivos en uso por procesos activos del kernel se omiten limpiamente
+            }
+        }
+    } catch {
+        Remove-Item "$dirPath\*" -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# 4. PURGA DE LOS TEMPORALES DEL SISTEMA Y USUARIO (Motor BCL de Alto Rendimiento)
+Write-Host "🧹 [2/5] Demoliendo criptas de archivos temporales (motor I/O nativo)..." -ForegroundColor Yellow
 $criptas = @(
     "$env:TEMP",
     "$env:windir\Temp",
@@ -67,16 +88,7 @@ $criptas = @(
 )
 
 foreach ($c in $criptas) {
-    if (Test-Path -LiteralPath $c) {
-        # Se iteran solo los elementos de primer nivel para máxima velocidad y evitar colisiones de recursión
-        Get-ChildItem -LiteralPath $c -Force -ErrorAction SilentlyContinue | ForEach-Object {
-            try {
-                Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
-            } catch {
-                # Archivos retenidos en memoria activa por el kernel se omiten sin detener el flujo
-            }
-        }
-    }
+    Purge-DirectoryFast $c
 }
 Write-Host "  [OK] Criptas temporales arrasadas." -ForegroundColor Green
 Write-Host ""
@@ -89,11 +101,7 @@ $shaderCaches = @(
     "$env:LOCALAPPDATA\AMD\DxCache"
 )
 foreach ($sc in $shaderCaches) {
-    if (Test-Path -LiteralPath $sc) {
-        Get-ChildItem -LiteralPath $sc -Force -ErrorAction SilentlyContinue | ForEach-Object {
-            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
+    Purge-DirectoryFast $sc
 }
 Write-Host "  [OK] Cachés de renderizado aniquiladas." -ForegroundColor Green
 Write-Host ""

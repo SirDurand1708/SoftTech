@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TECNICO "LA PLAGA"
 # HERRAMIENTA: InvocadorDrivers_LaPlaga.ps1
 # PROPOSITO: Deteccion forense de drivers faltantes, errores PnP (Codigo 28/43/10),

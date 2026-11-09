@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # RESTAURACION Y AUDITORIA SUPREMA DE REDES WI-FI - REINO DE LA PLAGA
 # ==============================================================================
 
@@ -90,7 +90,15 @@ if ($estadoConexion -match "(?:conectado|connected)") {
     $routeConfig = Get-NetRoute -InterfaceAlias $nombreInterfaz -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Select-Object -First 1
     $gatewayActual = if ($routeConfig) { $routeConfig.NextHop } else { "Desconocido" }
 
-    $pingTest = Test-Connection -ComputerName 1.1.1.1 -Count 1 -Quiet -ErrorAction SilentlyContinue
+    # Verificación ultrarrápida de enlace WAN (socket TCP 350ms sin bloqueo ICMP)
+    $pingTest = $false
+    try {
+        $tcpProbe = New-Object System.Net.Sockets.TcpClient
+        $iarProbe = $tcpProbe.BeginConnect("1.1.1.1", 53, $null, $null)
+        $pingTest = $iarProbe.AsyncWaitHandle.WaitOne(350, $false) -and $tcpProbe.Connected
+        if ($pingTest) { $tcpProbe.EndConnect($iarProbe) }
+        $tcpProbe.Close()
+    } catch { $pingTest = $false }
     $salidaNet = if ($pingTest) { "Conectividad WAN Nominal (Internet OK)" } else { "Aislado / Sin acceso a Internet" }
 
     Write-Host "  Interfaz Activa   : $nombreInterfaz" -ForegroundColor Cyan

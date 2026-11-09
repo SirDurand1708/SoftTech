@@ -77,7 +77,15 @@ Write-Host ""
 Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
 Write-Host "🔍 Verificando eco hacia el mundo exterior (Ping a Cloudflare 1.1.1.1)..." -ForegroundColor Yellow
 
-$pingTest = Test-Connection -ComputerName 1.1.1.1 -Count 2 -Quiet -ErrorAction SilentlyContinue
+# Sonda ultrarrápida no bloqueante a DNS Cloudflare (1.1.1.1:53)
+$pingTest = $false
+try {
+    $tcpProbe = New-Object System.Net.Sockets.TcpClient
+    $iarProbe = $tcpProbe.BeginConnect("1.1.1.1", 53, $null, $null)
+    $pingTest = $iarProbe.AsyncWaitHandle.WaitOne(400, $false) -and $tcpProbe.Connected
+    if ($pingTest) { $tcpProbe.EndConnect($iarProbe) }
+    $tcpProbe.Close()
+} catch { $pingTest = $false }
 
 if ($pingTest) {
     Write-Host "  [TRIUNFO] La máquina respira y tiene comunicación con el exterior." -ForegroundColor Green
