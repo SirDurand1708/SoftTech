@@ -1,10 +1,10 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.1.0 // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.1.0 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
-![Release](https://img.shields.io/badge/Release-v4.1.0-00f0ff?style=for-the-badge&logo=github)
+![Release](https://img.shields.io/badge/Release-v4.1.0%20PRO-00f0ff?style=for-the-badge&logo=github)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-10b981?style=for-the-badge&logo=windows)
 ![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-6366f1?style=for-the-badge&logo=powershell)
-![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-ec4899?style=for-the-badge)
+![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20%2B%20Terminal-ec4899?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Stability-100%25%20Verified%20(44%2F44)-00f0ff?style=for-the-badge)
 
 ---
@@ -13,36 +13,43 @@
 
 | Paquete | Archivo | Tamaño | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~596 KB | **Zero Traces**: 1 solo archivo `.exe`. Ideal para soporte remoto (AnyDesk/TeamViewer) y memorias USB. Desempaqueta en memoria y auto-limpia temporales al salir. |
-| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Setup.exe) | ~1.2 MB | **Despliegue de Taller**: Instala en `Program Files` o `LocalAppData`, crea accesos directos en Menú Inicio/Escritorio con icono soberano e integra desinstalador formal. |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~636 KB | **Zero Traces**: 1 solo archivo `.exe`. Terminal integrada, Playbook por lotes, Mini-HUD para AnyDesk y limpieza automática al salir. |
+| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Setup.exe) | ~1.3 MB | **Despliegue de Taller**: Instala en `Program Files` o `LocalAppData`, crea accesos directos en Menú Inicio/Escritorio con icono soberano e integra actualizador en 1 clic. |
 
 ---
 
-## 🛡️ Novedades y Mejoras Principales de la v4.1
+## 🌟 Nueva Experiencia de Usuario (UX) v4.1 PRO
 
-### 🚀 1. Optimizaciones Críticas de Rendimiento & Eficacia
-* **Arranque Instantáneo de la UI (<300 ms)**: La interfaz WPF ahora se renderiza de inmediato en pantalla. La telemetría pesada del sistema (CPU, RAM, Disco C: y enlace WAN) se calcula en segundo plano mediante un hilo asíncrono no bloqueante (`BackgroundWorker`), eliminando los 2 segundos de congelamiento al inicio.
-* **Caché DISM 10x en Purga de Bloatware**: `PurgaBloatware_LaPlaga.ps1` indexa una sola vez los paquetes aprovisionados en memoria, reduciendo el tiempo de desaprovisionamiento de ~45s a **menos de 3.5 segundos**.
-* **Filtrado Server-Side WQL en Drivers PnP**: `AuditoriaSuministros_LaPlaga.ps1` delega el filtrado de dispositivos con error directamente al kernel de WMI, acelerando la verificación de 7.5s a **1.9 segundos**.
-* **Purga Masiva de Alto Caudal (.NET Nativo)**: `LimpiarPC_LaPlaga.ps1` utiliza APIs directas de `[System.IO.Directory]` y `[System.IO.File]`, eliminando el overhead del pipeline de PowerShell al borrar cientos de miles de temporales.
-* **Sondas WAN de Baja Latencia**: Reemplazo de `Test-Connection` lento por sockets TCP asíncronos (`1.1.1.1:53`) con timeout estricto de 350 ms en auditorías Wi-Fi y reparación de red.
-* **Gestión de Memoria en Reposo (RAM Trimming)**: Al minimizar la suite, se dispara un recorte de Working Set (`EmptyWorkingSet`) y recolección de basura forzada, reduciendo el consumo a **menos de 30 MB de RAM**.
+### 💻 1. Terminal Integrada en Tiempo Real (Zero Ventanas Negras)
+* **Consola en Vivo Embebida**: Los scripts ahora se ejecutan de manera nativa dentro de la interfaz gráfica sin saturar la barra de tareas con ventanas externas de PowerShell.
+* **Streaming Asíncrono no Bloqueante**: Salida línea a línea en tiempo real con resaltado estético de eventos (`[OK]`, `[ALERTA]`, `[ERROR]`).
+* **Conmutador Rápido**: Selector de un clic para alternar entre `[💻 Terminal Integrada]` y `[🪟 Consola Externa]`.
+* **Herramientas de Consola**: Botones directos para `📋 Copiar Salida`, `🧹 Limpiar Pantalla` y `⏹ Detener Proceso`.
 
-### 🔄 2. Centinela de Actualizaciones & Sincronización (Edicto #44)
-* **Nuevo Edicto #44**: `Actualizador_LaPlaga.ps1` incorporado al arsenal de utilidades.
-* **Acceso Rápido en Launcher**: Botón `🔄 Buscar Actualizaciones` integrado en la barra de control del launcher visual WPF.
-* **Opción en Instalador de Sistema**: Opción `[2]` en `SoftTech_Setup.exe` y `Instalar_SoftTech.ps1` para verificar el estado de versión y descargar la última compilación directamente desde GitHub con un solo clic.
+### ⚡ 2. Modo Playbook / Cola de Mantenimiento Desatendida
+* **Mantenimiento en Lote Automatizado**: Permite encadenar múltiples herramientas en secuencia sin requerir interacción manual entre pasos.
+* **Presets Tácticos en 1 Clic**:
+  - ⚡ **Puesta a Punto**: *Blindaje VSS + Limpieza Profunda + Conmutador DNS Cloudflare*.
+  - 🛡️ **Cirugía Forense & Rescate**: *Blindaje + Semáforo SMART + Exorcismo USB + Purga Virus + Reparar Windows + Acta*.
+  - 🎮 **Modo Gamer / Rendimiento**: *Máximo Rendimiento + Purga Bloatware + Menú Clásico + Liberar Hibernación*.
+* **Monitoreo con Barra de Progreso**: Muestra el paso actual en ejecución y emite señal auditiva al concluir la rutina completa.
 
-### ⚡ 3. Arquitectura Split-Console WPF
-* **Búsqueda Instantánea con Caché Visual**: Filtrado reactivo en tiempo real mediante manipulación de visibilidad en memoria (`Visibility.Visible` / `Visibility.Collapsed`), eliminando por completo la latencia y la destrucción/reconstrucción iterativa del árbol visual.
-* **Cierre Seguro y Race-Condition Free**: Temporizador de telemetría desacoplado limpiamente en el evento `Closed`.
-* **Resolución Inteligente de Directorios**: Jerarquía de búsqueda de scripts priorizada (`.\EJECUTABLES\PS1` > `Program Files` > `LocalAppData` > `%TEMP%`).
+### ⭐ 3. Sistema de Favoritos (`⭐`) y Herramientas Recientes (`🕒`)
+* **Estrellas Interactivas**: Marca con un clic tus herramientas de cabecera para acceder a ellas directamente desde la pestaña `⭐ Favoritos`.
+* **Historial de Recientes**: Pestaña dedicada con los últimos edictos ejecutados.
+* **Persistencia Local**: Recuerda tus preferencias entre sesiones sin requerir bases de datos externas.
 
-### 🛡️ 4. Barreras de Seguridad y Prevención de Daños
-* **Confirmaciones Interactivas en Purgas**: `PurgaUniversalOffice_LaPlaga.ps1` y `PurgaBloatware_LaPlaga.ps1` ahora exigen confirmación explícita del operador (con soporte del parámetro no interactivo `-Force`).
-* **Cuarentena Forense Aislada en USB**: `ExorcismoUSB_LaPlaga.ps1` traslada elementos sospechosos a un directorio de cuarentena protegido en `%TEMP%\Quarantine_USB`.
-* **Alerta Temprana SMART**: `SemaforoDiscos_LaPlaga.ps1` lee `MSStorageDriver_FailurePredictStatus` desde WMI para alertar inmediatamente si el controlador físico de la unidad predice una avería inminente.
-* **Protección Térmica para Laptops**: `MaximoRendimiento_LaPlaga.ps1` y `MantenimientoExpres_LaPlaga.ps1` detectan si el equipo es un portátil (`Win32_Battery`), limitando el umbral de energía al 99% para evitar sobrecalentamiento.
+### 🎯 4. Ergonomía de Disparo Rápido
+* **Doble Clic Inmediato**: Ejecuta cualquier edicto con doble clic en la lista sin tener que mover el cursor hacia el botón derecho.
+* **Botón QuickPlay en Hover**: Aparece un botón de disparo directo `[▶]` al pasar el mouse por encima de cualquier fila.
+* **Menú Contextual (Clic Derecho)**: Opciones rápidas para ejecutar en terminal, en ventana externa, añadir a cola o copiar ruta del script.
+
+### 🗗 5. Modo "Mini-HUD Flotante" (AnyDesk / Sesiones Remotas) & Always-On-Top
+* **Conmutador Mini-HUD**: Reduce la suite a un control remoto vertical de 420x620 px que puedes colocar en una esquina de la pantalla remota del cliente sin tapar su escritorio.
+* **📌 Always-On-Top**: Fija la ventana en primer plano para tener siempre los comandos a mano mientras trabajas.
+
+### 📋 6. Ficha Técnica para Clientes (1 Clic para WhatsApp/Email)
+* Botón en cabecera `📋 Ficha Cliente` que recopila la telemetría en vivo (CPU, RAM, Disco libre, Build de Windows, Red, UAC) y la copia formateada al portapapeles lista para enviar al cliente.
 
 ---
 
@@ -57,22 +64,8 @@ Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
 
 | Archivo | Hash SHA-256 |
 | :--- | :--- |
-| `SoftTech_Suite.exe` | `093723537ea8df815fa7526482bca60a3876169b2ad39e268355982e8823236d` |
-| `SoftTech_Setup.exe` | `d0312d738eb37bef99a99024dc1fef86b3d79a2441d14f8833ca9454be1cc65a` |
-
----
-
-## 🚀 Guía de Inicio Rápido
-
-### Modo Asistencia Remota (AnyDesk / TeamViewer / USB)
-1. Descarga **`SoftTech_Suite.exe`** y ejecútalo en el equipo cliente con permisos de Administrador.
-2. Utiliza el arsenal de 44 herramientas tácticas directamente desde la interfaz Split-Console.
-3. Al terminar, cierra la suite: se purgarán automáticamente todos los archivos temporales generados sin dejar rastro en el sistema.
-
-### Modo Taller / Instalación Fija
-1. Descarga **`SoftTech_Setup.exe`** y selecciona la opción `[1] Instalar SoftTech en este equipo`.
-2. El sistema creará los accesos directos soberanos en Menú Inicio y Escritorio.
-3. Puedes verificar si hay nuevas actualizaciones en cualquier momento seleccionando la opción `[2]` del instalador o desde el botón `🔄 Buscar Actualizaciones` dentro de la suite.
+| `SoftTech_Suite.exe` | `c73a41422b13c521e29a71083f39880bbfd510d403796f347529a71a25b9ae91` |
+| `SoftTech_Setup.exe` | `b28766c4279142d269f77576229ef39f717b571c874973d465a2a8118b859596` |
 
 ---
 

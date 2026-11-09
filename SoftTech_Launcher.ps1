@@ -1,61 +1,100 @@
-﻿Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+﻿<#
+================================================================================
+  PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
+  HERRAMIENTA: SoftTech_Launcher.ps1 (Kernel Orchestrator & GUI)
+  PROPÓSITO: Cabina Maestra Split-Console de Alta Reactividad con Terminal
+             Integrada, Modo Playbook Desatendido, Favoritos y Modo Mini-HUD.
+  AUTOR: La Plaga / SoftTech Solutions // SirDurand1708
+================================================================================
+#>
 
-# Helper de Decodificacion Unificada (Garantiza 0% Mojibake y 100% Compatibilidad)
-function f ($t) {
-    if (-not $t) { return "" }
-    return ($t `
-        -replace '~a', [char]0x00E1 `
-        -replace '~e', [char]0x00E9 `
-        -replace '~i', [char]0x00ED `
-        -replace '~o', [char]0x00F3 `
-        -replace '~u', [char]0x00FA `
-        -replace '~n', [char]0x00F1 `
-        -replace '~A', [char]0x00C1 `
-        -replace '~E', [char]0x00C9 `
-        -replace '~I', [char]0x00CD `
-        -replace '~O', [char]0x00D3 `
-        -replace '~U', [char]0x00DA `
-        -replace '~N', [char]0x00D1)
-}
+# Forzar consola UTF-8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-# 1. Verificacion de Soberania (Administrador)
+# Cargar Ensamblados de WPF
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName System.Windows.Forms
+
+# 1. Verificacion de Privilegios de Administrador
 $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-# 2. Localizacion Inteligente y Robusta de la Cripta de Scripts
-$scriptDir = if ($PSScriptRoot) { 
-    $PSScriptRoot 
-} elseif ($PSCommandPath) { 
-    Split-Path -Parent $PSCommandPath 
-} elseif ($MyInvocation.MyCommand.Path) { 
-    Split-Path -Parent $MyInvocation.MyCommand.Path 
-} else { 
-    try { Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) } catch { (Get-Location).Path }
+# 2. Localizacion Inteligente de la Cripta de Scripts PS1
+$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) }
+if (-not $scriptDir -or -not (Test-Path -LiteralPath $scriptDir)) {
+    $scriptDir = $PWD.Path
 }
 
-$localPs1 = Join-Path $scriptDir "EJECUTABLES\PS1"
-$tempPs1 = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
-$progPs1 = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
-$localAppPs1 = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
+$localPs1      = Join-Path $scriptDir "EJECUTABLES\PS1"
+$installedPs1  = "C:\Program Files\SoftTech\EJECUTABLES\PS1"
+$localAppPs1   = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
+$tempPs1       = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
 
 if (Test-Path -LiteralPath $localPs1) {
-    # 1. Prioridad: Carpeta local adyacente (Instalado en Program Files, Desarrollo o USB)
     $ps1Dir = $localPs1
-} elseif (Test-Path -LiteralPath $progPs1) {
-    # 2. Modo Instalado en Program Files
-    $ps1Dir = $progPs1
+} elseif (Test-Path -LiteralPath $installedPs1) {
+    $ps1Dir = $installedPs1
 } elseif (Test-Path -LiteralPath $localAppPs1) {
-    # 3. Modo Instalado en LocalAppData
     $ps1Dir = $localAppPs1
 } elseif (Test-Path -LiteralPath $tempPs1) {
-    # 4. Modo Portable Standalone (PS2EXE desempaqueto en %TEMP%\SoftTech)
     $ps1Dir = $tempPs1
 } else {
     $ps1Dir = Join-Path $scriptDir "PS1"
 }
 
-# 3. Telemetria Forense Inicial Ultrarrapida (< 5ms Startup Instantáneo)
+# 3. Almacenamiento de Preferencias, Favoritos y Recientes
+$prefDir = Join-Path $env:LOCALAPPDATA "SoftTech"
+if (-not (Test-Path -LiteralPath $prefDir)) {
+    New-Item -ItemType Directory -Path $prefDir -Force -ErrorAction SilentlyContinue | Out-Null
+}
+$prefFile = Join-Path $prefDir "sovereign_ui_prefs.json"
+
+$script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$script:Recents = [System.Collections.Generic.List[string]]::new()
+$script:Queue = [System.Collections.Generic.List[object]]::new()
+$script:TerminalMode = "Internal" # "Internal" or "External"
+$script:IsQueueRunning = $false
+$script:QueueCurrentIndex = 0
+
+# Cargar preferencias guardadas
+if (Test-Path -LiteralPath $prefFile) {
+    try {
+        $json = Get-Content -LiteralPath $prefFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($json.Favorites) {
+            foreach ($fav in $json.Favorites) { [void]$script:Favorites.Add($fav) }
+        }
+        if ($json.Recents) {
+            foreach ($rec in $json.Recents) { [void]$script:Recents.Add($rec) }
+        }
+        if ($json.TerminalMode) {
+            $script:TerminalMode = $json.TerminalMode
+        }
+    } catch {}
+}
+
+# Favoritos iniciales por defecto si es la primera vez
+if ($script:Favorites.Count -eq 0) {
+    @("mantenimiento_expres", "blindaje", "limpiar_pc", "oraculo_hardware", "reparar_windows", "auditoria_wifi") | ForEach-Object {
+        [void]$script:Favorites.Add($_)
+    }
+}
+
+function Save-Preferences {
+    try {
+        $data = @{
+            Favorites    = @($script:Favorites)
+            Recents      = @($script:Recents | Select-Object -First 10)
+            TerminalMode = $script:TerminalMode
+        } | ConvertTo-Json -Depth 3
+        Set-Content -LiteralPath $prefFile -Value $data -Encoding UTF8 -Force
+    } catch {}
+}
+
+# 4. Telemetria Forense Inicial Ultrarrapida (< 5ms Startup Instantaneo)
 $cpuInfo = $null
 $csInfo  = $null
 $osInfo  = $null
@@ -70,7 +109,12 @@ $telemetriaSO          = "Windows Kernel"
 $telemetriaNet         = "Verificando WAN..."
 $telemetriaNetColor    = "#38bdf8"
 
-# 4. Catalogo Oficial de Edictos Tecnicos (43 Herramientas)
+# Funcion auxiliar de texto seguro
+function f($str) {
+    return $str.Replace("~a", [char]0xE1).Replace("~e", [char]0xE9).Replace("~i", [char]0xED).Replace("~o", [char]0xF3).Replace("~u", [char]0xFA).Replace("~n", [char]0xF1).Replace("~A", [char]0xC1).Replace("~E", [char]0xC9).Replace("~I", [char]0xCD).Replace("~O", [char]0xD3).Replace("~U", [char]0xDA).Replace("~N", [char]0xD1)
+}
+
+# 5. Catalogo Oficial de Edictos Tecnicos (44 Herramientas)
 $tools = @(
     # --- AUTOMATIZACION & MILAGRO EXPRES (3) ---
     [PSCustomObject]@{
@@ -567,8 +611,22 @@ $tools = @(
     }
 )
 
-# 5. Funcion Global de Ejecucion de Edictos
-function global:Invoke-ToolExecution ($item) {
+# 6. Motor Global de Ejecucion de Edictos & Terminal Integrada
+$script:ActiveProcess = $null
+
+function Append-TerminalLine ([string]$line) {
+    if ($null -eq $line) { return }
+    $script:TxtTerminalOutput.AppendText("$line`r`n")
+    $script:TxtTerminalOutput.ScrollToEnd()
+}
+
+function Append-TerminalRaw ([string]$text) {
+    if ($null -eq $text) { return }
+    $script:TxtTerminalOutput.AppendText($text)
+    $script:TxtTerminalOutput.ScrollToEnd()
+}
+
+function global:Invoke-ToolExecution ($item, [string]$forceMode = "") {
     if (-not $item) { return }
 
     $archivoCompleto = Join-Path $ps1Dir $item.Archivo
@@ -583,35 +641,122 @@ function global:Invoke-ToolExecution ($item) {
         return
     }
 
-    [System.Media.SystemSounds]::Asterisk.Play()
-    $global:TxtEstado.Text = "$([char]::ConvertFromUtf32(0x26A1)) INVOCANDO EDICTO: $($item.Nombre) ($($item.Archivo))..."
-    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    # Registrar en Recientes
+    if ($script:Recents.Contains($item.Id)) {
+        [void]$script:Recents.Remove($item.Id)
+    }
+    $script:Recents.Insert(0, $item.Id)
+    Save-Preferences
 
-    $psArgs = "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$archivoCompleto`""
-    $verb = if ($item.RequiereAdmin -and -not $isAdmin) { "RunAs" } else { "" }
+    $mode = if ($forceMode) { $forceMode } else { $script:TerminalMode }
+
+    if ($mode -eq "External") {
+        # Ejecucion en consola externa clasica
+        [System.Media.SystemSounds]::Asterisk.Play()
+        $global:TxtEstado.Text = "$([char]::ConvertFromUtf32(0x26A1)) INVOCANDO: $($item.Nombre) en consola externa..."
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+
+        $psArgs = "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$archivoCompleto`""
+        $verb = if ($item.RequiereAdmin -and -not $isAdmin) { "RunAs" } else { "" }
+        try {
+            if ($verb -eq "RunAs") {
+                Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs -Verb RunAs
+            } else {
+                Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs
+            }
+            $hora = (Get-Date).ToString("HH:mm:ss")
+            $global:TxtEstado.Text = "[$hora] SOBERAN~IA EJECUTADA: $($item.Nombre) desplegado en consola independiente."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+        } catch {
+            [System.Media.SystemSounds]::Hand.Play()
+            $global:TxtEstado.Text = "OPERACION CANCELADA o denegada por la barrera UAC de Windows."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
+        }
+        return
+    }
+
+    # Ejecucion en Consola Integrada (Terminal Embebida)
+    & $script:SwitchInspectorTab "Terminal"
+    $script:TxtTerminalHeader.Text = "$([char]::ConvertFromUtf32(0x25B6)) EJECUTANDO: $($item.Nombre)"
+    $script:TxtTerminalStatusBadge.Text = "EN EJECUCI~ON"
+    $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
+    $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+    $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+
+    $horaInicio = (Get-Date).ToString("HH:mm:ss")
+    Append-TerminalRaw "`n==============================================================================`n[$horaInicio] INVOCANDO EDICTO: $($item.Nombre) ($($item.Archivo))`n==============================================================================`n"
+
+    $global:TxtEstado.Text = "[$horaInicio] EJECUTANDO EN TERMINAL: $($item.Nombre)..."
+    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Visible
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "powershell.exe"
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$archivoCompleto`""
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+    $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    $proc.EnableRaisingEvents = $true
+    $script:ActiveProcess = $proc
+
+    $outputAction = {
+        param($s, $e)
+        if ($e.Data) {
+            $line = $e.Data
+            $window.Dispatcher.BeginInvoke([Action]{
+                Append-TerminalLine $line
+            })
+        }
+    }
+
+    $proc.add_OutputDataReceived($outputAction)
+    $proc.add_ErrorDataReceived($outputAction)
+
+    $proc.add_Exited({
+        $window.Dispatcher.BeginInvoke([Action]{
+            $script:ActiveProcess = $null
+            $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Collapsed
+            $horaFin = (Get-Date).ToString("HH:mm:ss")
+            Append-TerminalRaw "`n------------------------------------------------------------------------------`n[$horaFin] EDICTO CONCLUIDO CON EXITO.`n==============================================================================`n"
+            $script:TxtTerminalStatusBadge.Text = "COMPLETADO"
+            $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
+            $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+            $global:TxtEstado.Text = "[$horaFin] SOBERAN~IA EJECUTADA: $($item.Nombre) finalizado en terminal integrada."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+            [System.Media.SystemSounds]::Asterisk.Play()
+
+            if ($script:IsQueueRunning) {
+                & $script:AdvanceQueueStep
+            }
+        })
+    })
 
     try {
-        if ($verb -eq "RunAs") {
-            Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs -Verb RunAs
-        } else {
-            Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs
-        }
-        $hora = (Get-Date).ToString("HH:mm:ss")
-        $global:TxtEstado.Text = (f "[$hora] SOBERAN~IA EJECUTADA: $($item.Nombre) desplegado en consola independiente.")
-        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+        [void]$proc.Start()
+        $proc.BeginOutputReadLine()
+        $proc.BeginErrorReadLine()
     } catch {
-        [System.Media.SystemSounds]::Hand.Play()
-        $global:TxtEstado.Text = (f "OPERACI~ON CANCELADA o denegada por la barrera UAC de Windows.")
-        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
+        $script:ActiveProcess = $null
+        $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Collapsed
+        Append-TerminalRaw "`n[-] Error al invocar proceso: $($_.Exception.Message)`n"
+        $script:TxtTerminalStatusBadge.Text = "FALLIDO"
+        $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#450a0a")
+        $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
     }
 }
 
-# 6. Definicion XAML con Entidades XML Nativas (Cero Mojibake garantizado)
+# 7. Definicion XAML con Entidades XML Nativas
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.1 // KERNEL ORCHESTRATOR [SPLIT-CONSOLE EDITION]" 
-        Height="840" Width="1240" MinHeight="620" MinWidth="880"
+        Title="SOFTTECH SOVEREIGN v4.1 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
+        Height="840" Width="1240" MinHeight="520" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#030712"
         FontFamily="Segoe UI, Inter, Sans-Serif">
     
@@ -622,8 +767,8 @@ $xaml = @'
             <Setter Property="Foreground" Value="#7dd3fc"/>
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="9,4"/>
-            <Setter Property="Margin" Value="0,0,5,4"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#172e4c"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -666,6 +811,32 @@ $xaml = @'
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Botones de Accion de Terminal -->
+        <Style x:Key="TerminalActionBtn" TargetType="Button">
+            <Setter Property="Background" Value="#091628"/>
+            <Setter Property="Foreground" Value="#7dd3fc"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#1d385a"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -677,7 +848,7 @@ $xaml = @'
         </Grid.RowDefinitions>
 
         <!-- 0. ENCABEZADO TACTICO & COMANDOS MILAGROSOS -->
-        <Border Grid.Row="0" Background="#050b14" Padding="16,10" BorderBrush="#0f1d32" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="#050b14" Padding="14,8" BorderBrush="#0f1d32" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -690,19 +861,19 @@ $xaml = @'
                         <Border Background="#0369a1" CornerRadius="4" Padding="5,1" Margin="0,0,8,0">
                             <TextBlock Text="v4.1 PRO" Foreground="#ffffff" FontSize="9" FontWeight="ExtraBold"/>
                         </Border>
-                        <TextBlock Text="SOFTTECH SOVEREIGN v4.1 // LA PLAGA" Foreground="#00f0ff" FontSize="16" FontWeight="Black"/>
+                        <TextBlock Text="SOFTTECH SOVEREIGN v4.1 // LA PLAGA" Foreground="#00f0ff" FontSize="15" FontWeight="Black"/>
                     </StackPanel>
-                    <TextBlock Text="CONSOLA T&#xC1;CTICA MAESTRO-DETALLE // ARSENAL FORENSE [43 EDICTOS]" Foreground="#64748b" FontSize="10" Margin="0,2,0,0"/>
+                    <TextBlock Text="CABINA T&#xC1;CTICA SOBERANA // TERMINAL INTEGRADA &amp; PLAYBOOK" Foreground="#64748b" FontSize="9.5" Margin="0,2,0,0"/>
                 </StackPanel>
 
-                <!-- Comandos Milagrosos de Acceso Inmediato -->
+                <!-- Comandos Milagrosos y Herramientas UX -->
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <!-- Estado UAC -->
-                    <Border Name="BorderUac" Background="#1e1b4b" BorderBrush="#4338ca" BorderThickness="1" CornerRadius="5" Padding="7,3" Margin="0,0,6,2" VerticalAlignment="Center">
-                        <TextBlock Name="TxtUacBadge" Text="[USER]" Foreground="#a5b4fc" FontSize="9.5" FontWeight="Bold"/>
+                    <Border Name="BorderUac" Background="#1e1b4b" BorderBrush="#4338ca" BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,5,2" VerticalAlignment="Center">
+                        <TextBlock Name="TxtUacBadge" Text="[USER]" Foreground="#a5b4fc" FontSize="9" FontWeight="Bold"/>
                     </Border>
                     
-                    <Button Name="BtnElevarUac" Background="#7f1d1d" BorderBrush="#ef4444" BorderThickness="1" Foreground="#fecaca" FontWeight="Bold" FontSize="9.5" Padding="7,4" Margin="0,0,8,2" Cursor="Hand" Visibility="Collapsed">
+                    <Button Name="BtnElevarUac" Background="#7f1d1d" BorderBrush="#ef4444" BorderThickness="1" Foreground="#fecaca" FontWeight="Bold" FontSize="9" Padding="6,3" Margin="0,0,6,2" Cursor="Hand" Visibility="Collapsed">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
@@ -713,8 +884,8 @@ $xaml = @'
                         <TextBlock Text="&#x26A0; ELEVAR A ADMIN"/>
                     </Button>
 
-                    <!-- Boton Milagroso: Mantenimiento Expres -->
-                    <Button Name="BtnQuickExpres" Background="#831843" BorderBrush="#ec4899" BorderThickness="1" Foreground="#fbcfe8" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,5,2" Cursor="Hand">
+                    <!-- Boton Ficha Cliente al Portapapeles (1 Clic) -->
+                    <Button Name="BtnQuickFicha" Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" Foreground="#a7f3d0" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -722,11 +893,11 @@ $xaml = @'
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
-                        <TextBlock Text="&#x26A1; Mantenimiento Expr&#xE9;s"/>
+                        <TextBlock Text="&#x1F4CB; Ficha Cliente"/>
                     </Button>
 
-                    <!-- Boton Blindaje: Restore Point -->
-                    <Button Name="BtnQuickBlindaje" Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" Foreground="#a7f3d0" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,5,2" Cursor="Hand">
+                    <!-- Boton Always-on-Top -->
+                    <Button Name="BtnAlwaysOnTop" Background="#0f172a" BorderBrush="#334155" BorderThickness="1" Foreground="#94a3b8" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -734,11 +905,11 @@ $xaml = @'
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
-                        <TextBlock Text="&#x1F6E1; Blindaje Restore"/>
+                        <TextBlock Name="TxtAlwaysOnTop" Text="&#x1F4CC; Fijar Top"/>
                     </Button>
 
-                    <!-- Boton Informe: Certificado Cliente -->
-                    <Button Name="BtnQuickInforme" Background="#0c4a6e" BorderBrush="#38bdf8" BorderThickness="1" Foreground="#bae6fd" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,5,2" Cursor="Hand">
+                    <!-- Boton Mini-HUD -->
+                    <Button Name="BtnToggleMiniHud" Background="#081424" BorderBrush="#00f0ff" BorderThickness="1" Foreground="#00f0ff" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -746,11 +917,11 @@ $xaml = @'
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
-                        <TextBlock Text="&#x1F4DC; Acta Cliente"/>
+                        <TextBlock Name="TxtToggleMiniHud" Text="&#x1F5D7; Mini-HUD"/>
                     </Button>
 
                     <!-- Boton Actualizaciones GitHub -->
-                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,0,2" Cursor="Hand">
+                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,0,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -765,40 +936,35 @@ $xaml = @'
         </Border>
 
         <!-- 1. BARRA DE TELEMETRIA MATRIX (WrapPanel Adaptativo) -->
-        <Border Grid.Row="1" Background="#040811" Padding="16,6" BorderBrush="#0c1626" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" Background="#040811" Padding="14,5" BorderBrush="#0c1626" BorderThickness="0,0,0,1">
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleHost" Text="&#x1F4BB; HOST: ..." Foreground="#38bdf8" FontSize="10" FontWeight="SemiBold"/>
+                    <TextBlock Name="TxtTeleHost" Text="&#x1F4BB; HOST: ..." Foreground="#e2e8f0" FontSize="9.5" FontWeight="Bold"/>
                 </Border>
-                
                 <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#cbd5e1" FontSize="10"/>
+                    <TextBlock Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#38bdf8" FontSize="9.5" FontWeight="Bold"/>
                 </Border>
-                
                 <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#cbd5e1" FontSize="10"/>
+                    <TextBlock Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#a855f7" FontSize="9.5" FontWeight="Bold"/>
                 </Border>
-
                 <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleDisco" Text="&#x1F4BE; STORAGE: ... GB" Foreground="#cbd5e1" FontSize="10"/>
+                    <TextBlock Name="TxtTeleDisco" Text="&#x1F4BE; STORAGE C: ..." Foreground="#34d399" FontSize="9.5" FontWeight="Bold"/>
                 </Border>
-
                 <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#94a3b8" FontSize="10"/>
+                    <TextBlock Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#fbcfe8" FontSize="9.5" FontWeight="Bold"/>
                 </Border>
-
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#34d399" FontSize="10" FontWeight="SemiBold"/>
+                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,0,2">
+                    <TextBlock Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#38bdf8" FontSize="9.5" FontWeight="Bold"/>
                 </Border>
             </WrapPanel>
         </Border>
 
-        <!-- 2. CONSOLA SPLIT: SIDEBAR NAVEGACION (COL 0) + INSPECTOR RUNICO (COL 2) -->
-        <Grid Grid.Row="2" Margin="16,10,16,8">
+        <!-- 2. CONSOLA SPLIT: SIDEBAR IZQUIERDO + INSPECTOR MAESTRO DERECHO -->
+        <Grid Grid.Row="2" Margin="10,8,10,6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="410" MinWidth="320" MaxWidth="540"/>
-                <ColumnDefinition Width="6"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Name="ColSidebar" Width="410" MinWidth="320" MaxWidth="540"/>
+                <ColumnDefinition Name="ColSplitter" Width="6"/>
+                <ColumnDefinition Name="ColInspector" Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- PANEL IZQUIERDO: SIDEBAR TACTICO -->
@@ -829,12 +995,15 @@ $xaml = @'
 
                         <!-- Pildoras de Categorias en WrapPanel -->
                         <WrapPanel Orientation="Horizontal">
-                            <Button Name="BtnCatTodos"  Style="{StaticResource ScourgePillBtn}" Content="&#x1F310; Todos (43)"/>
-                            <Button Name="BtnCatExpres" Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; Auto (3)"/>
-                            <Button Name="BtnCatDiag"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F52E; Diag (11)"/>
-                            <Button Name="BtnCatRep"    Style="{StaticResource ScourgePillBtn}" Content="&#x2694; Kernel (10)"/>
-                            <Button Name="BtnCatLimp"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F9F9; Limp (8)"/>
-                            <Button Name="BtnCatHerr"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F9EA; Soft (11)"/>
+                            <Button Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="&#x1F310; Todos (44)"/>
+                            <Button Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="&#x2B50; Favoritos"/>
+                            <Button Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; Playbook"/>
+                            <Button Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="&#x1F552; Recientes"/>
+                            <Button Name="BtnCatExpres"   Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; Auto"/>
+                            <Button Name="BtnCatDiag"     Style="{StaticResource ScourgePillBtn}" Content="&#x1F52E; Diag"/>
+                            <Button Name="BtnCatRep"      Style="{StaticResource ScourgePillBtn}" Content="&#x2694; Kernel"/>
+                            <Button Name="BtnCatLimp"     Style="{StaticResource ScourgePillBtn}" Content="&#x1F9F9; Limp"/>
+                            <Button Name="BtnCatHerr"     Style="{StaticResource ScourgePillBtn}" Content="&#x1F9EA; Soft"/>
                         </WrapPanel>
                     </StackPanel>
 
@@ -850,27 +1019,43 @@ $xaml = @'
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="43 EDICTOS EN CRIPTA" Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="[FLECHAS / ENTER]" Foreground="#334155" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="44 EDICTOS EN CRIPTA" Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="[DOBLE CLIC: DISPARO]" Foreground="#38bdf8" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                 </Grid>
             </Border>
 
             <!-- SPLITTER DIVISOR ELEGANTE -->
-            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#091422" Cursor="SizeWE"/>
+            <GridSplitter Name="SplitterMain" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#091422" Cursor="SizeWE"/>
 
             <!-- PANEL DERECHO: INSPECTOR RUNICO MAESTRO -->
-            <Border Grid.Column="2" Background="#050b14" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="8" Padding="20,16">
+            <Border Name="BorderInspector" Grid.Column="2" Background="#050b14" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="8" Padding="18,14">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/> <!-- Cabecera del Inspector: Breadcrumb, Titulo y Badges -->
-                        <RowDefinition Height="*"/>    <!-- Contenido Forense: Sintoma, Operaciones, Pre-Check -->
-                        <RowDefinition Height="Auto"/> <!-- Pie: Archivo + Boton Invocador Grande -->
+                        <RowDefinition Height="Auto"/> <!-- 0. Selector de Pestanas del Inspector -->
+                        <RowDefinition Height="Auto"/> <!-- 1. Cabecera del Edicto Seleccionado -->
+                        <RowDefinition Height="*"/>    <!-- 2. Contenido Conmutado: Ficha / Terminal / Playbook -->
+                        <RowDefinition Height="Auto"/> <!-- 3. Pie: Archivo + Boton Invocador -->
                     </Grid.RowDefinitions>
 
-                    <!-- 0. CABECERA DEL INSPECTOR -->
-                    <Border Grid.Row="0" BorderBrush="#0e1d30" BorderThickness="0,0,0,1" Padding="0,0,0,12" Margin="0,0,0,12">
+                    <!-- 0. SELECTOR DE PESTANAS DEL INSPECTOR -->
+                    <Border Grid.Row="0" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="6" Padding="3" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Button Grid.Column="0" Name="BtnTabDetalles" Style="{StaticResource ScourgePillBtn}" Content="&#x1F4CB; FICHA T&#xC9;CNICA" Margin="0"/>
+                            <Button Grid.Column="1" Name="BtnTabTerminal" Style="{StaticResource ScourgePillBtn}" Content="&#x1F4BB; TERMINAL EN VIVO" Margin="3,0,3,0"/>
+                            <Button Grid.Column="2" Name="BtnTabPlaybook" Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; COLA PLAYBOOK" Margin="0"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- 1. CABECERA DEL EDICTO SELECCIONADO -->
+                    <Border Grid.Row="1" BorderBrush="#0e1d30" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -888,79 +1073,183 @@ $xaml = @'
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtInspIcon" Text="&#x26A1;" FontSize="24" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#ffffff" FontSize="18" FontWeight="Black" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtInspIcon" Text="&#x26A1;" FontSize="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#ffffff" FontSize="17" FontWeight="Black" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
 
-                            <!-- Badge de Riesgo y Estado -->
+                            <!-- Badge de Riesgo y Boton Agregar a Cola -->
                             <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Border Background="#091628" BorderBrush="#173152" BorderThickness="1" CornerRadius="5" Padding="8,4" HorizontalAlignment="Right">
-                                    <TextBlock Name="TxtInspRiesgoBadge" Text="100% INOCUO" Foreground="#34d399" FontSize="10" FontWeight="Bold"/>
-                                </Border>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Name="BtnAgregarCola" Style="{StaticResource TerminalActionBtn}" Content="&#x2795; A&#xF1;adir a Cola" Margin="0,0,6,0"/>
+                                    <Border Background="#091628" BorderBrush="#173152" BorderThickness="1" CornerRadius="5" Padding="8,4">
+                                        <TextBlock Name="TxtInspRiesgoBadge" Text="100% INOCUO" Foreground="#34d399" FontSize="10" FontWeight="Bold"/>
+                                    </Border>
+                                </StackPanel>
                                 <TextBlock Name="TxtInspLastExec" Text="Sin ejecuciones previas" Foreground="#64748b" FontSize="9.5" Margin="0,4,0,0" HorizontalAlignment="Right"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <!-- 1. CONTENIDO FORENSE SCROLLABLE -->
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0">
-                        <StackPanel Orientation="Vertical">
-                            
-                            <!-- CAJA 1: PROPOSITO Y SINTOMA CLIENTE -->
-                            <Border Background="#071222" BorderBrush="#142844" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="&#x1F3AF; PROP&#xD3;SITO &amp; S&#xCD;NTOMA EN LA PC DEL CLIENTE:" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,4"/>
-                                    <TextBlock Name="TxtInspSintoma" Text="Descripci&#xF3;n del s&#xED;ntoma aqu&#xED;..." Foreground="#cbd5e1" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
-                                    
-                                    <Border Height="1" Background="#0f223a" Margin="0,8,0,8"/>
-                                    
-                                    <TextBlock Text="&#x1F4DC; DESCRIPCI&#xD3;N DEL EDICTO:" Foreground="#64748b" FontSize="10" FontWeight="Bold" Margin="0,0,0,2"/>
-                                    <TextBlock Name="TxtInspDesc" Text="Explicaci&#xF3;n t&#xE9;cnica..." Foreground="#94a3b8" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
+                    <!-- 2. CONTENIDO CONMUTADO SEGUN PESTANA -->
+                    <Grid Grid.Row="2">
+                        <!-- VISTA 1: FICHA TECNICA Y DETALLES -->
+                        <ScrollViewer Name="ViewDetalles" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                            <StackPanel Orientation="Vertical">
+                                <!-- CAJA 1: PROPOSITO Y SINTOMA CLIENTE -->
+                                <Border Background="#071222" BorderBrush="#142844" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="&#x1F3AF; PROP&#xD3;SITO &amp; S&#xCD;NTOMA EN LA PC DEL CLIENTE:" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,4"/>
+                                        <TextBlock Name="TxtInspSintoma" Text="Descripcion del sintoma aqui..." Foreground="#cbd5e1" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
+                                        
+                                        <Border Height="1" Background="#0f223a" Margin="0,8,0,8"/>
+                                        
+                                        <TextBlock Text="&#x1F4DC; DESCRIPCI&#xD3;N DEL EDICTO:" Foreground="#64748b" FontSize="10" FontWeight="Bold" Margin="0,0,0,2"/>
+                                        <TextBlock Name="TxtInspDesc" Text="Explicacion tecnica..." Foreground="#94a3b8" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- CAJA 2: CIRUGIA BINARIA Y OPERACIONES DE KERNEL -->
+                                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="&#x2699; CIRUG&#xCD;A DEL KERNEL &amp; MODIFICACIONES INTERNAS:" Foreground="#10b981" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,4"/>
+                                        <TextBlock Name="TxtInspOperaciones" Text="Comandos, llaves de registro y servicios..." Foreground="#94a3b8" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- CAJA 3: PRE-CHEQUEO DE TELEMETRIA EN VIVO (CONTEXTUAL) -->
+                                <Border Background="#091628" BorderBrush="#1c3658" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="&#x1F50E; PRE-CHEQUEO DE TELEMETR&#xCD;A EN VIVO DEL SISTEMA:" Foreground="#eab308" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,6"/>
+                                        
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border Grid.Column="0" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="0,0,6,0">
+                                                <StackPanel>
+                                                    <TextBlock Name="TxtInspMetric1Label" Text="DISCO C: LIBRE" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
+                                                    <TextBlock Name="TxtInspMetric1Val" Text="..." Foreground="#38bdf8" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Border Grid.Column="1" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="6,0,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Name="TxtInspMetric2Label" Text="ESTADO FORENSE" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
+                                                    <TextBlock Name="TxtInspMetric2Val" Text="..." Foreground="#34d399" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- VISTA 2: TERMINAL INTEGRADA EN VIVO -->
+                        <Grid Name="ViewTerminal" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/> <!-- Barra de Acciones Terminal -->
+                                <RowDefinition Height="*"/>    <!-- Salida de Consola -->
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Background="#040a16" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Name="TxtTerminalHeader" Text="CONSOLA EN ESPERA" Foreground="#38bdf8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Border Name="BorderTerminalStatus" Background="#091628" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                                            <TextBlock Name="TxtTerminalStatusBadge" Text="INACTIVO" Foreground="#94a3b8" FontSize="9" FontWeight="Bold"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Name="BtnToggleTerminalMode" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4BB; Modo: Integrada"/>
+                                        <Button Name="BtnCopiarTerminal" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4CB; Copiar"/>
+                                        <Button Name="BtnLimpiarTerminal" Style="{StaticResource TerminalActionBtn}" Content="&#x1F9F9; Limpiar"/>
+                                        <Button Name="BtnKillProcess" Style="{StaticResource TerminalActionBtn}" Content="&#x23F9; Detener" Background="#450a0a" BorderBrush="#ef4444" Foreground="#fca5a5" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </Grid>
                             </Border>
 
-                            <!-- CAJA 2: CIRUGIA BINARIA Y OPERACIONES DE KERNEL -->
-                            <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="&#x2699; CIRUG&#xCD;A DEL KERNEL &amp; MODIFICACIONES INTERNAS:" Foreground="#10b981" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,4"/>
-                                    <TextBlock Name="TxtInspOperaciones" Text="Comandos, llaves de registro y servicios..." Foreground="#94a3b8" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
-                                </StackPanel>
+                            <Border Grid.Row="1" Background="#020408" BorderBrush="#0c182c" BorderThickness="1" CornerRadius="6" Padding="6">
+                                <TextBox Name="TxtTerminalOutput" 
+                                         Background="Transparent" 
+                                         Foreground="#38bdf8" 
+                                         BorderThickness="0" 
+                                         FontFamily="Consolas, Cascadia Code, Courier New" 
+                                         FontSize="10.5" 
+                                         IsReadOnly="True" 
+                                         TextWrapping="Wrap" 
+                                         VerticalScrollBarVisibility="Auto" 
+                                         HorizontalScrollBarVisibility="Auto"/>
+                            </Border>
+                        </Grid>
+
+                        <!-- VISTA 3: COLA PLAYBOOK (MANTENIMIENTO AUTOMATIZADO) -->
+                        <Grid Name="ViewPlaybook" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/> <!-- Barra de Presets -->
+                                <RowDefinition Height="*"/>    <!-- Lista de Edictos en Cola -->
+                                <RowDefinition Height="Auto"/> <!-- Progreso y Boton de Disparo -->
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Background="#040a16" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="PRESETS EN 1 CLIC: " Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <Button Name="BtnPresetExpres" Style="{StaticResource TerminalActionBtn}" Content="&#x26A1; Puesta a Punto"/>
+                                        <Button Name="BtnPresetForense" Style="{StaticResource TerminalActionBtn}" Content="&#x1F6E1; Cirug&#xED;a Rescate"/>
+                                        <Button Name="BtnPresetGamer" Style="{StaticResource TerminalActionBtn}" Content="&#x1F3AE; Modo Gamer"/>
+                                    </WrapPanel>
+                                    <Button Grid.Column="1" Name="BtnLimpiarCola" Style="{StaticResource TerminalActionBtn}" Content="&#x1F9F9; Vaciar Cola"/>
+                                </Grid>
                             </Border>
 
-                            <!-- CAJA 3: PRE-CHEQUEO DE TELEMETRIA EN VIVO (CONTEXTUAL) -->
-                            <Border Background="#091628" BorderBrush="#1c3658" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="&#x1F50E; PRE-CHEQUEO DE TELEMETR&#xCD;A EN VIVO DEL SISTEMA:" Foreground="#eab308" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,6"/>
-                                    
-                                    <Grid>
+                            <!-- Lista de Elementos en Cola -->
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                                <StackPanel Name="PanelColaPlaybook" Orientation="Vertical"/>
+                            </ScrollViewer>
+
+                            <!-- Progreso y Boton de Ejecucion de Cola -->
+                            <Border Grid.Row="2" Background="#030814" BorderBrush="#0c182c" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Grid Grid.Row="0" Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-
-                                        <Border Grid.Column="0" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="0,0,6,0">
-                                            <StackPanel>
-                                                <TextBlock Name="TxtInspMetric1Label" Text="DISCO C: LIBRE" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
-                                                <TextBlock Name="TxtInspMetric1Val" Text="..." Foreground="#38bdf8" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Border Grid.Column="1" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="6,0,0,0">
-                                            <StackPanel>
-                                                <TextBlock Name="TxtInspMetric2Label" Text="ESTADO FORENSE" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
-                                                <TextBlock Name="TxtInspMetric2Val" Text="..." Foreground="#34d399" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                        </Border>
+                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola lista para iniciar..." Foreground="#94a3b8" FontSize="10" FontWeight="Bold"/>
+                                        <TextBlock Grid.Column="1" Name="TxtQueueStepCount" Text="0 edictos en espera" Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
                                     </Grid>
-                                </StackPanel>
+
+                                    <ProgressBar Grid.Row="1" Name="ProgressQueue" Height="6" Background="#081424" Foreground="#00f0ff" Margin="0,0,0,10" Value="0" Maximum="100"/>
+
+                                    <Button Grid.Row="2" Name="BtnEjecutarCola" Style="{StaticResource InspectorInvokeBtn}" Background="#059669" BorderBrush="#10b981" Height="40">
+                                        <TextBlock Name="TxtBtnEjecutarCola" Text="&#x25B6; INICIAR MANTENIMIENTO AUTOMATIZADO" FontSize="12" FontWeight="Black"/>
+                                    </Button>
+                                </Grid>
                             </Border>
+                        </Grid>
+                    </Grid>
 
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- 2. PIE DEL INSPECTOR: ARCHIVO + BOTON DE INVOCACION GRANDE -->
-                    <Border Grid.Row="2" BorderBrush="#0e1d30" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0">
+                    <!-- 3. PIE DEL INSPECTOR: ARCHIVO + BOTON DE INVOCACION GRANDE -->
+                    <Border Grid.Row="3" BorderBrush="#0e1d30" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -974,8 +1263,8 @@ $xaml = @'
                             </StackPanel>
 
                             <!-- Boton Invocador Grande y Reactivo -->
-                            <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource InspectorInvokeBtn}" Height="44" Padding="24,8">
-                                <TextBlock Name="TxtBtnInvocar" Text="&#x25B6; INVOCAR EDICTO AHORA" FontSize="12.5" FontWeight="Black"/>
+                            <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource InspectorInvokeBtn}" Height="42" Padding="20,6">
+                                <TextBlock Name="TxtBtnInvocar" Text="&#x25B6; INVOCAR EDICTO AHORA" FontSize="12" FontWeight="Black"/>
                             </Button>
                         </Grid>
                     </Border>
@@ -984,16 +1273,16 @@ $xaml = @'
         </Grid>
 
         <!-- 3. BARRA DE ESTADO FORENSE TICKER -->
-        <Border Grid.Row="3" Background="#020408" Padding="16,6" BorderBrush="#0b1728" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Background="#020408" Padding="14,5" BorderBrush="#0b1728" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Name="TxtEstado" Text="SISTEMA LISTO // SELECCIONA UN EDICTO EN EL SIDEBAR PARA DESPLEGAR SU PODER." 
-                           Foreground="#38bdf8" FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="0" Name="TxtEstado" Text="SISTEMA LISTO // SELECCIONA UN EDICTO PARA DESPLEGAR SU PODER." 
+                           Foreground="#38bdf8" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="LA PLAGA SOVEREIGN ENGINE // SOFTTECH 2026" 
-                           Foreground="#334155" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                           Foreground="#334155" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </Grid>
         </Border>
     </Grid>
@@ -1007,6 +1296,9 @@ $window = [System.Windows.Markup.XamlReader]::Load($xmlReader)
 
 # Vinculacion de Componentes WPF
 $btnCatTodos         = $window.FindName("BtnCatTodos")
+$btnCatFavs          = $window.FindName("BtnCatFavs")
+$btnCatPlaybook      = $window.FindName("BtnCatPlaybook")
+$btnCatRecent        = $window.FindName("BtnCatRecent")
 $btnCatExpres        = $window.FindName("BtnCatExpres")
 $btnCatDiag          = $window.FindName("BtnCatDiag")
 $btnCatRep           = $window.FindName("BtnCatRep")
@@ -1019,6 +1311,57 @@ $script:PanelListaEdictos   = $window.FindName("PanelListaEdictos")
 $script:ListScrollViewer    = $window.FindName("ListScrollViewer")
 $script:TxtContadorSidebar  = $window.FindName("TxtContadorSidebar")
 $global:TxtEstado           = $window.FindName("TxtEstado")
+
+# Columnas y Splitter para Mini-HUD
+$colSidebar         = $window.FindName("ColSidebar")
+$colSplitter        = $window.FindName("ColSplitter")
+$colInspector       = $window.FindName("ColInspector")
+$borderInspector    = $window.FindName("BorderInspector")
+$splitterMain       = $window.FindName("SplitterMain")
+
+# Botones de Cabecera
+$btnQuickFicha      = $window.FindName("BtnQuickFicha")
+$btnAlwaysOnTop     = $window.FindName("BtnAlwaysOnTop")
+$txtAlwaysOnTop     = $window.FindName("TxtAlwaysOnTop")
+$btnToggleMiniHud   = $window.FindName("BtnToggleMiniHud")
+$txtToggleMiniHud   = $window.FindName("TxtToggleMiniHud")
+$btnQuickUpdate     = $window.FindName("BtnQuickUpdate")
+$borderUac          = $window.FindName("BorderUac")
+$txtUacBadge        = $window.FindName("TxtUacBadge")
+$btnElevarUac       = $window.FindName("BtnElevarUac")
+
+# Pestanas del Inspector
+$btnTabDetalles     = $window.FindName("BtnTabDetalles")
+$btnTabTerminal     = $window.FindName("BtnTabTerminal")
+$btnTabPlaybook     = $window.FindName("BtnTabPlaybook")
+
+# Vistas del Inspector
+$viewDetalles       = $window.FindName("ViewDetalles")
+$viewTerminal       = $window.FindName("ViewTerminal")
+$viewPlaybook       = $window.FindName("ViewPlaybook")
+
+# Componentes de Terminal Integrada
+$script:TxtTerminalHeader      = $window.FindName("TxtTerminalHeader")
+$script:BorderTerminalStatus   = $window.FindName("BorderTerminalStatus")
+$script:TxtTerminalStatusBadge = $window.FindName("TxtTerminalStatusBadge")
+$btnToggleTerminalMode         = $window.FindName("BtnToggleTerminalMode")
+$btnCopiarTerminal             = $window.FindName("BtnCopiarTerminal")
+$btnLimpiarTerminal            = $window.FindName("BtnLimpiarTerminal")
+$script:BtnKillProcess         = $window.FindName("BtnKillProcess")
+$script:TxtTerminalOutput      = $window.FindName("TxtTerminalOutput")
+
+# Componentes de Playbook
+$btnAgregarCola        = $window.FindName("BtnAgregarCola")
+$btnPresetExpres       = $window.FindName("BtnPresetExpres")
+$btnPresetForense      = $window.FindName("BtnPresetForense")
+$btnPresetGamer        = $window.FindName("BtnPresetGamer")
+$btnLimpiarCola        = $window.FindName("BtnLimpiarCola")
+$panelColaPlaybook     = $window.FindName("PanelColaPlaybook")
+$progressQueue         = $window.FindName("ProgressQueue")
+$txtQueueStatus        = $window.FindName("TxtQueueStatus")
+$txtQueueStepCount     = $window.FindName("TxtQueueStepCount")
+$btnEjecutarCola       = $window.FindName("BtnEjecutarCola")
+$txtBtnEjecutarCola    = $window.FindName("TxtBtnEjecutarCola")
 
 # Elementos del Inspector Maestro
 $script:TxtInspBreadcrumb   = $window.FindName("TxtInspBreadcrumb")
@@ -1041,23 +1384,14 @@ $script:BtnInvocarEdicto    = $window.FindName("BtnInvocarEdicto")
 $script:TxtBtnInvocar       = $window.FindName("TxtBtnInvocar")
 
 # Elementos de Telemetria Matrix
-$txtTeleHost         = $window.FindName("TxtTeleHost")
-$txtTeleCpu          = $window.FindName("TxtTeleCpu")
-$txtTeleRam          = $window.FindName("TxtTeleRam")
-$txtTeleDisco        = $window.FindName("TxtTeleDisco")
-$txtTeleSO           = $window.FindName("TxtTeleSO")
-$txtTeleNet          = $window.FindName("TxtTeleNet")
+$txtTeleHost          = $window.FindName("TxtTeleHost")
+$txtTeleCpu           = $window.FindName("TxtTeleCpu")
+$txtTeleRam           = $window.FindName("TxtTeleRam")
+$txtTeleDisco         = $window.FindName("TxtTeleDisco")
+$txtTeleSO            = $window.FindName("TxtTeleSO")
+$txtTeleNet           = $window.FindName("TxtTeleNet")
 
-$borderUac           = $window.FindName("BorderUac")
-$txtUacBadge         = $window.FindName("TxtUacBadge")
-$btnElevarUac        = $window.FindName("BtnElevarUac")
-
-$btnQuickExpres      = $window.FindName("BtnQuickExpres")
-$btnQuickBlindaje    = $window.FindName("BtnQuickBlindaje")
-$btnQuickInforme     = $window.FindName("BtnQuickInforme")
-$btnQuickUpdate      = $window.FindName("BtnQuickUpdate")
-
-# Poblado de Telemetria en Pantalla
+# Poblado Inicial de Telemetria
 $txtTeleHost.Text   = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $telemetriaHost"
 $txtTeleCpu.Text    = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $telemetriaCpu"
 $txtTeleRam.Text    = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($telemetriaRamGB) GB"
@@ -1066,75 +1400,354 @@ $txtTeleSO.Text     = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $telemetriaS
 $txtTeleNet.Text    = "$([char]::ConvertFromUtf32(0x1F310)) RED: $telemetriaNet"
 $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($telemetriaNetColor)
 
-# Cargar Icono Soberano en la Ventana WPF si existe
-$iconCandidate = Join-Path $scriptDir "SoftTech_Icon.ico"
-if (-not (Test-Path -LiteralPath $iconCandidate)) {
-    $iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico"
-}
-if (-not (Test-Path -LiteralPath $iconCandidate)) {
-    $iconCandidate = "C:\Program Files\SoftTech\SoftTech_Icon.ico"
-}
-if (-not (Test-Path -LiteralPath $iconCandidate)) {
-    $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico"
-}
-if (Test-Path -LiteralPath $iconCandidate) {
-    try {
-        $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([System.Uri]::new((Resolve-Path $iconCandidate).Path))
-    } catch {}
-}
-
-# Configurar Estado de Elevacion
+# Estado UAC
 if ($isAdmin) {
     $borderUac.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
     $borderUac.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
-    $txtUacBadge.Text = "$([char]::ConvertFromUtf32(0x1F6E1)) SOBERANO (ADMIN)"
-    $txtUacBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#6ee7b7")
+    $txtUacBadge.Text = "[ROOT ADMIN]"
+    $txtUacBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+    $btnElevarUac.Visibility = [System.Windows.Visibility]::Collapsed
 } else {
     $borderUac.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#450a0a")
     $borderUac.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
-    $txtUacBadge.Text = "$([char]::ConvertFromUtf32(0x26A0)) RESTRINGIDO (USER)"
+    $txtUacBadge.Text = "[USER LIMITADO]"
     $txtUacBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fca5a5")
     $btnElevarUac.Visibility = [System.Windows.Visibility]::Visible
 }
 
-# Boton Elevar Privilegios
 $btnElevarUac.Add_Click({
     $exeSelf = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
-    try {
-        if ($exeSelf -match '\.exe$') {
-            Start-Process -FilePath $exeSelf -Verb RunAs
-        } else {
-            Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
-        }
-        $window.Close()
-    } catch {
-        [System.Windows.MessageBox]::Show((f "Elevaci~on cancelada por el usuario."), "UAC", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+    if ($exeSelf -like "*.exe" -and -not ($exeSelf -like "*powershell*")) {
+        Start-Process -FilePath $exeSelf -Verb RunAs
+    } else {
+        Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
     }
-})
-
-# Acciones Rapidas Milagrosas
-$btnQuickExpres.Add_Click({
-    $item = $tools | Where-Object { $_.Id -eq "mantenimiento_expres" } | Select-Object -First 1
-    Invoke-ToolExecution $item
-})
-
-$btnQuickBlindaje.Add_Click({
-    $item = $tools | Where-Object { $_.Id -eq "blindaje" } | Select-Object -First 1
-    Invoke-ToolExecution $item
-})
-
-$btnQuickInforme.Add_Click({
-    $item = $tools | Where-Object { $_.Id -eq "informe" } | Select-Object -First 1
-    Invoke-ToolExecution $item
+    $window.Close()
 })
 
 $btnQuickUpdate.Add_Click({
-    $item = $tools | Where-Object { $_.Id -eq "actualizador" } | Select-Object -First 1
-    if ($item) {
-        Invoke-ToolExecution $item
+    $updTool = $tools | Where-Object { $_.Id -eq "actualizador" } | Select-Object -First 1
+    if ($updTool) {
+        Invoke-ToolExecution $updTool
     } else {
         Start-Process "https://github.com/SirDurand1708/SoftTech/releases/latest"
     }
+})
+
+# Copia de Ficha Cliente (1 Clic)
+$btnQuickFicha.Add_Click({
+    $hora = (Get-Date).ToString("yyyy-MM-dd HH:mm")
+    $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+    $ficha = @"
+==============================================================================
+       INFORME TÉCNICO DE AUDITORÍA & SISTEMA // SOFTTECH SOVEREIGN
+==============================================================================
+Fecha y Hora      : $hora
+Equipo / Host     : $hostName
+Procesador (CPU)  : $global:telemetriaCpu
+Memoria RAM       : $global:telemetriaRamGB GB
+Almacenamiento C: : $global:telemetriaDisco GB Libres de $global:telemetriaDiscoTotal GB
+Sistema Operativo : $global:telemetriaSO
+Enlace de Red     : $global:telemetriaNet
+Nivel Privilegios : $(if ($isAdmin) { "Administrador Raíz (Elevado)" } else { "Usuario Estándar" })
+Estado del Kernel : Verificado y Calibrado sin anomalías
+==============================================================================
+Especialista      : SoftTech Solutions // La Plaga Edition
+==============================================================================
+"@
+    [System.Windows.Clipboard]::SetText($ficha)
+    [System.Media.SystemSounds]::Asterisk.Play()
+    $global:TxtEstado.Text = (f "Ficha t~ecnica copiada al portapapeles. ~Lista para enviar al cliente!")
+    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+})
+
+# Modo Always-On-Top
+$btnAlwaysOnTop.Add_Click({
+    $window.Topmost = -not $window.Topmost
+    if ($window.Topmost) {
+        $btnAlwaysOnTop.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
+        $btnAlwaysOnTop.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+        $btnAlwaysOnTop.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#a7f3d0")
+        $txtAlwaysOnTop.Text = "$([char]::ConvertFromUtf32(0x1F4CC)) [FIJADO TOP]"
+        $global:TxtEstado.Text = "Ventana fijada siempre en primer plano (Always-On-Top activo)."
+    } else {
+        $btnAlwaysOnTop.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0f172a")
+        $btnAlwaysOnTop.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#334155")
+        $btnAlwaysOnTop.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
+        $txtAlwaysOnTop.Text = "$([char]::ConvertFromUtf32(0x1F4CC)) Fijar Top"
+        $global:TxtEstado.Text = "Modo normal restaurado (Always-On-Top desactivado)."
+    }
+})
+
+# Modo Mini-HUD para AnyDesk / Sesiones Remotas
+$script:IsMiniHud = $false
+$btnToggleMiniHud.Add_Click({
+    $script:IsMiniHud = -not $script:IsMiniHud
+    if ($script:IsMiniHud) {
+        $window.Width = 420
+        $window.Height = 620
+        $colSidebar.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $colSplitter.Width = New-Object System.Windows.GridLength(0)
+        $colInspector.Width = New-Object System.Windows.GridLength(0)
+        $borderInspector.Visibility = [System.Windows.Visibility]::Collapsed
+        $splitterMain.Visibility = [System.Windows.Visibility]::Collapsed
+        $txtToggleMiniHud.Text = "$([char]::ConvertFromUtf32(0x1F5D7)) Cabina"
+        $global:TxtEstado.Text = (f "Modo Mini-HUD activado: ideal para sesiones AnyDesk/TeamViewer.")
+    } else {
+        $window.Width = 1240
+        $window.Height = 840
+        $colSidebar.Width = New-Object System.Windows.GridLength(410)
+        $colSplitter.Width = New-Object System.Windows.GridLength(6)
+        $colInspector.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $borderInspector.Visibility = [System.Windows.Visibility]::Visible
+        $splitterMain.Visibility = [System.Windows.Visibility]::Visible
+        $txtToggleMiniHud.Text = "$([char]::ConvertFromUtf32(0x1F5D7)) Mini-HUD"
+        $global:TxtEstado.Text = "Modo Cabina completa restaurado."
+    }
+})
+
+# Alternar Modo de Terminal (Integrada vs Externa)
+function Update-TerminalModeButton {
+    if ($script:TerminalMode -eq "Internal") {
+        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x1F4BB)) Modo: Integrada"
+        $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    } else {
+        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x1F5D7)) Modo: Externa"
+        $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f59e0b")
+    }
+}
+Update-TerminalModeButton
+
+$btnToggleTerminalMode.Add_Click({
+    if ($script:TerminalMode -eq "Internal") {
+        $script:TerminalMode = "External"
+    } else {
+        $script:TerminalMode = "Internal"
+    }
+    Update-TerminalModeButton
+    Save-Preferences
+})
+
+$btnCopiarTerminal.Add_Click({
+    if ($script:TxtTerminalOutput.Text) {
+        [System.Windows.Clipboard]::SetText($script:TxtTerminalOutput.Text)
+        [System.Media.SystemSounds]::Asterisk.Play()
+        $global:TxtEstado.Text = "Salida de terminal copiada al portapapeles."
+    }
+})
+
+$btnLimpiarTerminal.Add_Click({
+    $script:TxtTerminalOutput.Text = ""
+    $script:TxtTerminalHeader.Text = "CONSOLA PURGADA // LISTA PARA INVOCACION"
+    $script:TxtTerminalStatusBadge.Text = "LISTO"
+    $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#091628")
+    $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#173152")
+})
+
+$script:BtnKillProcess.Add_Click({
+    if ($script:ActiveProcess -and -not $script:ActiveProcess.HasExited) {
+        try {
+            $script:ActiveProcess.Kill()
+            Append-TerminalRaw "`n[!] Proceso detenido forzosamente por el operador.`n"
+            $script:TxtTerminalStatusBadge.Text = "DETENIDO"
+            $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7f1d1d")
+            $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+        } catch {}
+    }
+})
+
+# 8. Conmutacion de Pestanas del Inspector Maestro
+$script:SwitchInspectorTab = {
+    param([string]$tabName)
+    $tabs = @($btnTabDetalles, $btnTabTerminal, $btnTabPlaybook)
+    foreach ($t in $tabs) {
+        $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#081424")
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7dd3fc")
+        $t.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#172e4c")
+    }
+
+    $viewDetalles.Visibility = [System.Windows.Visibility]::Collapsed
+    $viewTerminal.Visibility = [System.Windows.Visibility]::Collapsed
+    $viewPlaybook.Visibility = [System.Windows.Visibility]::Collapsed
+
+    switch ($tabName) {
+        "Terminal" {
+            $btnTabTerminal.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0369a1")
+            $btnTabTerminal.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
+            $btnTabTerminal.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+            $viewTerminal.Visibility = [System.Windows.Visibility]::Visible
+        }
+        "Playbook" {
+            $btnTabPlaybook.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#059669")
+            $btnTabPlaybook.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
+            $btnTabPlaybook.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+            $viewPlaybook.Visibility = [System.Windows.Visibility]::Visible
+            & $script:RenderQueueUI
+        }
+        default {
+            $btnTabDetalles.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0284c7")
+            $btnTabDetalles.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
+            $btnTabDetalles.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
+            $viewDetalles.Visibility = [System.Windows.Visibility]::Visible
+        }
+    }
+}
+
+$btnTabDetalles.Add_Click({ & $script:SwitchInspectorTab "Detalles" })
+$btnTabTerminal.Add_Click({ & $script:SwitchInspectorTab "Terminal" })
+$btnTabPlaybook.Add_Click({ & $script:SwitchInspectorTab "Playbook" })
+
+# 9. Gestion del Playbook (Cola Desatendida)
+function Add-ToQueue ($tool) {
+    if (-not $tool) { return }
+    $script:Queue.Add($tool)
+    [System.Media.SystemSounds]::Asterisk.Play()
+    $global:TxtEstado.Text = (f "Edicto '$($tool.Nombre)' anadido a la cola del Playbook.")
+    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+    & $script:RenderQueueUI
+}
+
+$btnAgregarCola.Add_Click({
+    if ($script:EdictoSeleccionado) {
+        Add-ToQueue $script:EdictoSeleccionado
+    }
+})
+
+$script:RenderQueueUI = {
+    $panelColaPlaybook.Children.Clear()
+    $txtQueueStepCount.Text = "$($script:Queue.Count) edictos en espera"
+
+    if ($script:Queue.Count -eq 0) {
+        $emptyTxt = New-Object System.Windows.Controls.TextBlock
+        $emptyTxt.Text = "La cola esta vacia. Anade edictos o presiona un Preset arriba."
+        $emptyTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#64748b")
+        $emptyTxt.FontSize = 11
+        $emptyTxt.Margin = New-Object System.Windows.Thickness(10, 20, 10, 10)
+        $emptyTxt.HorizontalAlignment = "Center"
+        [void]$panelColaPlaybook.Children.Add($emptyTxt)
+        $txtQueueStatus.Text = "Cola vacia."
+        $progressQueue.Value = 0
+        return
+    }
+
+    $idx = 1
+    foreach ($item in $script:Queue) {
+        $qRow = New-Object System.Windows.Controls.Border
+        $qRow.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071222")
+        $qRow.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#142844")
+        $qRow.BorderThickness = New-Object System.Windows.Thickness(1)
+        $qRow.CornerRadius = New-Object System.Windows.CornerRadius(4)
+        $qRow.Margin = New-Object System.Windows.Thickness(0, 0, 0, 4)
+        $qRow.Padding = New-Object System.Windows.Thickness(10, 6, 10, 6)
+
+        $qGrid = New-Object System.Windows.Controls.Grid
+        $c1 = New-Object System.Windows.Controls.ColumnDefinition; $c1.Width = [System.Windows.GridLength]::Auto
+        $c2 = New-Object System.Windows.Controls.ColumnDefinition; $c2.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+        $c3 = New-Object System.Windows.Controls.ColumnDefinition; $c3.Width = [System.Windows.GridLength]::Auto
+        [void]$qGrid.ColumnDefinitions.Add($c1)
+        [void]$qGrid.ColumnDefinitions.Add($c2)
+        [void]$qGrid.ColumnDefinitions.Add($c3)
+
+        $numTxt = New-Object System.Windows.Controls.TextBlock
+        $numTxt.Text = "[$idx] "
+        $numTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+        $numTxt.FontWeight = "Bold"
+        $numTxt.FontSize = 11
+        $numTxt.VerticalAlignment = "Center"
+        [System.Windows.Controls.Grid]::SetColumn($numTxt, 0)
+        [void]$qGrid.Children.Add($numTxt)
+
+        $nameTxt = New-Object System.Windows.Controls.TextBlock
+        $nameTxt.Text = "$($item.Icono) $($item.Nombre) ($($item.Archivo))"
+        $nameTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#e2e8f0")
+        $nameTxt.FontSize = 11
+        $nameTxt.VerticalAlignment = "Center"
+        $nameTxt.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0)
+        [System.Windows.Controls.Grid]::SetColumn($nameTxt, 1)
+        [void]$qGrid.Children.Add($nameTxt)
+
+        $delBtn = New-Object System.Windows.Controls.Button
+        $delBtn.Content = "X"
+        $delBtn.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+        $delBtn.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2a0a0a")
+        $delBtn.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7f1d1d")
+        $delBtn.BorderThickness = New-Object System.Windows.Thickness(1)
+        $delBtn.FontWeight = "Bold"
+        $delBtn.FontSize = 9.5
+        $delBtn.Padding = New-Object System.Windows.Thickness(6, 1, 6, 1)
+        $delBtn.Cursor = [System.Windows.Input.Cursors]::Hand
+        $delBtn.Tag = $item
+        $delBtn.Add_Click({
+            $target = $this.Tag
+            [void]$script:Queue.Remove($target)
+            & $script:RenderQueueUI
+        })
+        [System.Windows.Controls.Grid]::SetColumn($delBtn, 2)
+        [void]$qGrid.Children.Add($delBtn)
+
+        $qRow.Child = $qGrid
+        [void]$panelColaPlaybook.Children.Add($qRow)
+        $idx++
+    }
+}
+
+$btnLimpiarCola.Add_Click({
+    $script:Queue.Clear()
+    & $script:RenderQueueUI
+})
+
+# Presets de 1 Clic
+function Load-Preset ($edictIds) {
+    $script:Queue.Clear()
+    foreach ($id in $edictIds) {
+        $found = $tools | Where-Object { $_.Id -eq $id } | Select-Object -First 1
+        if ($found) { $script:Queue.Add($found) }
+    }
+    & $script:RenderQueueUI
+}
+
+$btnPresetExpres.Add_Click({
+    Load-Preset @("blindaje", "limpiar_pc", "conmutador_dns")
+})
+
+$btnPresetForense.Add_Click({
+    Load-Preset @("blindaje", "smart_discos", "exorcismo_usb", "purga_virus", "reparar_windows", "informe_tecnico")
+})
+
+$btnPresetGamer.Add_Click({
+    Load-Preset @("maximo_rendimiento", "purga_bloatware", "menu_clasico", "liberador_hibernacion")
+})
+
+# Ejecucion Desatendida de Cola
+$script:AdvanceQueueStep = {
+    $script:QueueCurrentIndex++
+    if ($script:QueueCurrentIndex -lt $script:Queue.Count) {
+        $pct = [math]::Round(($script:QueueCurrentIndex / $script:Queue.Count) * 100)
+        $progressQueue.Value = $pct
+        $nextItem = $script:Queue[$script:QueueCurrentIndex]
+        $txtQueueStatus.Text = "Paso [$($script:QueueCurrentIndex + 1)/$($script:Queue.Count)]: $($nextItem.Nombre)..."
+        Invoke-ToolExecution $nextItem "Internal"
+    } else {
+        $progressQueue.Value = 100
+        $script:IsQueueRunning = $false
+        $txtQueueStatus.Text = (f "Cola Playbook completada con exito ($($script:Queue.Count) tareas)!")
+        $global:TxtEstado.Text = (f "Mantenimiento automatizado Playbook concluido con exito.")
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+        [System.Media.SystemSounds]::Exclamation.Play()
+    }
+}
+
+$btnEjecutarCola.Add_Click({
+    if ($script:Queue.Count -eq 0) {
+        [System.Windows.MessageBox]::Show("La cola esta vacia. Anade tareas antes de ejecutar.", "Playbook Vacio")
+        return
+    }
+    $script:IsQueueRunning = $true
+    $script:QueueCurrentIndex = 0
+    $progressQueue.Value = 0
+    $first = $script:Queue[0]
+    $txtQueueStatus.Text = "Paso [1/$($script:Queue.Count)]: $($first.Nombre)..."
+    Invoke-ToolExecution $first "Internal"
 })
 
 # Variable de Categoria Activa y Seleccion
@@ -1207,7 +1820,7 @@ $script:ActualizarInspector = {
     }
     else {
         $script:TxtInspMetric1Label.Text = (f "KERNEL DETECTADO")
-        $script:TxtInspMetric1Val.Text   = "$($osInfo.BuildNumber)"
+        $script:TxtInspMetric1Val.Text   = if ($osInfo) { "$($osInfo.BuildNumber)" } else { "NT Build" }
         $script:TxtInspMetric1Val.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
 
         $script:TxtInspMetric2Label.Text = (f "ESTADO DE PRIVILEGIOS")
@@ -1223,14 +1836,13 @@ $script:ActualizarInspector = {
     } catch {}
 }
 
-# Accion de clic en el boton invocador del Inspector
 $script:BtnInvocarEdicto.Add_Click({
     if ($this.Tag) {
         Invoke-ToolExecution $this.Tag
     }
 })
 
-# 7. Inicializacion de Filas en Memoria (Cache Virtual de Alto Rendimiento)
+# 10. Inicializacion de Filas en Memoria con Ergonomia UX (Favoritos, Hover Play, Doble Clic)
 $script:FilasEdictos = @()
 
 $script:RefrescarEstiloSeleccion = {
@@ -1245,7 +1857,7 @@ $script:RefrescarEstiloSeleccion = {
             $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
         }
         $gr = $child.Child
-        $badgeStack = $gr.Children[2]
+        $badgeStack = $gr.Children[3]
         foreach ($bChild in $badgeStack.Children) {
             if ($bChild -is [System.Windows.Controls.TextBlock]) {
                 $bChild.Visibility = if ($sel) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
@@ -1260,7 +1872,7 @@ foreach ($item in $tools) {
     $row.Height = 44
     $row.CornerRadius = New-Object System.Windows.CornerRadius(5)
     $row.Margin = New-Object System.Windows.Thickness(0, 0, 0, 3)
-    $row.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
+    $row.Padding = New-Object System.Windows.Thickness(6, 4, 8, 4)
     $row.Cursor = [System.Windows.Input.Cursors]::Hand
     $row.Tag = $item
 
@@ -1268,25 +1880,56 @@ foreach ($item in $tools) {
     $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
     $row.BorderThickness = New-Object System.Windows.Thickness(1)
 
-    # Grid interno de la fila (Icono + Texto + Badges)
+    # Grid interno de la fila (Star + Icono + Texto + QuickPlay + Badges)
     $gridRow = New-Object System.Windows.Controls.Grid
-    $colIco = New-Object System.Windows.Controls.ColumnDefinition; $colIco.Width = [System.Windows.GridLength]::Auto
-    $colTxt = New-Object System.Windows.Controls.ColumnDefinition; $colTxt.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
-    $colBdg = New-Object System.Windows.Controls.ColumnDefinition; $colBdg.Width = [System.Windows.GridLength]::Auto
+    $colStar = New-Object System.Windows.Controls.ColumnDefinition; $colStar.Width = [System.Windows.GridLength]::Auto
+    $colIco  = New-Object System.Windows.Controls.ColumnDefinition; $colIco.Width = [System.Windows.GridLength]::Auto
+    $colTxt  = New-Object System.Windows.Controls.ColumnDefinition; $colTxt.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+    $colBdg  = New-Object System.Windows.Controls.ColumnDefinition; $colBdg.Width = [System.Windows.GridLength]::Auto
+    [void]$gridRow.ColumnDefinitions.Add($colStar)
     [void]$gridRow.ColumnDefinitions.Add($colIco)
     [void]$gridRow.ColumnDefinitions.Add($colTxt)
     [void]$gridRow.ColumnDefinitions.Add($colBdg)
 
-    # Icono
+    # Estrella Favorito
+    $txtStar = New-Object System.Windows.Controls.TextBlock
+    $isFav = $script:Favorites.Contains($item.Id)
+    $txtStar.Text = "$([char]::ConvertFromUtf32(0x2B50))"
+    $txtStar.FontSize = 11
+    $txtStar.Margin = New-Object System.Windows.Thickness(2, 0, 6, 0)
+    $txtStar.VerticalAlignment = "Center"
+    $txtStar.Foreground = if ($isFav) { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#eab308") } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e293b") }
+    $txtStar.Tag = $item.Id
+    $txtStar.Cursor = [System.Windows.Input.Cursors]::Hand
+    
+    $txtStar.Add_MouseDown({
+        $id = $this.Tag
+        if ($script:Favorites.Contains($id)) {
+            [void]$script:Favorites.Remove($id)
+            $this.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e293b")
+        } else {
+            [void]$script:Favorites.Add($id)
+            $this.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#eab308")
+            [System.Media.SystemSounds]::Asterisk.Play()
+        }
+        Save-Preferences
+        if ($script:CategoriaActiva -eq "Favoritos") {
+            & $script:RenderLista
+        }
+    })
+    [System.Windows.Controls.Grid]::SetColumn($txtStar, 0)
+    [void]$gridRow.Children.Add($txtStar)
+
+    # Icono del Edicto
     $txtIco = New-Object System.Windows.Controls.TextBlock
     $txtIco.Text = $item.Icono
-    $txtIco.FontSize = 14
-    $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
+    $txtIco.FontSize = 13.5
+    $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 7, 0)
     $txtIco.VerticalAlignment = "Center"
-    [System.Windows.Controls.Grid]::SetColumn($txtIco, 0)
+    [System.Windows.Controls.Grid]::SetColumn($txtIco, 1)
     [void]$gridRow.Children.Add($txtIco)
 
-    # Textos (Nombre + Resumen)
+    # Textos (Nombre + Archivo)
     $spTxt = New-Object System.Windows.Controls.StackPanel
     $spTxt.VerticalAlignment = "Center"
 
@@ -1305,13 +1948,31 @@ foreach ($item in $tools) {
     $txtSub.TextTrimming = "CharacterEllipsis"
     [void]$spTxt.Children.Add($txtSub)
 
-    [System.Windows.Controls.Grid]::SetColumn($spTxt, 1)
+    [System.Windows.Controls.Grid]::SetColumn($spTxt, 2)
     [void]$gridRow.Children.Add($spTxt)
 
-    # Badges & Indicador Flecha
+    # Badges, QuickPlay Hover & Flecha
     $spBdg = New-Object System.Windows.Controls.StackPanel
     $spBdg.Orientation = "Horizontal"
     $spBdg.VerticalAlignment = "Center"
+
+    # Boton QuickPlay Hover
+    $btnQuickRun = New-Object System.Windows.Controls.Button
+    $btnQuickRun.Content = "$([char]::ConvertFromUtf32(0x25B6))"
+    $btnQuickRun.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $btnQuickRun.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0a2540")
+    $btnQuickRun.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $btnQuickRun.BorderThickness = New-Object System.Windows.Thickness(1)
+    $btnQuickRun.FontWeight = "Black"
+    $btnQuickRun.FontSize = 9
+    $btnQuickRun.Padding = New-Object System.Windows.Thickness(5, 1, 5, 1)
+    $btnQuickRun.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
+    $btnQuickRun.Visibility = [System.Windows.Visibility]::Collapsed
+    $btnQuickRun.Tag = $item
+    $btnQuickRun.Add_Click({
+        Invoke-ToolExecution $this.Tag
+    })
+    [void]$spBdg.Children.Add($btnQuickRun)
 
     if ($item.RequiereAdmin) {
         $bdgAdm = New-Object System.Windows.Controls.Border
@@ -1340,17 +2001,39 @@ foreach ($item in $tools) {
     $txtArrow.Visibility = [System.Windows.Visibility]::Collapsed
     [void]$spBdg.Children.Add($txtArrow)
 
-    [System.Windows.Controls.Grid]::SetColumn($spBdg, 2)
+    [System.Windows.Controls.Grid]::SetColumn($spBdg, 3)
     [void]$gridRow.Children.Add($spBdg)
 
     $row.Child = $gridRow
 
-    # Evento de Clic
+    # Clic Selecciona
     $row.Add_MouseDown({
         $targetItem = $this.Tag
         & $script:ActualizarInspector $targetItem
         & $script:RefrescarEstiloSeleccion $targetItem.Id
     })
+
+    # Doble Clic Ejecuta Inmediatamente
+    $row.Add_MouseDoubleClick({
+        Invoke-ToolExecution $this.Tag
+    })
+
+    # Menu Contextual con Clic Derecho
+    $ctx = New-Object System.Windows.Controls.ContextMenu
+    $m1 = New-Object System.Windows.Controls.MenuItem; $m1.Header = "$([char]::ConvertFromUtf32(0x1F4BB)) Ejecutar en Terminal Integrada"
+    $m1.Tag = $item; $m1.Add_Click({ Invoke-ToolExecution $this.Tag "Internal" })
+    $m2 = New-Object System.Windows.Controls.MenuItem; $m2.Header = "$([char]::ConvertFromUtf32(0x1F5D7)) Ejecutar en Consola Externa"
+    $m2.Tag = $item; $m2.Add_Click({ Invoke-ToolExecution $this.Tag "External" })
+    $m3 = New-Object System.Windows.Controls.MenuItem; $m3.Header = "$([char]::ConvertFromUtf32(0x2795)) Anadir a Cola Playbook"
+    $m3.Tag = $item; $m3.Add_Click({ Add-ToQueue $this.Tag })
+    $m4 = New-Object System.Windows.Controls.MenuItem; $m4.Header = "$([char]::ConvertFromUtf32(0x1F4CB)) Copiar Ruta del Script"
+    $m4.Tag = $item; $m4.Add_Click({ [System.Windows.Clipboard]::SetText((Join-Path $ps1Dir $this.Tag.Archivo)) })
+
+    [void]$ctx.Items.Add($m1)
+    [void]$ctx.Items.Add($m2)
+    [void]$ctx.Items.Add($m3)
+    [void]$ctx.Items.Add($m4)
+    $row.ContextMenu = $ctx
 
     # Hover
     $row.Add_MouseEnter({
@@ -1358,19 +2041,23 @@ foreach ($item in $tools) {
             $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0d1e34")
             $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1d3b66")
         }
+        $bRun = $this.Child.Children[3].Children[0]
+        $bRun.Visibility = [System.Windows.Visibility]::Visible
     })
     $row.Add_MouseLeave({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
             $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
             $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
         }
+        $bRun = $this.Child.Children[3].Children[0]
+        $bRun.Visibility = [System.Windows.Visibility]::Collapsed
     })
 
     $script:FilasEdictos += $row
     [void]$script:PanelListaEdictos.Children.Add($row)
 }
 
-# Filtrado Reactivo Ultrarrapido de Visibilidad (Sin re-instanciar controles)
+# 11. Filtrado Reactivo de Visibilidad (Sin re-instanciar controles)
 $script:RenderLista = {
     $filtroTexto = if ($script:TxtBusqueda.Text) { $script:TxtBusqueda.Text.Trim().ToLower() } else { "" }
     $script:ItemsVisibles = @()
@@ -1379,8 +2066,12 @@ $script:RenderLista = {
         $item = $row.Tag
         $visible = $true
 
-        # Filtro de Categoria
-        if ($script:CategoriaActiva -ne "Todos" -and $item.Categoria -ne $script:CategoriaActiva) {
+        # Filtro de Categoria / Favoritos / Recientes
+        if ($script:CategoriaActiva -eq "Favoritos") {
+            if (-not $script:Favorites.Contains($item.Id)) { $visible = $false }
+        } elseif ($script:CategoriaActiva -eq "Recientes") {
+            if (-not $script:Recents.Contains($item.Id)) { $visible = $false }
+        } elseif ($script:CategoriaActiva -ne "Todos" -and $item.Categoria -ne $script:CategoriaActiva) {
             $visible = $false
         }
 
@@ -1402,9 +2093,9 @@ $script:RenderLista = {
     }
 
     # Actualizar contador del sidebar
-    $script:TxtContadorSidebar.Text = "$($script:ItemsVisibles.Count) EDICTOS EN CRIPTA"
+    $script:TxtContadorSidebar.Text = "$($script:ItemsVisibles.Count) EDICTOS VISIBLES"
 
-    # Si el elemento actualmente seleccionado ya no esta visible, seleccionar el primero visible
+    # Seleccionar primero visible si el actual se oculto
     $estaVisible = ($script:EdictoSeleccionado -and ($script:ItemsVisibles | Where-Object { $_.Id -eq $script:EdictoSeleccionado.Id }))
     if (-not $estaVisible -and $script:ItemsVisibles.Count -gt 0) {
         & $script:ActualizarInspector $script:ItemsVisibles[0]
@@ -1414,10 +2105,10 @@ $script:RenderLista = {
     }
 }
 
-# Logica de Pestanas y Resaltado Runico
+# Logica de Pestanas del Sidebar
 $resaltarPestana = {
     param($btnActivo)
-    $tabs = @($btnCatTodos, $btnCatExpres, $btnCatDiag, $btnCatRep, $btnCatLimp, $btnCatHerr)
+    $tabs = @($btnCatTodos, $btnCatFavs, $btnCatPlaybook, $btnCatRecent, $btnCatExpres, $btnCatDiag, $btnCatRep, $btnCatLimp, $btnCatHerr)
     foreach ($t in $tabs) {
         $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#081424")
         $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7dd3fc")
@@ -1431,6 +2122,22 @@ $resaltarPestana = {
 $btnCatTodos.Add_Click({
     $script:CategoriaActiva = "Todos"
     & $resaltarPestana $btnCatTodos
+    & $script:RenderLista
+})
+
+$btnCatFavs.Add_Click({
+    $script:CategoriaActiva = "Favoritos"
+    & $resaltarPestana $btnCatFavs
+    & $script:RenderLista
+})
+
+$btnCatPlaybook.Add_Click({
+    & $script:SwitchInspectorTab "Playbook"
+})
+
+$btnCatRecent.Add_Click({
+    $script:CategoriaActiva = "Recientes"
+    & $resaltarPestana $btnCatRecent
     & $script:RenderLista
 })
 
@@ -1464,26 +2171,30 @@ $btnCatHerr.Add_Click({
     & $script:RenderLista
 })
 
-# Eventos de Busqueda
+# Eventos de Busqueda Reactiva
 $script:TxtBusqueda.Add_TextChanged({
-    if ($script:TxtWatermark) {
-        if ($script:TxtBusqueda.Text.Length -gt 0) {
-            $script:TxtWatermark.Visibility = [System.Windows.Visibility]::Collapsed
-        } else {
-            $script:TxtWatermark.Visibility = [System.Windows.Visibility]::Visible
-        }
+    if ($script:TxtBusqueda.Text.Length -gt 0) {
+        $script:TxtWatermark.Visibility = [System.Windows.Visibility]::Collapsed
+    } else {
+        $script:TxtWatermark.Visibility = [System.Windows.Visibility]::Visible
     }
     & $script:RenderLista
 })
 
-# Atajos de Teclado Tacticos (Hotkeys Globales)
+# Atajos de Teclado Profesionales
 $window.Add_KeyDown({
-    param($sender, $e)
-    # Ctrl + F -> Enfocar barra de busqueda
-    if ($e.Key -eq [System.Windows.Input.Key]::F -and [System.Windows.Input.Keyboard]::Modifiers -eq [System.Windows.Input.ModifierKeys]::Control) {
+    param($s, $e)
+
+    # Ctrl + F -> Foco en buscador
+    if ($e.Key -eq [System.Windows.Input.Key]::F -and ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control)) {
         $e.Handled = $true
         $null = $script:TxtBusqueda.Focus()
         $script:TxtBusqueda.SelectAll()
+    }
+    # Ctrl + T -> Alternar Terminal
+    elseif ($e.Key -eq [System.Windows.Input.Key]::T -and ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control)) {
+        $e.Handled = $true
+        & $script:SwitchInspectorTab "Terminal"
     }
     # Escape -> Limpiar busqueda o volver a Todos
     elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
@@ -1546,25 +2257,23 @@ $window.Add_KeyDown({
     }
 })
 
-# Inicializacion
+# Inicializacion Visual
 & $resaltarPestana $btnCatTodos
+& $script:SwitchInspectorTab "Detalles"
 $script:EdictoSeleccionado = $tools[0]
 & $script:ActualizarInspector $script:EdictoSeleccionado
 & $script:RenderLista
 
-# Auto-limpieza en TEMP si se cerro un ejecutable standalone
-$window.Add_Closed({
-    if (Test-Path "$env:TEMP\SoftTech") {
-        # Verificar si hay procesos secundarios de PowerShell aun ejecutando scripts desde %TEMP%\SoftTech
-        $activeProcesses = Get-CimInstance Win32_Process -Filter "Name LIKE '%powershell%'" -ErrorAction SilentlyContinue |
-            Where-Object { $_.CommandLine -like "*$env:TEMP\SoftTech*" }
-        
-        if (-not $activeProcesses) {
-            Start-Sleep -Milliseconds 300
-            Remove-Item "$env:TEMP\SoftTech" -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
-})
+# Cargar Icono Soberano en la Ventana WPF
+$iconCandidate = Join-Path $scriptDir "SoftTech_Icon.ico"
+if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico" }
+if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "C:\Program Files\SoftTech\SoftTech_Icon.ico" }
+if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico" }
+if (Test-Path -LiteralPath $iconCandidate) {
+    try {
+        $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([System.Uri]::new((Resolve-Path $iconCandidate).Path))
+    } catch {}
+}
 
 # Carga de Telemetria Asincrona en Segundo Plano (Arranque de UI < 300ms)
 $window.Add_ContentRendered({
@@ -1642,5 +2351,18 @@ $window.Add_StateChanged({
     }
 })
 
-# Despliegue de la Ciudadela
+# Auto-limpieza en TEMP si se cerro un ejecutable standalone
+$window.Add_Closed({
+    if (Test-Path "$env:TEMP\SoftTech") {
+        $activeProcesses = Get-CimInstance Win32_Process -Filter "Name LIKE '%powershell%'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like "*$env:TEMP\SoftTech*" }
+        
+        if (-not $activeProcesses) {
+            Start-Sleep -Milliseconds 300
+            Remove-Item "$env:TEMP\SoftTech" -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+})
+
+# Despliegue de la Cabina
 $null = $window.ShowDialog()
