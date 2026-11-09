@@ -1,4 +1,4 @@
-﻿<#
+<#
 ================================================================================
   PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
   HERRAMIENTA: MantenimientoExpres_LaPlaga.ps1
@@ -90,9 +90,15 @@ try {
     Write-Host "   [!] Advertencia en red: $($_.Exception.Message)" -ForegroundColor DarkYellow
 }
 
-# ETAPA 4: DESBLOQUEO DE MÁXIMO RENDIMIENTO (CPU 100%)
-Write-Host "`n [4/5] ⚡ Inyectando plan de energía 'Máximo Rendimiento'..." -ForegroundColor Cyan
+# ETAPA 4: CALIBRACIÓN DE ENERGÍA Y RENDIMIENTO TÉRMICO
+Write-Host "`n [4/5] ⚡ Inyectando plan de energía óptimo según chasis..." -ForegroundColor Cyan
 try {
+    $isLaptop = $false
+    try {
+        $battery = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
+        if ($battery) { $isLaptop = $true }
+    } catch {}
+
     $outScheme = & powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>&1
     if ($outScheme -match "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})") {
         $guidUlt = $matches[1]
@@ -103,10 +109,18 @@ try {
         & powercfg -setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 2>$null
         Write-Host "   [OK] Plan de Alto Rendimiento asegurado." -ForegroundColor Green
     }
-    # Forzar CPU al 100% mínimo y anular suspensión USB
-    & powercfg -setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMIN 100 2>$null
+
+    # Si es portátil, permitir estados C de reposo (5%) para evitar calor excesivo; en Desktop fijar a 100%
+    $cpuMin = if ($isLaptop) { 5 } else { 100 }
+    & powercfg -setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMIN $cpuMin 2>$null
     & powercfg -setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 2>$null
     & powercfg -setactive SCHEME_CURRENT 2>$null
+
+    if ($isLaptop) {
+        Write-Host "   [OK] Calibración laptop: 100% en carga con estados C para refrigeración." -ForegroundColor Green
+    } else {
+        Write-Host "   [OK] Calibración desktop: CPU fijada a 100% continuo sin letargo." -ForegroundColor Green
+    }
 } catch {}
 
 # ETAPA 5: SANACIÓN RÁPIDA DE COMPONENTES DEL KERNEL

@@ -8,6 +8,10 @@
 ================================================================================
 #>
 
+param(
+    [switch]$Force
+)
+
 # Forzar consola UTF-8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -16,7 +20,9 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
     Write-Host " [!] Elevando privilegios a Administrador..." -ForegroundColor Yellow
-    Start-Process powershell.exe -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"") -Verb RunAs
+    $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    if ($Force) { $elevArgs += " -Force" }
+    Start-Process powershell.exe -ArgumentList $elevArgs -Verb RunAs
     exit
 }
 
@@ -29,15 +35,25 @@ Write-Host "   Erradica aplicaciones basura preinstaladas, desactiva telemetría
 Write-Host "   de rastreo y anula la búsqueda web de Bing en el Menú Inicio.      " -ForegroundColor DarkGray
 Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
 
-# 1. Lista de aplicaciones basura habituales
+# Confirmación previa interactiva si no se especificó -Force
+if (-not $Force) {
+    Write-Host "`n [?] Se eliminarán aplicaciones preinstaladas (Candy Crush, TikTok, Disney, etc.)" -ForegroundColor Yellow
+    Write-Host "     y se desactivará la telemetría invasiva de Windows." -ForegroundColor DarkGray
+    $conf = Read-Host "`n ¿Deseas proceder con la purga de bloatware? (S/N, Default: S)"
+    if ($conf -and $conf -notmatch "^[sSyY]") {
+        Write-Host "`n [✓] Purga cancelada por el usuario. No se modificó el sistema." -ForegroundColor Green
+        Start-Sleep -Seconds 2
+        exit
+    }
+}
+
+# 1. Lista curada de aplicaciones basura habituales
+# Nota: Se preserva Spotify (gestionado por Spicetify) y Xbox Gaming Overlay para estabilidad en juegos
 $bloatwarePatrones = @(
     "*CandyCrush*",
     "*TikTok*",
     "*Disney*",
-    "*Spotify*",
     "*Clipchamp*",
-    "*XboxGameOverlay*",
-    "*XboxGamingOverlay*",
     "*BingNews*",
     "*BingWeather*",
     "*BingFinance*",
@@ -50,7 +66,7 @@ $bloatwarePatrones = @(
     "*MicrosoftSolitaireCollection*",
     "*Microsoft.People*",
     "*SkypeApp*",
-    "*Todos*",
+    "*Microsoft.Todos*",
     "*Facebook*",
     "*Instagram*",
     "*Netflix*",

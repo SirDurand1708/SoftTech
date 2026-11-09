@@ -68,11 +68,29 @@ if ($physicalDisks -and $physicalDisks.Count -gt 0) {
         $salud = $pd.HealthStatus # Healthy, Warning, Unhealthy
         $opStatus = ($pd.OperationalStatus -join ", ")
 
+        # Comprobar predicción SMART WMI si coincide con este disco
+        $prediccionFallo = $false
+        foreach ($inst in $smartPredict.Keys) {
+            if ($smartPredict[$inst] -eq $true) {
+                $matchingWmi = $wmiDrives | Where-Object { $inst -like "*$($_.PNPDeviceID)*" -or $_.PNPDeviceID -like "*$inst*" }
+                if ($matchingWmi -and ($matchingWmi.Model -like "*$($pd.FriendlyName)*" -or $pd.FriendlyName -like "*$($matchingWmi.Model)*")) {
+                    $prediccionFallo = $true
+                } elseif ($physicalDisks.Count -eq 1 -or $wmiDrives.Count -eq 1) {
+                    $prediccionFallo = $true
+                }
+            }
+        }
+
         $colorSalud = [ConsoleColor]::Green
         $veredicto = "[SALUDABLE] (100% OPERATIVO)"
         $consejo = "Disco en optimas condiciones. Seguro proceder con optimizacion o formateo."
 
-        if ($salud -eq "Warning" -or $opStatus -like "*Degraded*") {
+        if ($prediccionFallo) {
+            $colorSalud = [ConsoleColor]::Red
+            $veredicto = "[ESTADO CRITICO] (PREDICCION SMART DE FALLO INMINENTE)"
+            $consejo = "PELIGRO! El sensor SMART reporta fallo inminente. NO FORMATEAR; clonar y cambiar a SSD."
+            $hayDiscoCritico = $true
+        } elseif ($salud -eq "Warning" -or $opStatus -like "*Degraded*") {
             $colorSalud = [ConsoleColor]::Yellow
             $veredicto = "[ADVERTENCIA] (REVISION RECOMENDADA)"
             $consejo = "El disco presenta signos de estres o degradacion. Monitorear respaldos."
@@ -98,9 +116,24 @@ if ($physicalDisks -and $physicalDisks.Count -gt 0) {
         $tamGB = [math]::Round($wd.Size / 1GB, 1)
         $status = $wd.Status # OK, Degraded, Pred Fail
         
-        $colorSalud = if ($status -eq "OK") { [ConsoleColor]::Green } else { [ConsoleColor]::Red }
-        $veredicto = if ($status -eq "OK") { "[SALUDABLE] (OK)" } else { "[ALERTA DE FALLO] ($status)" }
+        $prediccionFallo = $false
+        foreach ($inst in $smartPredict.Keys) {
+            if ($smartPredict[$inst] -eq $true -and ($inst -like "*$($wd.PNPDeviceID)*" -or $wd.PNPDeviceID -like "*$inst*")) {
+                $prediccionFallo = $true
+            }
+        }
+
+        $colorSalud = if (-not $prediccionFallo -and $status -eq "OK") { [ConsoleColor]::Green } else { [ConsoleColor]::Red }
+        $veredicto = if ($prediccionFallo) { 
+            "[ESTADO CRITICO] (FALLO SMART PREDICHO)" 
+        } elseif ($status -eq "OK") { 
+            "[SALUDABLE] (OK)" 
+        } else { 
+            "[ALERTA DE FALLO] ($status)" 
+        }
         
+        if ($prediccionFallo -or $status -ne "OK") { $hayDiscoCritico = $true }
+
         Write-Host "`n [UNIDAD #$indice] $($wd.Model)" -ForegroundColor White
         Write-Host "   * Capacidad     : $tamGB GB" -ForegroundColor White
         Write-Host "   * Veredicto     : " -NoNewline -ForegroundColor DarkGray

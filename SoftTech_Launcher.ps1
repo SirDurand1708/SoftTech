@@ -1,4 +1,4 @@
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+﻿Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
 # Helper de Decodificacion Unificada (Garantiza 0% Mojibake y 100% Compatibilidad)
 function f ($t) {
@@ -1208,190 +1208,187 @@ $script:BtnInvocarEdicto.Add_Click({
     }
 })
 
-# Renderizador de la Lista de Edictos Compacta
-$script:RenderLista = {
-    $script:PanelListaEdictos.Children.Clear()
-    $filtroTexto = if ($script:TxtBusqueda.Text) { $script:TxtBusqueda.Text.Trim().ToLower() } else { "" }
+# 7. Inicializacion de Filas en Memoria (Cache Virtual de Alto Rendimiento)
+$script:FilasEdictos = @()
 
+$script:RefrescarEstiloSeleccion = {
+    param($selectedId)
+    foreach ($child in $script:FilasEdictos) {
+        $sel = ($child.Tag.Id -eq $selectedId)
+        if ($sel) {
+            $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0b213f")
+            $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+        } else {
+            $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
+            $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
+        }
+        $gr = $child.Child
+        $badgeStack = $gr.Children[2]
+        foreach ($bChild in $badgeStack.Children) {
+            if ($bChild -is [System.Windows.Controls.TextBlock]) {
+                $bChild.Visibility = if ($sel) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
+        }
+    }
+}
+
+foreach ($item in $tools) {
+    # Fila Compacta del Edicto (Border)
+    $row = New-Object System.Windows.Controls.Border
+    $row.Height = 44
+    $row.CornerRadius = New-Object System.Windows.CornerRadius(5)
+    $row.Margin = New-Object System.Windows.Thickness(0, 0, 0, 3)
+    $row.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
+    $row.Cursor = [System.Windows.Input.Cursors]::Hand
+    $row.Tag = $item
+
+    $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
+    $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
+    $row.BorderThickness = New-Object System.Windows.Thickness(1)
+
+    # Grid interno de la fila (Icono + Texto + Badges)
+    $gridRow = New-Object System.Windows.Controls.Grid
+    $colIco = New-Object System.Windows.Controls.ColumnDefinition; $colIco.Width = [System.Windows.GridLength]::Auto
+    $colTxt = New-Object System.Windows.Controls.ColumnDefinition; $colTxt.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
+    $colBdg = New-Object System.Windows.Controls.ColumnDefinition; $colBdg.Width = [System.Windows.GridLength]::Auto
+    [void]$gridRow.ColumnDefinitions.Add($colIco)
+    [void]$gridRow.ColumnDefinitions.Add($colTxt)
+    [void]$gridRow.ColumnDefinitions.Add($colBdg)
+
+    # Icono
+    $txtIco = New-Object System.Windows.Controls.TextBlock
+    $txtIco.Text = $item.Icono
+    $txtIco.FontSize = 14
+    $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
+    $txtIco.VerticalAlignment = "Center"
+    [System.Windows.Controls.Grid]::SetColumn($txtIco, 0)
+    [void]$gridRow.Children.Add($txtIco)
+
+    # Textos (Nombre + Resumen)
+    $spTxt = New-Object System.Windows.Controls.StackPanel
+    $spTxt.VerticalAlignment = "Center"
+
+    $txtNom = New-Object System.Windows.Controls.TextBlock
+    $txtNom.Text = $item.Nombre
+    $txtNom.FontSize = 11.5
+    $txtNom.FontWeight = "Bold"
+    $txtNom.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#e2e8f0")
+    $txtNom.TextTrimming = "CharacterEllipsis"
+    [void]$spTxt.Children.Add($txtNom)
+
+    $txtSub = New-Object System.Windows.Controls.TextBlock
+    $txtSub.Text = $item.Archivo
+    $txtSub.FontSize = 9.5
+    $txtSub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#64748b")
+    $txtSub.TextTrimming = "CharacterEllipsis"
+    [void]$spTxt.Children.Add($txtSub)
+
+    [System.Windows.Controls.Grid]::SetColumn($spTxt, 1)
+    [void]$gridRow.Children.Add($spTxt)
+
+    # Badges & Indicador Flecha
+    $spBdg = New-Object System.Windows.Controls.StackPanel
+    $spBdg.Orientation = "Horizontal"
+    $spBdg.VerticalAlignment = "Center"
+
+    if ($item.RequiereAdmin) {
+        $bdgAdm = New-Object System.Windows.Controls.Border
+        $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#3b0712")
+        $bdgAdm.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+        $bdgAdm.BorderThickness = New-Object System.Windows.Thickness(1)
+        $bdgAdm.CornerRadius = New-Object System.Windows.CornerRadius(3)
+        $bdgAdm.Padding = New-Object System.Windows.Thickness(4, 1, 4, 1)
+        $bdgAdm.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
+        
+        $txtA = New-Object System.Windows.Controls.TextBlock
+        $txtA.Text = "ADMIN"
+        $txtA.FontSize = 8
+        $txtA.FontWeight = "Bold"
+        $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fca5a5")
+        $bdgAdm.Child = $txtA
+        [void]$spBdg.Children.Add($bdgAdm)
+    }
+
+    # Flecha de Seleccion
+    $txtArrow = New-Object System.Windows.Controls.TextBlock
+    $txtArrow.Text = "$([char]::ConvertFromUtf32(0x25B6))"
+    $txtArrow.FontSize = 9
+    $txtArrow.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $txtArrow.VerticalAlignment = "Center"
+    $txtArrow.Visibility = [System.Windows.Visibility]::Collapsed
+    [void]$spBdg.Children.Add($txtArrow)
+
+    [System.Windows.Controls.Grid]::SetColumn($spBdg, 2)
+    [void]$gridRow.Children.Add($spBdg)
+
+    $row.Child = $gridRow
+
+    # Evento de Clic
+    $row.Add_MouseDown({
+        $targetItem = $this.Tag
+        & $script:ActualizarInspector $targetItem
+        & $script:RefrescarEstiloSeleccion $targetItem.Id
+    })
+
+    # Hover
+    $row.Add_MouseEnter({
+        if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
+            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0d1e34")
+            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1d3b66")
+        }
+    })
+    $row.Add_MouseLeave({
+        if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
+            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
+            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
+        }
+    })
+
+    $script:FilasEdictos += $row
+    [void]$script:PanelListaEdictos.Children.Add($row)
+}
+
+# Filtrado Reactivo Ultrarrapido de Visibilidad (Sin re-instanciar controles)
+$script:RenderLista = {
+    $filtroTexto = if ($script:TxtBusqueda.Text) { $script:TxtBusqueda.Text.Trim().ToLower() } else { "" }
     $script:ItemsVisibles = @()
 
-    foreach ($item in $tools) {
+    foreach ($row in $script:FilasEdictos) {
+        $item = $row.Tag
+        $visible = $true
+
         # Filtro de Categoria
         if ($script:CategoriaActiva -ne "Todos" -and $item.Categoria -ne $script:CategoriaActiva) {
-            continue
+            $visible = $false
         }
 
         # Filtro de Busqueda
-        if ($filtroTexto) {
+        if ($visible -and $filtroTexto) {
             $match = ($item.Nombre.ToLower().Contains($filtroTexto)) -or 
                      ($item.Descripcion.ToLower().Contains($filtroTexto)) -or 
                      ($item.CatNombre.ToLower().Contains($filtroTexto)) -or 
                      ($item.Archivo.ToLower().Contains($filtroTexto))
-            if (-not $match) { continue }
+            if (-not $match) { $visible = $false }
         }
 
-        $script:ItemsVisibles += $item
-
-        # Fila Compacta del Edicto (Border)
-        $row = New-Object System.Windows.Controls.Border
-        $row.Height = 44
-        $row.CornerRadius = New-Object System.Windows.CornerRadius(5)
-        $row.Margin = New-Object System.Windows.Thickness(0, 0, 0, 3)
-        $row.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
-        $row.Cursor = [System.Windows.Input.Cursors]::Hand
-        $row.Tag = $item
-
-        $esSeleccionado = ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $item.Id)
-
-        if ($esSeleccionado) {
-            $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0b213f")
-            $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-            $row.BorderThickness = New-Object System.Windows.Thickness(1)
+        if ($visible) {
+            $row.Visibility = [System.Windows.Visibility]::Visible
+            $script:ItemsVisibles += $item
         } else {
-            $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
-            $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
-            $row.BorderThickness = New-Object System.Windows.Thickness(1)
+            $row.Visibility = [System.Windows.Visibility]::Collapsed
         }
-
-        # Grid interno de la fila (Icono + Texto + Badges)
-        $gridRow = New-Object System.Windows.Controls.Grid
-        $colIco = New-Object System.Windows.Controls.ColumnDefinition; $colIco.Width = [System.Windows.GridLength]::Auto
-        $colTxt = New-Object System.Windows.Controls.ColumnDefinition; $colTxt.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
-        $colBdg = New-Object System.Windows.Controls.ColumnDefinition; $colBdg.Width = [System.Windows.GridLength]::Auto
-        [void]$gridRow.ColumnDefinitions.Add($colIco)
-        [void]$gridRow.ColumnDefinitions.Add($colTxt)
-        [void]$gridRow.ColumnDefinitions.Add($colBdg)
-
-        # Icono
-        $txtIco = New-Object System.Windows.Controls.TextBlock
-        $txtIco.Text = $item.Icono
-        $txtIco.FontSize = 14
-        $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
-        $txtIco.VerticalAlignment = "Center"
-        [System.Windows.Controls.Grid]::SetColumn($txtIco, 0)
-        [void]$gridRow.Children.Add($txtIco)
-
-        # Textos (Nombre + Resumen)
-        $spTxt = New-Object System.Windows.Controls.StackPanel
-        $spTxt.VerticalAlignment = "Center"
-
-        $txtNom = New-Object System.Windows.Controls.TextBlock
-        $txtNom.Text = $item.Nombre
-        $txtNom.FontSize = 11.5
-        $txtNom.FontWeight = "Bold"
-        $txtNom.Foreground = if ($esSeleccionado) { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff") } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#e2e8f0") }
-        $txtNom.TextTrimming = "CharacterEllipsis"
-        [void]$spTxt.Children.Add($txtNom)
-
-        $txtSub = New-Object System.Windows.Controls.TextBlock
-        $txtSub.Text = $item.Archivo
-        $txtSub.FontSize = 9.5
-        $txtSub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#64748b")
-        $txtSub.TextTrimming = "CharacterEllipsis"
-        [void]$spTxt.Children.Add($txtSub)
-
-        [System.Windows.Controls.Grid]::SetColumn($spTxt, 1)
-        [void]$gridRow.Children.Add($spTxt)
-
-        # Badges & Indicador Flecha
-        $spBdg = New-Object System.Windows.Controls.StackPanel
-        $spBdg.Orientation = "Horizontal"
-        $spBdg.VerticalAlignment = "Center"
-
-        if ($item.RequiereAdmin) {
-            $bdgAdm = New-Object System.Windows.Controls.Border
-            $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#3b0712")
-            $bdgAdm.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
-            $bdgAdm.BorderThickness = New-Object System.Windows.Thickness(1)
-            $bdgAdm.CornerRadius = New-Object System.Windows.CornerRadius(3)
-            $bdgAdm.Padding = New-Object System.Windows.Thickness(4, 1, 4, 1)
-            $bdgAdm.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
-            
-            $txtA = New-Object System.Windows.Controls.TextBlock
-            $txtA.Text = "ADMIN"
-            $txtA.FontSize = 8
-            $txtA.FontWeight = "Bold"
-            $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fca5a5")
-            $bdgAdm.Child = $txtA
-            [void]$spBdg.Children.Add($bdgAdm)
-        }
-
-        # Flecha de Seleccion
-        $txtArrow = New-Object System.Windows.Controls.TextBlock
-        $txtArrow.Text = "$([char]::ConvertFromUtf32(0x25B6))"
-        $txtArrow.FontSize = 9
-        $txtArrow.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-        $txtArrow.VerticalAlignment = "Center"
-        $txtArrow.Visibility = if ($esSeleccionado) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-        [void]$spBdg.Children.Add($txtArrow)
-
-        [System.Windows.Controls.Grid]::SetColumn($spBdg, 2)
-        [void]$gridRow.Children.Add($spBdg)
-
-        $row.Child = $gridRow
-
-        # Evento de Clic
-        $row.Add_MouseDown({
-            $targetItem = $this.Tag
-            & $script:ActualizarInspector $targetItem
-
-            # Refrescar bordes y estilos visuales
-            foreach ($child in $script:PanelListaEdictos.Children) {
-                $sel = ($child.Tag.Id -eq $targetItem.Id)
-                if ($sel) {
-                    $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0b213f")
-                    $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-                } else {
-                    $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
-                    $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
-                }
-                # Buscar flecha en el stack de badges
-                $gr = $child.Child
-                $badgeStack = $gr.Children[2]
-                foreach ($bChild in $badgeStack.Children) {
-                    if ($bChild -is [System.Windows.Controls.TextBlock]) {
-                        $bChild.Visibility = if ($sel) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-                    }
-                }
-            }
-        })
-
-        # Hover
-        $row.Add_MouseEnter({
-            if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-                $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0d1e34")
-                $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1d3b66")
-            }
-        })
-        $row.Add_MouseLeave({
-            if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-                $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
-                $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
-            }
-        })
-
-        [void]$script:PanelListaEdictos.Children.Add($row)
     }
 
     # Actualizar contador del sidebar
     $script:TxtContadorSidebar.Text = "$($script:ItemsVisibles.Count) EDICTOS EN CRIPTA"
 
-    # Si el elemento actualmente seleccionado ya no esta visible, seleccionar el primero
+    # Si el elemento actualmente seleccionado ya no esta visible, seleccionar el primero visible
     $estaVisible = ($script:EdictoSeleccionado -and ($script:ItemsVisibles | Where-Object { $_.Id -eq $script:EdictoSeleccionado.Id }))
     if (-not $estaVisible -and $script:ItemsVisibles.Count -gt 0) {
         & $script:ActualizarInspector $script:ItemsVisibles[0]
-        if ($script:PanelListaEdictos.Children.Count -gt 0) {
-            $primerRow = $script:PanelListaEdictos.Children[0]
-            $primerRow.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0b213f")
-            $primerRow.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-            $gr = $primerRow.Child
-            $badgeStack = $gr.Children[2]
-            foreach ($bChild in $badgeStack.Children) {
-                if ($bChild -is [System.Windows.Controls.TextBlock]) {
-                    $bChild.Visibility = [System.Windows.Visibility]::Visible
-                }
-            }
-        }
+        & $script:RefrescarEstiloSeleccion $script:ItemsVisibles[0].Id
+    } elseif ($script:EdictoSeleccionado) {
+        & $script:RefrescarEstiloSeleccion $script:EdictoSeleccionado.Id
     }
 }
 
@@ -1503,7 +1500,7 @@ $window.Add_KeyDown({
                 $e.Handled = $true
                 $next = $script:ItemsVisibles[$idx + 1]
                 & $script:ActualizarInspector $next
-                & $script:RenderLista
+                & $script:RefrescarEstiloSeleccion $next.Id
             }
         }
     }
@@ -1521,7 +1518,7 @@ $window.Add_KeyDown({
                 $e.Handled = $true
                 $prev = $script:ItemsVisibles[$idx - 1]
                 & $script:ActualizarInspector $prev
-                & $script:RenderLista
+                & $script:RefrescarEstiloSeleccion $prev.Id
             }
         }
     }
@@ -1536,8 +1533,14 @@ $script:EdictoSeleccionado = $tools[0]
 # Auto-limpieza en TEMP si se cerro un ejecutable standalone
 $window.Add_Closed({
     if (Test-Path "$env:TEMP\SoftTech") {
-        Start-Sleep -Milliseconds 300
-        Remove-Item "$env:TEMP\SoftTech" -Recurse -Force -ErrorAction SilentlyContinue
+        # Verificar si hay procesos secundarios de PowerShell aun ejecutando scripts desde %TEMP%\SoftTech
+        $activeProcesses = Get-CimInstance Win32_Process -Filter "Name LIKE '%powershell%'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like "*$env:TEMP\SoftTech*" }
+        
+        if (-not $activeProcesses) {
+            Start-Sleep -Milliseconds 300
+            Remove-Item "$env:TEMP\SoftTech" -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 })
 

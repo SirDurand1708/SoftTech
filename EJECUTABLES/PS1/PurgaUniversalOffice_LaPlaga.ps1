@@ -1,4 +1,8 @@
-﻿# ==============================================================================
+﻿param(
+    [switch]$Force
+)
+
+# ==============================================================================
 # ❄️ PURGA TOTAL Y EXTIRPACIÓN DEFINITIVA DE MICROSOFT OFFICE - LA PLAGA ❄️
 # ==============================================================================
 
@@ -22,6 +26,7 @@ if (-not $isAdmin) {
     Write-Host "   Invocando la autoridad de Frostmourne..." -ForegroundColor DarkYellow
     $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
     $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
+    if ($Force) { $elevArgs += " -Force" }
     Start-Process -FilePath "powershell.exe" -ArgumentList $elevArgs -Verb RunAs
     exit
 }
@@ -31,6 +36,22 @@ Write-Host "       👑 PURGA TOTAL: ERRADICACIÓN COMPLETA DE MICROSOFT OFFICE 
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Iniciando demolición de ejecutables, servicios, paquetes, licencias y registros..." -ForegroundColor DarkGray
 Write-Host ""
+
+# Verificación interactiva de seguridad si no se especificó -Force
+if (-not $Force) {
+    Write-Host "⚠️  ADVERTENCIA CRÍTICA DE OPERACIÓN DESTRUCTIVA:" -ForegroundColor Red
+    Write-Host "   • Se cerrarán de inmediato todos los procesos de Word, Excel, Outlook y PowerPoint." -ForegroundColor Yellow
+    Write-Host "   • Se desinstalará Microsoft Office por completo (ClickToRun y MSI)." -ForegroundColor Yellow
+    Write-Host "   • Se desmantelarán paquetes UWP y se purgarán todas las licencias del sistema." -ForegroundColor Yellow
+    Write-Host ""
+    $resp = Read-Host "¿Estás completamente seguro de que deseas ERRADICAR Office? (S/N, Default: N)"
+    if ($resp -notmatch "^[sSyY]") {
+        Write-Host "`n[✓] Operación cancelada por el usuario. La instalación de Office permanece intacta." -ForegroundColor Green
+        Start-Sleep -Seconds 2
+        exit
+    }
+    Write-Host ""
+}
 
 # 2. ANIQUILACIÓN DE PROCESOS ACTIVOS
 Write-Host "⚔️ [1/6] Erradicando procesos de Office en memoria RAM..." -ForegroundColor Yellow

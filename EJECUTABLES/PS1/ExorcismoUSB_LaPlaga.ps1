@@ -3,7 +3,8 @@
   PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
   HERRAMIENTA: ExorcismoUSB_LaPlaga.ps1
   PROPÓSITO: Rescate de memorias USB infectadas: aniquila virus de accesos directos
-             (.lnk), gusanos VBS/JS/autorun y restaura archivos y carpetas ocultas.
+             (.lnk), aísla gusanos VBS/JS/autorun en cuarentena segura y restaura
+             archivos y carpetas ocultas.
   AUTOR: La Plaga / SoftTech Solutions
 ================================================================================
 #>
@@ -25,7 +26,7 @@ Write-Host ""
 Write-Host " ====================================================================" -ForegroundColor Cyan
 Write-Host "     🦠 LA PLAGA: EXORCISMO DE MEMORIAS USB Y VIRUS LNK 🦠           " -ForegroundColor White
 Write-Host " ====================================================================" -ForegroundColor Cyan
-Write-Host "   Elimina virus de accesos directos (.lnk), gusanos VBScript/JS,     " -ForegroundColor DarkGray
+Write-Host "   Elimina virus de accesos directos (.lnk), aísla gusanos en cuarentena," -ForegroundColor DarkGray
 Write-Host "   restaura carpetas ocultadas por malware y recupera archivos.       " -ForegroundColor DarkGray
 Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
 
@@ -89,29 +90,40 @@ Get-Process | Where-Object {
 }
 Write-Host "   [OK] Bloqueos de procesos de la memoria eliminados." -ForegroundColor Green
 
-# Paso 2: Aniquilar archivos de infección activa (.lnk maliciosos, vbs, js, autorun.inf)
-Write-Host "`n [2/5] ☣️ Purgando archivos de infección y gusanos en la raíz del USB..." -ForegroundColor Cyan
+# Paso 2: Purgar accesos directos maliciosos y aislar scripts sospechosos en Cuarentena
+Write-Host "`n [2/5] ☣️ Neutralizando infecciones y aislando amenazas en Cuarentena..." -ForegroundColor Cyan
+$timestampCuarentena = (Get-Date).ToString("yyyyMMdd_HHmmss")
+$carpetaCuarentena = Join-Path $targetDrive "_Cuarentena_SoftTech\Aislado_$timestampCuarentena"
 $virusPatrones = @("autorun.inf", "*.vbs", "*.js", "*.wsf", "*.scr", "*.cmd", "*.bat")
 
-$eliminados = 0
+$aislados = 0
+$purgados = 0
+
+# Purgar accesos directos falsos .lnk en la raíz (típico del malware de pendrive)
+Get-ChildItem -Path "$targetDrive\" -Filter "*.lnk" -Force -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host "   -> Eliminando acceso directo engañoso: $($_.Name)" -ForegroundColor Red
+    Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
+    $purgados++
+}
+
+# Para scripts sospechosos en la raíz, mover a carpeta de cuarentena para no destruir scripts válidos por error
 foreach ($patron in $virusPatrones) {
     Get-ChildItem -Path "$targetDrive\" -Filter $patron -Force -ErrorAction SilentlyContinue | ForEach-Object {
-        # Evitar borrar cosas legítimas si el técnico tiene sus herramientas
         if ($_.Name -notmatch "SoftTech") {
-            Write-Host "   -> Eliminando gusano/script: $($_.Name)" -ForegroundColor Red
-            Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
-            $eliminados++
+            if (-not (Test-Path -LiteralPath $carpetaCuarentena)) {
+                New-Item -ItemType Directory -Path $carpetaCuarentena -Force | Out-Null
+            }
+            Write-Host "   -> Aislando script sospechoso en cuarentena: $($_.Name)" -ForegroundColor Yellow
+            Move-Item -LiteralPath $_.FullName -Destination (Join-Path $carpetaCuarentena $_.Name) -Force -ErrorAction SilentlyContinue
+            $aislados++
         }
     }
 }
 
-# Eliminar accesos directos falsos .lnk en la raíz
-Get-ChildItem -Path "$targetDrive\" -Filter "*.lnk" -Force -ErrorAction SilentlyContinue | ForEach-Object {
-    Write-Host "   -> Eliminando acceso directo engañoso: $($_.Name)" -ForegroundColor Red
-    Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
-    $eliminados++
+if ($aislados -gt 0) {
+    Write-Host "   [OK] $aislados archivo(s) sospechosos preservados en: $carpetaCuarentena" -ForegroundColor Green
 }
-Write-Host "   [OK] $eliminados elementos maliciosos eliminados." -ForegroundColor Green
+Write-Host "   [OK] $purgados accesos directos engañosos erradicados." -ForegroundColor Green
 
 # Paso 3: Cirugía de atributos masiva (attrib -h -r -s)
 Write-Host "`n [3/5] 🔓 Restaurando atributos ocultos y de sistema de carpetas y archivos..." -ForegroundColor Cyan
