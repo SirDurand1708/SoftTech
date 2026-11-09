@@ -4,7 +4,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
 ![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-10b981?style=for-the-badge&logo=powershell)
 ![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-6366f1?style=for-the-badge)
-![Edicts](https://img.shields.io/badge/Edicts-43%20Tactical%20Tools-ec4899?style=for-the-badge)
+![Edicts](https://img.shields.io/badge/Edicts-44%20Tactical%20Tools-ec4899?style=for-the-badge)
 ![Distribution](https://img.shields.io/badge/Editions-Portable%20%2B%20Setup%20Installer-eab308?style=for-the-badge)
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20External-10b981?style=for-the-badge)
 
@@ -12,7 +12,7 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **43 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
+**SoftTech Sovereign v4.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **44 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
 
 Ofrece dos modalidades oficiales de distribución:
 1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~558 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta en memoria/temporal y al cerrarse auto-elimina cualquier residuo sin dejar huellas.
@@ -102,6 +102,7 @@ SoftTech/
 │       ├── RepararSpoolerImpresion_LaPlaga.ps1
 │       ├── RepararTiendaAppX_LaPlaga.ps1
 │       ├── RepararWindowsUpdate_LaPlaga.ps1
+│       ├── Actualizador_LaPlaga.ps1
 │       ├── RepararWindows_LaPlaga.ps1
 │       ├── SemaforoDiscos_LaPlaga.ps1
 │       └── TestEstresTermico_LaPlaga.ps1
@@ -111,7 +112,7 @@ SoftTech/
 
 ---
 
-## 🔮 Los 42 Edictos Tácticos (Módulos)
+## 🔮 Los 44 Edictos Tácticos (Módulos)
 
 ### 1. ⚡ Automatización & Comandos Milagrosos (3 Edictos)
 | Edicto | Archivo | Descripción |

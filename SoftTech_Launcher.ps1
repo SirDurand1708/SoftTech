@@ -568,6 +568,17 @@ $tools = @(
         Icono       = [char]::ConvertFromUtf32(0x1F3A7)
         Descripcion = (f "Despliegue y personalizaci~on de Spotify con Spicetify CLI y Marketplace: instalaci~on oficial v~ia iwr, inyecci~on de temas oscuros, extensiones y respaldo.")
         RequiereAdmin = $false
+    },
+    [PSCustomObject]@{
+        Id          = "actualizador"
+        Nombre      = (f "Centinela de Actualizaciones")
+        Archivo     = "Actualizador_LaPlaga.ps1"
+        Categoria   = "Herramientas"
+        CatNombre   = "UPDATE"
+        ColorTema   = "#818cf8"
+        Icono       = [char]::ConvertFromUtf32(0x1F504)
+        Descripcion = (f "Verifica en GitHub si existe una versi~on m~as reciente de SoftTech Sovereign y permite descargar la edici~on Portable o Instalador con 1 clic.")
+        RequiereAdmin = $false
     }
 )
 
@@ -742,7 +753,7 @@ $xaml = @'
                     </Button>
 
                     <!-- Boton Informe: Certificado Cliente -->
-                    <Button Name="BtnQuickInforme" Background="#0c4a6e" BorderBrush="#38bdf8" BorderThickness="1" Foreground="#bae6fd" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,0,2" Cursor="Hand">
+                    <Button Name="BtnQuickInforme" Background="#0c4a6e" BorderBrush="#38bdf8" BorderThickness="1" Foreground="#bae6fd" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -751,6 +762,18 @@ $xaml = @'
                             </ControlTemplate>
                         </Button.Template>
                         <TextBlock Text="&#x1F4DC; Acta Cliente"/>
+                    </Button>
+
+                    <!-- Boton Actualizaciones GitHub -->
+                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="10" Padding="9,5" Margin="0,0,0,2" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="&#x1F504; Updates"/>
                     </Button>
                 </WrapPanel>
             </Grid>
@@ -1047,6 +1070,7 @@ $btnElevarUac        = $window.FindName("BtnElevarUac")
 $btnQuickExpres      = $window.FindName("BtnQuickExpres")
 $btnQuickBlindaje    = $window.FindName("BtnQuickBlindaje")
 $btnQuickInforme     = $window.FindName("BtnQuickInforme")
+$btnQuickUpdate      = $window.FindName("BtnQuickUpdate")
 
 # Poblado de Telemetria en Pantalla
 $txtTeleHost.Text   = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $telemetriaHost"
@@ -1117,6 +1141,15 @@ $btnQuickBlindaje.Add_Click({
 $btnQuickInforme.Add_Click({
     $item = $tools | Where-Object { $_.Id -eq "informe" } | Select-Object -First 1
     Invoke-ToolExecution $item
+})
+
+$btnQuickUpdate.Add_Click({
+    $item = $tools | Where-Object { $_.Id -eq "actualizador" } | Select-Object -First 1
+    if ($item) {
+        Invoke-ToolExecution $item
+    } else {
+        Start-Process "https://github.com/SirDurand1708/SoftTech/releases/latest"
+    }
 })
 
 # Variable de Categoria Activa y Seleccion

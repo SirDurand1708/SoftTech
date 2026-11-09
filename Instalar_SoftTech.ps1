@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 #   SOFTTECH SOVEREIGN SUITE - INSTALADOR OFICIAL DE SISTEMA
 # ==============================================================================
 
@@ -17,6 +17,39 @@ Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.1 // LA PLAGA   
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Iniciando despliegue de instalacion permanente en el sistema operativo..." -ForegroundColor DarkGray
 Write-Host ""
+
+# 0. Verificacion de Actualizaciones Previas
+Write-Host " [?] Opciones de Despliegue:" -ForegroundColor Yellow
+Write-Host "   [1] Proceder con la instalacion en el sistema (Recomendado)" -ForegroundColor Green
+Write-Host "   [2] 🔄 Verificar si existe una version mas reciente en GitHub Releases" -ForegroundColor Cyan
+Write-Host "   [0] Cancelar instalacion" -ForegroundColor DarkGray
+
+$opcInst = Read-Host "`n Ingrese una opcion (Default: 1)"
+if ($opcInst -eq "2") {
+    Write-Host "`n[*] Consultando GitHub Releases..." -ForegroundColor Cyan
+    try {
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls13
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/SirDurand1708/SoftTech/releases/latest" -Headers @{ "User-Agent" = "SoftTech-Setup" } -TimeoutSec 8 -ErrorAction Stop
+        Write-Host "  -> Ultimo Release oficial : $($rel.tag_name) ($($rel.name))" -ForegroundColor Green
+        $setupAsset = $rel.assets | Where-Object { $_.name -match "SoftTech_Setup.*\.exe$" } | Select-Object -First 1
+        if ($setupAsset) {
+            $dl = Read-Host "`nDeseas descargar el instalador mas reciente ($($setupAsset.name))? (S/N)"
+            if ($dl -match "^[sSyY]") {
+                $dest = Join-Path ([Environment]::GetFolderPath("Desktop")) "SoftTech_Setup_Latest.exe"
+                Write-Host "Descargando instalador en Escritorio: $dest..." -ForegroundColor Cyan
+                (New-Object System.Net.WebClient).DownloadFile($setupAsset.browser_download_url, $dest)
+                Write-Host "Descarga completada con exito. Ejecutando nuevo instalador..." -ForegroundColor Green
+                Start-Process $dest
+                exit
+            }
+        }
+    } catch {
+        Write-Host "  [!] No se pudo conectar a GitHub: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+} elseif ($opcInst -eq "0") {
+    Write-Host "Instalacion cancelada por el usuario." -ForegroundColor DarkGray
+    exit
+}
 
 # 1. Comprobacion de Privilegios Administrativos
 $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
