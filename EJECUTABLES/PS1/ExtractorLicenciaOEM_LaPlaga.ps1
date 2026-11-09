@@ -10,7 +10,11 @@
 #>
 
 # Forzar codificación UTF-8 en consola
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+    if ([System.Console]::Title) {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    }
+} catch {}
 $Host.UI.RawUI.WindowTitle = "SOFTTECH // EXTRACTOR DE LICENCIAS OEM & BIOS"
 
 $banner = @"

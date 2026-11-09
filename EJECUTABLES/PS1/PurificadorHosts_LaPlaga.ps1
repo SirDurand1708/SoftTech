@@ -9,7 +9,15 @@
 ================================================================================
 #>
 
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+
+    if ([System.Console]::Title) {
+
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+    }
+
+} catch {}
 $Host.UI.RawUI.WindowTitle = "SOFTTECH // PURIFICADOR DEL ARCHIVO HOSTS"
 
 $banner = @"

@@ -1,4 +1,4 @@
-﻿<#
+<#
 ================================================================================
   PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
   HERRAMIENTA: SoftTech_Launcher.ps1 (Kernel Orchestrator & GUI)
@@ -8,9 +8,13 @@
 ================================================================================
 #>
 
-# Forzar consola UTF-8
-$OutputEncoding = [System.Text.Encoding]::UTF8
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+# Forzar consola UTF-8 de forma segura (blindado contra modo GUI sin consola)
+try {
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+    if ([System.Console]::Title) {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    }
+} catch {}
 
 # Cargar Ensamblados de WPF
 Add-Type -AssemblyName PresentationFramework
@@ -111,7 +115,8 @@ $telemetriaNetColor    = "#38bdf8"
 
 # Funcion auxiliar de texto seguro
 function f($str) {
-    return $str.Replace("~a", [char]0xE1).Replace("~e", [char]0xE9).Replace("~i", [char]0xED).Replace("~o", [char]0xF3).Replace("~u", [char]0xFA).Replace("~n", [char]0xF1).Replace("~A", [char]0xC1).Replace("~E", [char]0xC9).Replace("~I", [char]0xCD).Replace("~O", [char]0xD3).Replace("~U", [char]0xDA).Replace("~N", [char]0xD1)
+    if ([string]::IsNullOrEmpty($str)) { return "" }
+    return $str.Replace("~a", "$([char]0xE1)").Replace("~e", "$([char]0xE9)").Replace("~i", "$([char]0xED)").Replace("~o", "$([char]0xF3)").Replace("~u", "$([char]0xFA)").Replace("~n", "$([char]0xF1)").Replace("~A", "$([char]0xC1)").Replace("~E", "$([char]0xC9)").Replace("~I", "$([char]0xCD)").Replace("~O", "$([char]0xD3)").Replace("~U", "$([char]0xDA)").Replace("~N", "$([char]0xD1)")
 }
 
 # 5. Catalogo Oficial de Edictos Tecnicos (44 Herramientas)
@@ -2006,16 +2011,14 @@ foreach ($item in $tools) {
 
     $row.Child = $gridRow
 
-    # Clic Selecciona
+    # Clic Selecciona / Doble Clic Ejecuta Inmediatamente
     $row.Add_MouseDown({
         $targetItem = $this.Tag
         & $script:ActualizarInspector $targetItem
         & $script:RefrescarEstiloSeleccion $targetItem.Id
-    })
-
-    # Doble Clic Ejecuta Inmediatamente
-    $row.Add_MouseDoubleClick({
-        Invoke-ToolExecution $this.Tag
+        if ($_.ClickCount -ge 2) {
+            Invoke-ToolExecution $targetItem
+        }
     })
 
     # Menu Contextual con Clic Derecho

@@ -9,8 +9,16 @@
 #>
 
 # Forzar consola UTF-8
-$OutputEncoding = [System.Text.Encoding]::UTF8
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+    if ([System.Console]::Title) {
+        try {
+            if ([System.Console]::Title) {
+                [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+            }
+        } catch {}
+    }
+} catch {}
 
 $currentVersion = "v4.1.0"
 $repoOwner = "SirDurand1708"

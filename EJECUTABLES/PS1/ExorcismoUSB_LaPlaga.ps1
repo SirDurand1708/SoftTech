@@ -10,8 +10,16 @@
 #>
 
 # Forzar consola UTF-8
-$OutputEncoding = [System.Text.Encoding]::UTF8
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+    if ([System.Console]::Title) {
+        try {
+            if ([System.Console]::Title) {
+                [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+            }
+        } catch {}
+    }
+} catch {}
 
 # Verificación de privilegios de Administrador
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

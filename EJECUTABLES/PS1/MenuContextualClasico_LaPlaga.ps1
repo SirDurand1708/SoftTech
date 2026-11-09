@@ -8,7 +8,15 @@
 ================================================================================
 #>
 
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+try {
+
+    if ([System.Console]::Title) {
+
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+    }
+
+} catch {}
 $Host.UI.RawUI.WindowTitle = "SOFTTECH // MENÚ CONTEXTUAL CLÁSICO WIN11"
 
 $banner = @"
