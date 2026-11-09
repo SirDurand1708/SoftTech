@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 #   SOFTTECH SOVEREIGN SUITE - DESINSTALADOR OFICIAL
 # ==============================================================================
 
@@ -10,6 +10,10 @@ try {
 } catch {}
 
 $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - DESINSTALADOR"
+param(
+    [switch]$Force
+)
+
 Clear-Host
 
 Write-Host "==============================================================================" -ForegroundColor Yellow
@@ -17,11 +21,13 @@ Write-Host "         DESINSTALADOR DE SOFTTECH SOVEREIGN SUITE // LA PLAGA      
 Write-Host "==============================================================================" -ForegroundColor Yellow
 Write-Host ""
 
-$confirm = Read-Host "Estas seguro de que deseas desinstalar SoftTech Sovereign Suite de este equipo? (S/N)"
-if ($confirm -notmatch "^[sSyY]") {
-    Write-Host "`nDesinstalacion cancelada por el usuario. La suite permanece intacta." -ForegroundColor Cyan
-    Start-Sleep -Seconds 2
-    exit
+if (-not $Force) {
+    $confirm = Read-Host "Estas seguro de que deseas desinstalar SoftTech Sovereign Suite de este equipo? (S/N)"
+    if ($confirm -notmatch "^[sSyY]") {
+        Write-Host "`nDesinstalacion cancelada por el usuario. La suite permanece intacta." -ForegroundColor Cyan
+        Start-Sleep -Seconds 2
+        exit
+    }
 }
 
 Write-Host "`n[*] Eliminando accesos directos..." -ForegroundColor Yellow

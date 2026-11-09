@@ -23,35 +23,36 @@ $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-# 2. Localizacion Inteligente de la Cripta de Scripts
+# 2. Localizacion Inteligente y Robusta de la Cripta de Scripts
+$scriptDir = if ($PSScriptRoot) { 
+    $PSScriptRoot 
+} elseif ($PSCommandPath) { 
+    Split-Path -Parent $PSCommandPath 
+} elseif ($MyInvocation.MyCommand.Path) { 
+    Split-Path -Parent $MyInvocation.MyCommand.Path 
+} else { 
+    try { Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) } catch { (Get-Location).Path }
+}
+
+$localPs1 = Join-Path $scriptDir "EJECUTABLES\PS1"
 $tempPs1 = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
 $progPs1 = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
 $localAppPs1 = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
 
-if (Test-Path -LiteralPath $tempPs1) {
-    # Modo Ejecutable Autonomo (PS2EXE extrajo los 43 scripts en TEMP)
-    $ps1Dir = $tempPs1
+if (Test-Path -LiteralPath $localPs1) {
+    # 1. Prioridad: Carpeta local adyacente (Instalado en Program Files, Desarrollo o USB)
+    $ps1Dir = $localPs1
 } elseif (Test-Path -LiteralPath $progPs1) {
-    # Modo Instalado en Program Files
+    # 2. Modo Instalado en Program Files
     $ps1Dir = $progPs1
 } elseif (Test-Path -LiteralPath $localAppPs1) {
-    # Modo Instalado en LocalAppData
+    # 3. Modo Instalado en LocalAppData
     $ps1Dir = $localAppPs1
+} elseif (Test-Path -LiteralPath $tempPs1) {
+    # 4. Modo Portable Standalone (PS2EXE desempaqueto en %TEMP%\SoftTech)
+    $ps1Dir = $tempPs1
 } else {
-    # Modo Desarrollo / Carpeta Local / USB
-    $scriptDir = if ($PSScriptRoot) { 
-        $PSScriptRoot 
-    } elseif ($PSCommandPath) { 
-        Split-Path -Parent $PSCommandPath 
-    } elseif ($MyInvocation.MyCommand.Path) { 
-        Split-Path -Parent $MyInvocation.MyCommand.Path 
-    } else { 
-        (Get-Location).Path 
-    }
-    $ps1Dir = Join-Path $scriptDir "EJECUTABLES\PS1"
-    if (-not (Test-Path -LiteralPath $ps1Dir)) {
-        $ps1Dir = Join-Path $scriptDir "PS1"
-    }
+    $ps1Dir = Join-Path $scriptDir "PS1"
 }
 
 # 3. Telemetria Forense en Vivo del Sistema
@@ -1057,12 +1058,15 @@ $txtTeleNet.Text    = "$([char]::ConvertFromUtf32(0x1F310)) RED: $telemetriaNet"
 $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($telemetriaNetColor)
 
 # Cargar Icono Soberano en la Ventana WPF si existe
-$iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico"
+$iconCandidate = Join-Path $scriptDir "SoftTech_Icon.ico"
 if (-not (Test-Path -LiteralPath $iconCandidate)) {
-    $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico"
+    $iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico"
 }
 if (-not (Test-Path -LiteralPath $iconCandidate)) {
     $iconCandidate = "C:\Program Files\SoftTech\SoftTech_Icon.ico"
+}
+if (-not (Test-Path -LiteralPath $iconCandidate)) {
+    $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico"
 }
 if (Test-Path -LiteralPath $iconCandidate) {
     try {

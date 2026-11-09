@@ -1,4 +1,4 @@
-# ================================================================================
+﻿# ================================================================================
 #   SOFTTECH - COMPILADOR A EJECUTABLE PORTABLE STANDALONE (.EXE)
 # ================================================================================
 #   Empaqueta el Launcher y los 43 scripts PS1 en un unico ejecutable autonomo.
@@ -68,11 +68,11 @@ $ps2exeParams = @{
     inputFile   = $launcherPath
     outputFile  = $outputExe
     embedFiles  = $embedMap
-    title       = "SoftTech Sovereign v4.0 - El Arsenal de la Plaga"
+    title       = "SoftTech Sovereign v4.1 - El Arsenal de la Plaga"
     description = "Suite tecnica soberana de diagnostico, kernel, optimizacion y soporte"
     company     = "SoftTech Solutions"
     product     = "SoftTech Sovereign"
-    version     = "4.0.0.0"
+    version     = "4.1.0.0"
     noConsole   = $true
     requireAdmin= $true
 }
