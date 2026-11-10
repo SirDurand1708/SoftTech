@@ -761,21 +761,21 @@ $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SOFTTECH SOVEREIGN v4.1 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
-        Height="840" Width="1240" MinHeight="520" MinWidth="380"
-        WindowStartupLocation="CenterScreen" Background="#030712"
+        Height="850" Width="1260" MinHeight="540" MinWidth="380"
+        WindowStartupLocation="CenterScreen" Background="#0a0f1d"
         FontFamily="Segoe UI, Inter, Sans-Serif">
     
     <Window.Resources>
         <!-- Estilo Pildoras de Categoria -->
         <Style x:Key="ScourgePillBtn" TargetType="Button">
-            <Setter Property="Background" Value="#081424"/>
-            <Setter Property="Foreground" Value="#7dd3fc"/>
-            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Background" Value="#131f37"/>
+            <Setter Property="Foreground" Value="#93c5fd"/>
+            <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Padding" Value="9,4"/>
             <Setter Property="Margin" Value="0,0,4,4"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#172e4c"/>
+            <Setter Property="BorderBrush" Value="#243b61"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -797,7 +797,7 @@ $xaml = @'
             <Setter Property="Background" Value="#0284c7"/>
             <Setter Property="Foreground" Value="#ffffff"/>
             <Setter Property="FontWeight" Value="Black"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Padding" Value="18,10"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="BorderBrush" Value="#38bdf8"/>
@@ -819,14 +819,14 @@ $xaml = @'
 
         <!-- Botones de Accion de Terminal -->
         <Style x:Key="TerminalActionBtn" TargetType="Button">
-            <Setter Property="Background" Value="#091628"/>
-            <Setter Property="Foreground" Value="#7dd3fc"/>
-            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="Background" Value="#152238"/>
+            <Setter Property="Foreground" Value="#bae6fd"/>
+            <Setter Property="FontSize" Value="10"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Padding" Value="8,4"/>
             <Setter Property="Margin" Value="4,0,0,0"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#1d385a"/>
+            <Setter Property="BorderBrush" Value="#253d63"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -853,7 +853,7 @@ $xaml = @'
         </Grid.RowDefinitions>
 
         <!-- 0. ENCABEZADO TACTICO & COMANDOS MILAGROSOS -->
-        <Border Grid.Row="0" Background="#050b14" Padding="14,8" BorderBrush="#0f1d32" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="#0e172a" Padding="14,9" BorderBrush="#1e2d4a" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -863,22 +863,22 @@ $xaml = @'
                 <!-- Identidad La Plaga -->
                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="#0369a1" CornerRadius="4" Padding="5,1" Margin="0,0,8,0">
-                            <TextBlock Text="v4.1 PRO" Foreground="#ffffff" FontSize="9" FontWeight="ExtraBold"/>
+                        <Border Background="#0284c7" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                            <TextBlock Text="v4.1 PRO" Foreground="#ffffff" FontSize="9.5" FontWeight="ExtraBold"/>
                         </Border>
                         <TextBlock Text="SOFTTECH SOVEREIGN v4.1 // LA PLAGA" Foreground="#00f0ff" FontSize="15" FontWeight="Black"/>
                     </StackPanel>
-                    <TextBlock Text="CABINA T&#xC1;CTICA SOBERANA // TERMINAL INTEGRADA &amp; PLAYBOOK" Foreground="#64748b" FontSize="9.5" Margin="0,2,0,0"/>
+                    <TextBlock Text="CABINA T&#xC1;CTICA SOBERANA // TERMINAL INTEGRADA &amp; PLAYBOOK" Foreground="#94a3b8" FontSize="10" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <!-- Comandos Milagrosos y Herramientas UX -->
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <!-- Estado UAC -->
-                    <Border Name="BorderUac" Background="#1e1b4b" BorderBrush="#4338ca" BorderThickness="1" CornerRadius="5" Padding="6,3" Margin="0,0,5,2" VerticalAlignment="Center">
-                        <TextBlock Name="TxtUacBadge" Text="[USER]" Foreground="#a5b4fc" FontSize="9" FontWeight="Bold"/>
+                    <Border Name="BorderUac" Background="#1e1b4b" BorderBrush="#4338ca" BorderThickness="1" CornerRadius="5" Padding="7,3" Margin="0,0,5,2" VerticalAlignment="Center">
+                        <TextBlock Name="TxtUacBadge" Text="[USER]" Foreground="#c7d2fe" FontSize="9.5" FontWeight="Bold"/>
                     </Border>
                     
-                    <Button Name="BtnElevarUac" Background="#7f1d1d" BorderBrush="#ef4444" BorderThickness="1" Foreground="#fecaca" FontWeight="Bold" FontSize="9" Padding="6,3" Margin="0,0,6,2" Cursor="Hand" Visibility="Collapsed">
+                    <Button Name="BtnElevarUac" Background="#450a0a" BorderBrush="#ef4444" BorderThickness="1" Foreground="#fecaca" FontWeight="Bold" FontSize="9.5" Padding="7,3" Margin="0,0,6,2" Cursor="Hand" Visibility="Collapsed">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
@@ -890,7 +890,7 @@ $xaml = @'
                     </Button>
 
                     <!-- Boton Ficha Cliente al Portapapeles (1 Clic) -->
-                    <Button Name="BtnQuickFicha" Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" Foreground="#a7f3d0" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,5,2" Cursor="Hand">
+                    <Button Name="BtnQuickFicha" Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" Foreground="#a7f3d0" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -902,7 +902,7 @@ $xaml = @'
                     </Button>
 
                     <!-- Boton Always-on-Top -->
-                    <Button Name="BtnAlwaysOnTop" Background="#0f172a" BorderBrush="#334155" BorderThickness="1" Foreground="#94a3b8" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,5,2" Cursor="Hand">
+                    <Button Name="BtnAlwaysOnTop" Background="#152238" BorderBrush="#2d456b" BorderThickness="1" Foreground="#cbd5e1" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -914,7 +914,7 @@ $xaml = @'
                     </Button>
 
                     <!-- Boton Mini-HUD -->
-                    <Button Name="BtnToggleMiniHud" Background="#081424" BorderBrush="#00f0ff" BorderThickness="1" Foreground="#00f0ff" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,5,2" Cursor="Hand">
+                    <Button Name="BtnToggleMiniHud" Background="#112338" BorderBrush="#00f0ff" BorderThickness="1" Foreground="#38bdf8" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,5,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -926,7 +926,7 @@ $xaml = @'
                     </Button>
 
                     <!-- Boton Actualizaciones GitHub -->
-                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="9.5" Padding="8,4" Margin="0,0,0,2" Cursor="Hand">
+                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,0,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -941,25 +941,25 @@ $xaml = @'
         </Border>
 
         <!-- 1. BARRA DE TELEMETRIA MATRIX (WrapPanel Adaptativo) -->
-        <Border Grid.Row="1" Background="#040811" Padding="14,5" BorderBrush="#0c1626" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" Background="#0c1322" Padding="14,6" BorderBrush="#1e2d4a" BorderThickness="0,0,0,1">
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleHost" Text="&#x1F4BB; HOST: ..." Foreground="#e2e8f0" FontSize="9.5" FontWeight="Bold"/>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleHost" Text="&#x1F4BB; HOST: ..." Foreground="#f8fafc" FontSize="10" FontWeight="Bold"/>
                 </Border>
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#38bdf8" FontSize="9.5" FontWeight="Bold"/>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
                 </Border>
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#a855f7" FontSize="9.5" FontWeight="Bold"/>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#c084fc" FontSize="10" FontWeight="Bold"/>
                 </Border>
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleDisco" Text="&#x1F4BE; STORAGE C: ..." Foreground="#34d399" FontSize="9.5" FontWeight="Bold"/>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleDisco" Text="&#x1F4BE; STORAGE C: ..." Foreground="#34d399" FontSize="10" FontWeight="Bold"/>
                 </Border>
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#fbcfe8" FontSize="9.5" FontWeight="Bold"/>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#f472b6" FontSize="10" FontWeight="Bold"/>
                 </Border>
-                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,2,0,2">
-                    <TextBlock Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#38bdf8" FontSize="9.5" FontWeight="Bold"/>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,0,2">
+                    <TextBlock Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
                 </Border>
             </WrapPanel>
         </Border>
@@ -973,7 +973,7 @@ $xaml = @'
             </Grid.ColumnDefinitions>
 
             <!-- PANEL IZQUIERDO: SIDEBAR TACTICO -->
-            <Border Grid.Column="0" Background="#060e1b" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="8">
+            <Border Grid.Column="0" Background="#0e172a" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="8">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/> <!-- Filtro & Busqueda -->
@@ -984,16 +984,16 @@ $xaml = @'
                     <!-- Buscador y Pestanas de Filtro -->
                     <StackPanel Grid.Row="0" Margin="10,10,10,6">
                         <!-- Caja de Busqueda Runica -->
-                        <Border Background="#091628" CornerRadius="6" BorderBrush="#1d385a" BorderThickness="1" Height="30" Padding="8,2" Margin="0,0,0,6">
+                        <Border Background="#152238" CornerRadius="6" BorderBrush="#22385c" BorderThickness="1" Height="32" Padding="8,2" Margin="0,0,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="&#x1F50D;" Foreground="#00f0ff" FontSize="11" VerticalAlignment="Center" Margin="2,0,6,0"/>
+                                <TextBlock Grid.Column="0" Text="&#x1F50D;" Foreground="#00f0ff" FontSize="11.5" VerticalAlignment="Center" Margin="2,0,6,0"/>
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtWatermark" Text="Buscar edicto... (Ctrl+F)" Foreground="#64748b" FontSize="10.5" IsHitTestVisible="False" VerticalAlignment="Center"/>
-                                    <TextBox Name="TxtBusqueda" Background="Transparent" Foreground="#f8fafc" BorderThickness="0" FontSize="10.5" VerticalContentAlignment="Center" CaretBrush="#00f0ff"/>
+                                    <TextBlock Name="TxtWatermark" Text="Buscar edicto... (Ctrl+F)" Foreground="#94a3b8" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                    <TextBox Name="TxtBusqueda" Background="Transparent" Foreground="#ffffff" BorderThickness="0" FontSize="11" VerticalContentAlignment="Center" CaretBrush="#00f0ff"/>
                                 </Grid>
                             </Grid>
                         </Border>
@@ -1018,24 +1018,24 @@ $xaml = @'
                     </ScrollViewer>
 
                     <!-- Pie del Sidebar -->
-                    <Border Grid.Row="2" Background="#030712" Padding="12,6" BorderBrush="#0c1626" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7">
+                    <Border Grid.Row="2" Background="#090e1c" Padding="12,7" BorderBrush="#1e2d4a" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="44 EDICTOS EN CRIPTA" Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="[DOBLE CLIC: DISPARO]" Foreground="#38bdf8" FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="44 EDICTOS EN CRIPTA" Foreground="#94a3b8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="[DOBLE CLIC: DISPARO]" Foreground="#38bdf8" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                 </Grid>
             </Border>
 
             <!-- SPLITTER DIVISOR ELEGANTE -->
-            <GridSplitter Name="SplitterMain" Grid.Column="1" Width="4" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#091422" Cursor="SizeWE"/>
+            <GridSplitter Name="SplitterMain" Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#162238" Cursor="SizeWE"/>
 
             <!-- PANEL DERECHO: INSPECTOR RUNICO MAESTRO -->
-            <Border Name="BorderInspector" Grid.Column="2" Background="#050b14" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="8" Padding="18,14">
+            <Border Name="BorderInspector" Grid.Column="2" Background="#0e172a" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="8" Padding="18,14">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/> <!-- 0. Selector de Pestanas del Inspector -->
@@ -1045,7 +1045,7 @@ $xaml = @'
                     </Grid.RowDefinitions>
 
                     <!-- 0. SELECTOR DE PESTANAS DEL INSPECTOR -->
-                    <Border Grid.Row="0" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="6" Padding="3" Margin="0,0,0,10">
+                    <Border Grid.Row="0" Background="#0a101d" BorderBrush="#1a2942" BorderThickness="1" CornerRadius="6" Padding="3" Margin="0,0,0,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1060,7 +1060,7 @@ $xaml = @'
                     </Border>
 
                     <!-- 1. CABECERA DEL EDICTO SELECCIONADO -->
-                    <Border Grid.Row="1" BorderBrush="#0e1d30" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
+                    <Border Grid.Row="1" BorderBrush="#1e2d4a" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1069,17 +1069,17 @@ $xaml = @'
 
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <Border Name="BorderInspBreadcrumb" Background="#0b192c" BorderBrush="#00f0ff" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                                        <TextBlock Name="TxtInspBreadcrumb" Text="CATEGORIA // MODULO" Foreground="#00f0ff" FontSize="9" FontWeight="Bold"/>
+                                    <Border Name="BorderInspBreadcrumb" Background="#0f2744" BorderBrush="#00f0ff" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                        <TextBlock Name="TxtInspBreadcrumb" Text="CATEGORIA // MODULO" Foreground="#38bdf8" FontSize="9.5" FontWeight="Bold"/>
                                     </Border>
-                                    <Border Name="BorderInspAdmin" Background="#3b0712" BorderBrush="#ef4444" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                                        <TextBlock Name="TxtInspAdmin" Text="ADMINISTRADOR REQUERIDO" Foreground="#fca5a5" FontSize="9" FontWeight="Bold"/>
+                                    <Border Name="BorderInspAdmin" Background="#450a0a" BorderBrush="#ef4444" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                        <TextBlock Name="TxtInspAdmin" Text="ADMINISTRADOR REQUERIDO" Foreground="#fecaca" FontSize="9.5" FontWeight="Bold"/>
                                     </Border>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Name="TxtInspIcon" Text="&#x26A1;" FontSize="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#ffffff" FontSize="17" FontWeight="Black" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#ffffff" FontSize="18" FontWeight="Black" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
 
@@ -1087,11 +1087,11 @@ $xaml = @'
                             <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button Name="BtnAgregarCola" Style="{StaticResource TerminalActionBtn}" Content="&#x2795; A&#xF1;adir a Cola" Margin="0,0,6,0"/>
-                                    <Border Background="#091628" BorderBrush="#173152" BorderThickness="1" CornerRadius="5" Padding="8,4">
-                                        <TextBlock Name="TxtInspRiesgoBadge" Text="100% INOCUO" Foreground="#34d399" FontSize="10" FontWeight="Bold"/>
+                                    <Border Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" CornerRadius="5" Padding="8,4">
+                                        <TextBlock Name="TxtInspRiesgoBadge" Text="100% INOCUO" Foreground="#6ee7b7" FontSize="10.5" FontWeight="Bold"/>
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Name="TxtInspLastExec" Text="Sin ejecuciones previas" Foreground="#64748b" FontSize="9.5" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                                <TextBlock Name="TxtInspLastExec" Text="Sin ejecuciones previas" Foreground="#94a3b8" FontSize="10" Margin="0,4,0,0" HorizontalAlignment="Right"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -1102,30 +1102,30 @@ $xaml = @'
                         <ScrollViewer Name="ViewDetalles" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
                             <StackPanel Orientation="Vertical">
                                 <!-- CAJA 1: PROPOSITO Y SINTOMA CLIENTE -->
-                                <Border Background="#071222" BorderBrush="#142844" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                <Border Background="#111c30" BorderBrush="#1e3252" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="&#x1F3AF; PROP&#xD3;SITO &amp; S&#xCD;NTOMA EN LA PC DEL CLIENTE:" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,4"/>
-                                        <TextBlock Name="TxtInspSintoma" Text="Descripcion del sintoma aqui..." Foreground="#cbd5e1" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
+                                        <TextBlock Text="&#x1F3AF; PROP&#xD3;SITO &amp; S&#xCD;NTOMA EN LA PC DEL CLIENTE:" Foreground="#38bdf8" FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
+                                        <TextBlock Name="TxtInspSintoma" Text="Descripcion del sintoma aqui..." Foreground="#e2e8f0" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                         
-                                        <Border Height="1" Background="#0f223a" Margin="0,8,0,8"/>
+                                        <Border Height="1" Background="#1e3252" Margin="0,8,0,8"/>
                                         
-                                        <TextBlock Text="&#x1F4DC; DESCRIPCI&#xD3;N DEL EDICTO:" Foreground="#64748b" FontSize="10" FontWeight="Bold" Margin="0,0,0,2"/>
-                                        <TextBlock Name="TxtInspDesc" Text="Explicacion tecnica..." Foreground="#94a3b8" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
+                                        <TextBlock Text="&#x1F4DC; DESCRIPCI&#xD3;N DEL EDICTO:" Foreground="#94a3b8" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,2"/>
+                                        <TextBlock Name="TxtInspDesc" Text="Explicacion tecnica..." Foreground="#cbd5e1" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- CAJA 2: CIRUGIA BINARIA Y OPERACIONES DE KERNEL -->
-                                <Border Background="#081424" BorderBrush="#173152" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                <Border Background="#111c30" BorderBrush="#1e3252" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="&#x2699; CIRUG&#xCD;A DEL KERNEL &amp; MODIFICACIONES INTERNAS:" Foreground="#10b981" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,4"/>
-                                        <TextBlock Name="TxtInspOperaciones" Text="Comandos, llaves de registro y servicios..." Foreground="#94a3b8" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
+                                        <TextBlock Text="&#x2699; CIRUG&#xCD;A DEL KERNEL &amp; MODIFICACIONES INTERNAS:" Foreground="#34d399" FontSize="11" FontWeight="Bold" Margin="0,0,0,4"/>
+                                        <TextBlock Name="TxtInspOperaciones" Text="Comandos, llaves de registro y servicios..." Foreground="#cbd5e1" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- CAJA 3: PRE-CHEQUEO DE TELEMETRIA EN VIVO (CONTEXTUAL) -->
-                                <Border Background="#091628" BorderBrush="#1c3658" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                <Border Background="#111c30" BorderBrush="#1e3252" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <TextBlock Text="&#x1F50E; PRE-CHEQUEO DE TELEMETR&#xCD;A EN VIVO DEL SISTEMA:" Foreground="#eab308" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,6"/>
+                                        <TextBlock Text="&#x1F50E; PRE-CHEQUEO DE TELEMETR&#xCD;A EN VIVO DEL SISTEMA:" Foreground="#fbbf24" FontSize="11" FontWeight="Bold" Margin="0,0,0,6"/>
                                         
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -1133,17 +1133,17 @@ $xaml = @'
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
 
-                                            <Border Grid.Column="0" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="0,0,6,0">
+                                            <Border Grid.Column="0" Background="#0a101d" BorderBrush="#1a2942" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="0,0,6,0">
                                                 <StackPanel>
-                                                    <TextBlock Name="TxtInspMetric1Label" Text="DISCO C: LIBRE" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
-                                                    <TextBlock Name="TxtInspMetric1Val" Text="..." Foreground="#38bdf8" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                                    <TextBlock Name="TxtInspMetric1Label" Text="DISCO C: LIBRE" Foreground="#94a3b8" FontSize="10" FontWeight="Bold"/>
+                                                    <TextBlock Name="TxtInspMetric1Val" Text="..." Foreground="#38bdf8" FontSize="14" FontWeight="Bold" Margin="0,2,0,0"/>
                                                 </StackPanel>
                                             </Border>
 
-                                            <Border Grid.Column="1" Background="#040913" BorderBrush="#0d1f35" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="6,0,0,0">
+                                            <Border Grid.Column="1" Background="#0a101d" BorderBrush="#1a2942" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="6,0,0,0">
                                                 <StackPanel>
-                                                    <TextBlock Name="TxtInspMetric2Label" Text="ESTADO FORENSE" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
-                                                    <TextBlock Name="TxtInspMetric2Val" Text="..." Foreground="#34d399" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
+                                                    <TextBlock Name="TxtInspMetric2Label" Text="ESTADO FORENSE" Foreground="#94a3b8" FontSize="10" FontWeight="Bold"/>
+                                                    <TextBlock Name="TxtInspMetric2Val" Text="..." Foreground="#34d399" FontSize="14" FontWeight="Bold" Margin="0,2,0,0"/>
                                                 </StackPanel>
                                             </Border>
                                         </Grid>
@@ -1159,7 +1159,7 @@ $xaml = @'
                                 <RowDefinition Height="*"/>    <!-- Salida de Consola -->
                             </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" Background="#040a16" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,6">
+                            <Border Grid.Row="0" Background="#0e172a" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,6">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -1167,9 +1167,9 @@ $xaml = @'
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Name="TxtTerminalHeader" Text="CONSOLA EN ESPERA" Foreground="#38bdf8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <Border Name="BorderTerminalStatus" Background="#091628" BorderBrush="#173152" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                            <TextBlock Name="TxtTerminalStatusBadge" Text="INACTIVO" Foreground="#94a3b8" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock Name="TxtTerminalHeader" Text="CONSOLA EN ESPERA" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Border Name="BorderTerminalStatus" Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                                            <TextBlock Name="TxtTerminalStatusBadge" Text="INACTIVO" Foreground="#cbd5e1" FontSize="9.5" FontWeight="Bold"/>
                                         </Border>
                                     </StackPanel>
 
@@ -1182,13 +1182,13 @@ $xaml = @'
                                 </Grid>
                             </Border>
 
-                            <Border Grid.Row="1" Background="#020408" BorderBrush="#0c182c" BorderThickness="1" CornerRadius="6" Padding="6">
+                            <Border Grid.Row="1" Background="#070c16" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="6" Padding="8">
                                 <TextBox Name="TxtTerminalOutput" 
                                          Background="Transparent" 
-                                         Foreground="#38bdf8" 
+                                         Foreground="#f1f5f9" 
                                          BorderThickness="0" 
                                          FontFamily="Consolas, Cascadia Code, Courier New" 
-                                         FontSize="10.5" 
+                                         FontSize="11" 
                                          IsReadOnly="True" 
                                          TextWrapping="Wrap" 
                                          VerticalScrollBarVisibility="Auto" 
@@ -1204,14 +1204,14 @@ $xaml = @'
                                 <RowDefinition Height="Auto"/> <!-- Progreso y Boton de Disparo -->
                             </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" Background="#040a16" BorderBrush="#0f1d32" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,8">
+                            <Border Grid.Row="0" Background="#0e172a" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="PRESETS EN 1 CLIC: " Foreground="#64748b" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="PRESETS EN 1 CLIC: " Foreground="#94a3b8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                         <Button Name="BtnPresetExpres" Style="{StaticResource TerminalActionBtn}" Content="&#x26A1; Puesta a Punto"/>
                                         <Button Name="BtnPresetForense" Style="{StaticResource TerminalActionBtn}" Content="&#x1F6E1; Cirug&#xED;a Rescate"/>
                                         <Button Name="BtnPresetGamer" Style="{StaticResource TerminalActionBtn}" Content="&#x1F3AE; Modo Gamer"/>
@@ -1226,7 +1226,7 @@ $xaml = @'
                             </ScrollViewer>
 
                             <!-- Progreso y Boton de Ejecucion de Cola -->
-                            <Border Grid.Row="2" Background="#030814" BorderBrush="#0c182c" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
+                            <Border Grid.Row="2" Background="#0c1322" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -1239,14 +1239,14 @@ $xaml = @'
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola lista para iniciar..." Foreground="#94a3b8" FontSize="10" FontWeight="Bold"/>
-                                        <TextBlock Grid.Column="1" Name="TxtQueueStepCount" Text="0 edictos en espera" Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
+                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola lista para iniciar..." Foreground="#cbd5e1" FontSize="10.5" FontWeight="Bold"/>
+                                        <TextBlock Grid.Column="1" Name="TxtQueueStepCount" Text="0 edictos en espera" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold"/>
                                     </Grid>
 
-                                    <ProgressBar Grid.Row="1" Name="ProgressQueue" Height="6" Background="#081424" Foreground="#00f0ff" Margin="0,0,0,10" Value="0" Maximum="100"/>
+                                    <ProgressBar Grid.Row="1" Name="ProgressQueue" Height="6" Background="#152238" Foreground="#00f0ff" Margin="0,0,0,10" Value="0" Maximum="100"/>
 
-                                    <Button Grid.Row="2" Name="BtnEjecutarCola" Style="{StaticResource InspectorInvokeBtn}" Background="#059669" BorderBrush="#10b981" Height="40">
-                                        <TextBlock Name="TxtBtnEjecutarCola" Text="&#x25B6; INICIAR MANTENIMIENTO AUTOMATIZADO" FontSize="12" FontWeight="Black"/>
+                                    <Button Grid.Row="2" Name="BtnEjecutarCola" Style="{StaticResource InspectorInvokeBtn}" Background="#059669" BorderBrush="#10b981" Height="42">
+                                        <TextBlock Name="TxtBtnEjecutarCola" Text="&#x25B6; INICIAR MANTENIMIENTO AUTOMATIZADO" FontSize="12.5" FontWeight="Black"/>
                                     </Button>
                                 </Grid>
                             </Border>
@@ -1254,7 +1254,7 @@ $xaml = @'
                     </Grid>
 
                     <!-- 3. PIE DEL INSPECTOR: ARCHIVO + BOTON DE INVOCACION GRANDE -->
-                    <Border Grid.Row="3" BorderBrush="#0e1d30" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,0">
+                    <Border Grid.Row="3" BorderBrush="#1e2d4a" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1263,13 +1263,13 @@ $xaml = @'
 
                             <!-- Informacion del Script -->
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="ARCHIVO DEL ARSENAL PS1:" Foreground="#64748b" FontSize="9.5" FontWeight="Bold"/>
-                                <TextBlock Name="TxtInspFile" Text="Script.ps1" Foreground="#00f0ff" FontSize="11" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="ARCHIVO DEL ARSENAL PS1:" Foreground="#94a3b8" FontSize="10" FontWeight="Bold"/>
+                                <TextBlock Name="TxtInspFile" Text="Script.ps1" Foreground="#00f0ff" FontSize="11.5" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
 
                             <!-- Boton Invocador Grande y Reactivo -->
-                            <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource InspectorInvokeBtn}" Height="42" Padding="20,6">
-                                <TextBlock Name="TxtBtnInvocar" Text="&#x25B6; INVOCAR EDICTO AHORA" FontSize="12" FontWeight="Black"/>
+                            <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource InspectorInvokeBtn}" Height="44" Padding="20,6">
+                                <TextBlock Name="TxtBtnInvocar" Text="&#x25B6; INVOCAR EDICTO AHORA" FontSize="12.5" FontWeight="Black"/>
                             </Button>
                         </Grid>
                     </Border>
@@ -1278,16 +1278,16 @@ $xaml = @'
         </Grid>
 
         <!-- 3. BARRA DE ESTADO FORENSE TICKER -->
-        <Border Grid.Row="3" Background="#020408" Padding="14,5" BorderBrush="#0b1728" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Background="#070c16" Padding="14,6" BorderBrush="#1e2d4a" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Name="TxtEstado" Text="SISTEMA LISTO // SELECCIONA UN EDICTO PARA DESPLEGAR SU PODER." 
-                           Foreground="#38bdf8" FontSize="10" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                           Foreground="#38bdf8" FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="LA PLAGA SOVEREIGN ENGINE // SOFTTECH 2026" 
-                           Foreground="#334155" FontSize="9" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                           Foreground="#475569" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </Grid>
         </Border>
     </Grid>
@@ -1566,9 +1566,9 @@ $script:SwitchInspectorTab = {
     param([string]$tabName)
     $tabs = @($btnTabDetalles, $btnTabTerminal, $btnTabPlaybook)
     foreach ($t in $tabs) {
-        $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#081424")
-        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7dd3fc")
-        $t.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#172e4c")
+        $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#131f37")
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#93c5fd")
+        $t.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#243b61")
     }
 
     $viewDetalles.Visibility = [System.Windows.Visibility]::Collapsed
@@ -1625,7 +1625,7 @@ $script:RenderQueueUI = {
     if ($script:Queue.Count -eq 0) {
         $emptyTxt = New-Object System.Windows.Controls.TextBlock
         $emptyTxt.Text = "La cola esta vacia. Anade edictos o presiona un Preset arriba."
-        $emptyTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#64748b")
+        $emptyTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
         $emptyTxt.FontSize = 11
         $emptyTxt.Margin = New-Object System.Windows.Thickness(10, 20, 10, 10)
         $emptyTxt.HorizontalAlignment = "Center"
@@ -1638,10 +1638,10 @@ $script:RenderQueueUI = {
     $idx = 1
     foreach ($item in $script:Queue) {
         $qRow = New-Object System.Windows.Controls.Border
-        $qRow.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071222")
-        $qRow.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#142844")
+        $qRow.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#111c30")
+        $qRow.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e3252")
         $qRow.BorderThickness = New-Object System.Windows.Thickness(1)
-        $qRow.CornerRadius = New-Object System.Windows.CornerRadius(4)
+        $qRow.CornerRadius = New-Object System.Windows.CornerRadius(5)
         $qRow.Margin = New-Object System.Windows.Thickness(0, 0, 0, 4)
         $qRow.Padding = New-Object System.Windows.Thickness(10, 6, 10, 6)
 
@@ -1664,7 +1664,7 @@ $script:RenderQueueUI = {
 
         $nameTxt = New-Object System.Windows.Controls.TextBlock
         $nameTxt.Text = "$($item.Icono) $($item.Nombre) ($($item.Archivo))"
-        $nameTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#e2e8f0")
+        $nameTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f1f5f9")
         $nameTxt.FontSize = 11
         $nameTxt.VerticalAlignment = "Center"
         $nameTxt.Margin = New-Object System.Windows.Thickness(6, 0, 0, 0)
@@ -1808,7 +1808,7 @@ $script:ActualizarInspector = {
     elseif ($item.TipoPrecheck -eq "ram" -or $item.Id -match "debloat") {
         $script:TxtInspMetric1Label.Text = (f "MEMORIA F~ISICA INSTALADA")
         $script:TxtInspMetric1Val.Text   = "$telemetriaRamGB GB RAM"
-        $script:TxtInspMetric1Val.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#a855f7")
+        $script:TxtInspMetric1Val.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#c084fc")
 
         $script:TxtInspMetric2Label.Text = (f "PAGINACI~ON VIRTUAL")
         $script:TxtInspMetric2Val.Text   = (f "Activa / Kernel Limpio")
@@ -1855,11 +1855,11 @@ $script:RefrescarEstiloSeleccion = {
     foreach ($child in $script:FilasEdictos) {
         $sel = ($child.Tag.Id -eq $selectedId)
         if ($sel) {
-            $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0b213f")
+            $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#173056")
             $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
         } else {
-            $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
-            $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
+            $child.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#111c30")
+            $child.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1b2e4b")
         }
         $gr = $child.Child
         $badgeStack = $gr.Children[3]
@@ -1874,15 +1874,15 @@ $script:RefrescarEstiloSeleccion = {
 foreach ($item in $tools) {
     # Fila Compacta del Edicto (Border)
     $row = New-Object System.Windows.Controls.Border
-    $row.Height = 44
-    $row.CornerRadius = New-Object System.Windows.CornerRadius(5)
+    $row.Height = 46
+    $row.CornerRadius = New-Object System.Windows.CornerRadius(6)
     $row.Margin = New-Object System.Windows.Thickness(0, 0, 0, 3)
-    $row.Padding = New-Object System.Windows.Thickness(6, 4, 8, 4)
+    $row.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
     $row.Cursor = [System.Windows.Input.Cursors]::Hand
     $row.Tag = $item
 
-    $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
-    $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
+    $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#111c30")
+    $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1b2e4b")
     $row.BorderThickness = New-Object System.Windows.Thickness(1)
 
     # Grid interno de la fila (Star + Icono + Texto + QuickPlay + Badges)
@@ -1896,14 +1896,14 @@ foreach ($item in $tools) {
     [void]$gridRow.ColumnDefinitions.Add($colTxt)
     [void]$gridRow.ColumnDefinitions.Add($colBdg)
 
-    # Estrella Favorito
+    # Estrella Favorito (Visible con contraste adecuado)
     $txtStar = New-Object System.Windows.Controls.TextBlock
     $isFav = $script:Favorites.Contains($item.Id)
     $txtStar.Text = "$([char]::ConvertFromUtf32(0x2B50))"
-    $txtStar.FontSize = 11
-    $txtStar.Margin = New-Object System.Windows.Thickness(2, 0, 6, 0)
+    $txtStar.FontSize = 11.5
+    $txtStar.Margin = New-Object System.Windows.Thickness(2, 0, 7, 0)
     $txtStar.VerticalAlignment = "Center"
-    $txtStar.Foreground = if ($isFav) { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#eab308") } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e293b") }
+    $txtStar.Foreground = if ($isFav) { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#eab308") } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#475569") }
     $txtStar.Tag = $item.Id
     $txtStar.Cursor = [System.Windows.Input.Cursors]::Hand
     
@@ -1911,7 +1911,7 @@ foreach ($item in $tools) {
         $id = $this.Tag
         if ($script:Favorites.Contains($id)) {
             [void]$script:Favorites.Remove($id)
-            $this.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e293b")
+            $this.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#475569")
         } else {
             [void]$script:Favorites.Add($id)
             $this.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#eab308")
@@ -1928,8 +1928,8 @@ foreach ($item in $tools) {
     # Icono del Edicto
     $txtIco = New-Object System.Windows.Controls.TextBlock
     $txtIco.Text = $item.Icono
-    $txtIco.FontSize = 13.5
-    $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 7, 0)
+    $txtIco.FontSize = 14
+    $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
     $txtIco.VerticalAlignment = "Center"
     [System.Windows.Controls.Grid]::SetColumn($txtIco, 1)
     [void]$gridRow.Children.Add($txtIco)
@@ -1940,16 +1940,16 @@ foreach ($item in $tools) {
 
     $txtNom = New-Object System.Windows.Controls.TextBlock
     $txtNom.Text = $item.Nombre
-    $txtNom.FontSize = 11.5
+    $txtNom.FontSize = 12
     $txtNom.FontWeight = "Bold"
-    $txtNom.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#e2e8f0")
+    $txtNom.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
     $txtNom.TextTrimming = "CharacterEllipsis"
     [void]$spTxt.Children.Add($txtNom)
 
     $txtSub = New-Object System.Windows.Controls.TextBlock
     $txtSub.Text = $item.Archivo
-    $txtSub.FontSize = 9.5
-    $txtSub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#64748b")
+    $txtSub.FontSize = 10
+    $txtSub.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
     $txtSub.TextTrimming = "CharacterEllipsis"
     [void]$spTxt.Children.Add($txtSub)
 
@@ -1965,12 +1965,12 @@ foreach ($item in $tools) {
     $btnQuickRun = New-Object System.Windows.Controls.Button
     $btnQuickRun.Content = "$([char]::ConvertFromUtf32(0x25B6))"
     $btnQuickRun.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-    $btnQuickRun.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0a2540")
+    $btnQuickRun.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e223b")
     $btnQuickRun.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
     $btnQuickRun.BorderThickness = New-Object System.Windows.Thickness(1)
     $btnQuickRun.FontWeight = "Black"
-    $btnQuickRun.FontSize = 9
-    $btnQuickRun.Padding = New-Object System.Windows.Thickness(5, 1, 5, 1)
+    $btnQuickRun.FontSize = 9.5
+    $btnQuickRun.Padding = New-Object System.Windows.Thickness(6, 2, 6, 2)
     $btnQuickRun.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
     $btnQuickRun.Visibility = [System.Windows.Visibility]::Collapsed
     $btnQuickRun.Tag = $item
@@ -1981,18 +1981,18 @@ foreach ($item in $tools) {
 
     if ($item.RequiereAdmin) {
         $bdgAdm = New-Object System.Windows.Controls.Border
-        $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#3b0712")
+        $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#450a0a")
         $bdgAdm.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
         $bdgAdm.BorderThickness = New-Object System.Windows.Thickness(1)
         $bdgAdm.CornerRadius = New-Object System.Windows.CornerRadius(3)
-        $bdgAdm.Padding = New-Object System.Windows.Thickness(4, 1, 4, 1)
+        $bdgAdm.Padding = New-Object System.Windows.Thickness(5, 1, 5, 1)
         $bdgAdm.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
         
         $txtA = New-Object System.Windows.Controls.TextBlock
         $txtA.Text = "ADMIN"
-        $txtA.FontSize = 8
+        $txtA.FontSize = 8.5
         $txtA.FontWeight = "Bold"
-        $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fca5a5")
+        $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fecaca")
         $bdgAdm.Child = $txtA
         [void]$spBdg.Children.Add($bdgAdm)
     }
@@ -2000,7 +2000,7 @@ foreach ($item in $tools) {
     # Flecha de Seleccion
     $txtArrow = New-Object System.Windows.Controls.TextBlock
     $txtArrow.Text = "$([char]::ConvertFromUtf32(0x25B6))"
-    $txtArrow.FontSize = 9
+    $txtArrow.FontSize = 9.5
     $txtArrow.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
     $txtArrow.VerticalAlignment = "Center"
     $txtArrow.Visibility = [System.Windows.Visibility]::Collapsed
@@ -2041,16 +2041,16 @@ foreach ($item in $tools) {
     # Hover
     $row.Add_MouseEnter({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0d1e34")
-            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1d3b66")
+            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#182844")
+            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2d4a77")
         }
         $bRun = $this.Child.Children[3].Children[0]
         $bRun.Visibility = [System.Windows.Visibility]::Visible
     })
     $row.Add_MouseLeave({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#071220")
-            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0e1e33")
+            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#111c30")
+            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1b2e4b")
         }
         $bRun = $this.Child.Children[3].Children[0]
         $bRun.Visibility = [System.Windows.Visibility]::Collapsed
@@ -2113,9 +2113,9 @@ $resaltarPestana = {
     param($btnActivo)
     $tabs = @($btnCatTodos, $btnCatFavs, $btnCatPlaybook, $btnCatRecent, $btnCatExpres, $btnCatDiag, $btnCatRep, $btnCatLimp, $btnCatHerr)
     foreach ($t in $tabs) {
-        $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#081424")
-        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7dd3fc")
-        $t.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#172e4c")
+        $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#131f37")
+        $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#93c5fd")
+        $t.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#243b61")
     }
     $btnActivo.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0284c7")
     $btnActivo.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
