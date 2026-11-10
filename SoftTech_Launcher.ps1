@@ -2278,10 +2278,9 @@ if (Test-Path -LiteralPath $iconCandidate) {
     } catch {}
 }
 
-# Carga de Telemetria Asincrona en Segundo Plano (Arranque de UI < 300ms)
+# Carga de Telemetria al Renderizar la Ventana (Arranque de UI Inmediato y 100% Estable)
 $window.Add_ContentRendered({
-    $asyncWorker = [System.ComponentModel.BackgroundWorker]::new()
-    $asyncWorker.DoWork += {
+    try {
         $c = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
         $cs = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
         $os = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber -ErrorAction SilentlyContinue
@@ -2292,7 +2291,7 @@ $window.Add_ContentRendered({
         try {
             $tcp = New-Object System.Net.Sockets.TcpClient
             $ar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
-            if ($ar.AsyncWaitHandle.WaitOne(350, $false) -and $tcp.Connected) {
+            if ($ar.AsyncWaitHandle.WaitOne(300, $false) -and $tcp.Connected) {
                 $netStatus = "WAN ONLINE"
                 $netCol = "#34d399"
                 $tcp.EndConnect($ar)
@@ -2300,45 +2299,33 @@ $window.Add_ContentRendered({
             $tcp.Close()
         } catch {}
 
-        $_.Result = [PSCustomObject]@{
-            Cpu        = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
-            Ram        = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
-            Disco      = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
-            DiscoTotal = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
-            SO         = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
-            Net        = $netStatus
-            NetColor   = $netCol
-            CpuObj     = $c
-            OsObj      = $os
-        }
-    }
-    $asyncWorker.RunWorkerCompleted += {
-        param($s, $ev)
-        if ($ev.Result) {
-            $r = $ev.Result
-            $global:cpuInfo = $r.CpuObj
-            $global:osInfo = $r.OsObj
-            $global:telemetriaCpu = $r.Cpu
-            $global:telemetriaRamGB = $r.Ram
-            $global:telemetriaDisco = $r.Disco
-            $global:telemetriaDiscoTotal = $r.DiscoTotal
-            $global:telemetriaSO = $r.SO
-            $global:telemetriaNet = $r.Net
-            $global:telemetriaNetColor = $r.NetColor
+        $cpuStr = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
+        $ramGB = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+        $discoGB = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
+        $discoTotalGB = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
+        $soStr = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
 
-            $txtTeleCpu.Text   = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $($r.Cpu)"
-            $txtTeleRam.Text   = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($r.Ram) GB"
-            $txtTeleDisco.Text = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $($r.Disco) GB LIBRES"
-            $txtTeleSO.Text    = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $($r.SO)"
-            $txtTeleNet.Text   = "$([char]::ConvertFromUtf32(0x1F310)) RED: $($r.Net)"
-            $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($r.NetColor)
+        $global:cpuInfo = $c
+        $global:osInfo = $os
+        $global:telemetriaCpu = $cpuStr
+        $global:telemetriaRamGB = $ramGB
+        $global:telemetriaDisco = $discoGB
+        $global:telemetriaDiscoTotal = $discoTotalGB
+        $global:telemetriaSO = $soStr
+        $global:telemetriaNet = $netStatus
+        $global:telemetriaNetColor = $netCol
 
-            if ($script:EdictoSeleccionado) {
-                & $script:ActualizarInspector $script:EdictoSeleccionado
-            }
+        $txtTeleCpu.Text   = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $cpuStr"
+        $txtTeleRam.Text   = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $ramGB GB"
+        $txtTeleDisco.Text = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $discoGB GB LIBRES"
+        $txtTeleSO.Text    = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $soStr"
+        $txtTeleNet.Text   = "$([char]::ConvertFromUtf32(0x1F310)) RED: $netStatus"
+        $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($netCol)
+
+        if ($script:EdictoSeleccionado) {
+            & $script:ActualizarInspector $script:EdictoSeleccionado
         }
-    }
-    $asyncWorker.RunWorkerAsync()
+    } catch {}
 })
 
 # Optimizacion de Memoria RAM en Reposo (Working Set Trimming)
