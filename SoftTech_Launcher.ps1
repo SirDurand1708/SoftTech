@@ -60,7 +60,7 @@ $prefFile = Join-Path $prefDir "sovereign_ui_prefs.json"
 $script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Recents = [System.Collections.Generic.List[string]]::new()
 $script:Queue = [System.Collections.Generic.List[object]]::new()
-$script:TerminalMode = "Internal" # "Internal" or "External"
+$script:KeepConsoleOpen = $true
 $script:IsQueueRunning = $false
 $script:QueueCurrentIndex = 0
 
@@ -74,8 +74,8 @@ if (Test-Path -LiteralPath $prefFile) {
         if ($json.Recents) {
             foreach ($rec in $json.Recents) { [void]$script:Recents.Add($rec) }
         }
-        if ($json.TerminalMode) {
-            $script:TerminalMode = $json.TerminalMode
+        if ($json.KeepConsoleOpen -ne $null) {
+            $script:KeepConsoleOpen = [bool]$json.KeepConsoleOpen
         }
     } catch {}
 }
@@ -90,9 +90,9 @@ if ($script:Favorites.Count -eq 0) {
 function Save-Preferences {
     try {
         $data = @{
-            Favorites    = @($script:Favorites)
-            Recents      = @($script:Recents | Select-Object -First 10)
-            TerminalMode = $script:TerminalMode
+            Favorites       = @($script:Favorites)
+            Recents         = @($script:Recents | Select-Object -First 10)
+            KeepConsoleOpen = $script:KeepConsoleOpen
         } | ConvertTo-Json -Depth 3
         Set-Content -LiteralPath $prefFile -Value $data -Encoding UTF8 -Force
     } catch {}
@@ -114,9 +114,20 @@ $telemetriaNet         = "Verificando WAN..."
 $telemetriaNetColor    = "#38bdf8"
 
 # Funcion auxiliar de texto seguro
-function f($str) {
+function f([string]$str) {
     if ([string]::IsNullOrEmpty($str)) { return "" }
-    return $str.Replace("~a", "$([char]0xE1)").Replace("~e", "$([char]0xE9)").Replace("~i", "$([char]0xED)").Replace("~o", "$([char]0xF3)").Replace("~u", "$([char]0xFA)").Replace("~n", "$([char]0xF1)").Replace("~A", "$([char]0xC1)").Replace("~E", "$([char]0xC9)").Replace("~I", "$([char]0xCD)").Replace("~O", "$([char]0xD3)").Replace("~U", "$([char]0xDA)").Replace("~N", "$([char]0xD1)")
+    return $str -replace '~a', [char]0x00E1 `
+                -replace '~e', [char]0x00E9 `
+                -replace '~i', [char]0x00ED `
+                -replace '~o', [char]0x00F3 `
+                -replace '~u', [char]0x00FA `
+                -replace '~n', [char]0x00F1 `
+                -replace '~A', [char]0x00C1 `
+                -replace '~E', [char]0x00C9 `
+                -replace '~I', [char]0x00CD `
+                -replace '~O', [char]0x00D3 `
+                -replace '~U', [char]0x00DA `
+                -replace '~N', [char]0x00D1
 }
 
 # 5. Catalogo Oficial de Edictos Tecnicos (44 Herramientas)
@@ -631,7 +642,7 @@ function Append-TerminalRaw ([string]$text) {
     $script:TxtTerminalOutput.ScrollToEnd()
 }
 
-function global:Invoke-ToolExecution ($item, [string]$forceMode = "") {
+function global:Invoke-ToolExecution ($item) {
     if (-not $item) { return }
 
     $archivoCompleto = Join-Path $ps1Dir $item.Archivo
@@ -653,106 +664,82 @@ function global:Invoke-ToolExecution ($item, [string]$forceMode = "") {
     $script:Recents.Insert(0, $item.Id)
     Save-Preferences
 
-    $mode = if ($forceMode) { $forceMode } else { $script:TerminalMode }
+    # Ejecucion en Consola Soberana Externa Interactiva
+    [System.Media.SystemSounds]::Asterisk.Play()
+    $hora = (Get-Date).ToString("HH:mm:ss")
+    $global:TxtEstado.Text = "[$hora] $([char]::ConvertFromUtf32(0x26A1)) INVOCANDO: $($item.Nombre)..."
+    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
 
-    if ($mode -eq "External") {
-        # Ejecucion en consola externa clasica
-        [System.Media.SystemSounds]::Asterisk.Play()
-        $global:TxtEstado.Text = "$([char]::ConvertFromUtf32(0x26A1)) INVOCANDO: $($item.Nombre) en consola externa..."
-        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-
-        $psArgs = "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$archivoCompleto`""
-        $verb = if ($item.RequiereAdmin -and -not $isAdmin) { "RunAs" } else { "" }
-        try {
-            if ($verb -eq "RunAs") {
-                Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs -Verb RunAs
-            } else {
-                Start-Process -FilePath "powershell.exe" -ArgumentList $psArgs
-            }
-            $hora = (Get-Date).ToString("HH:mm:ss")
-            $global:TxtEstado.Text = "[$hora] SOBERAN~IA EJECUTADA: $($item.Nombre) desplegado en consola independiente."
-            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
-        } catch {
-            [System.Media.SystemSounds]::Hand.Play()
-            $global:TxtEstado.Text = "OPERACION CANCELADA o denegada por la barrera UAC de Windows."
-            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
-        }
-        return
-    }
-
-    # Ejecucion en Consola Integrada (Terminal Embebida)
-    & $script:SwitchInspectorTab "Terminal"
-    $script:TxtTerminalHeader.Text = "$([char]::ConvertFromUtf32(0x25B6)) EJECUTANDO: $($item.Nombre)"
-    $script:TxtTerminalStatusBadge.Text = "EN EJECUCI~ON"
+    # Registro en Terminal de Telemetria
+    $script:TxtTerminalHeader.Text = "$([char]::ConvertFromUtf32(0x25B6)) ULTIMO EDICTO: $($item.Nombre)"
+    $script:TxtTerminalStatusBadge.Text = "ACTIVO"
     $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
     $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
     $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
-    $horaInicio = (Get-Date).ToString("HH:mm:ss")
-    Append-TerminalRaw "`n==============================================================================`n[$horaInicio] INVOCANDO EDICTO: $($item.Nombre) ($($item.Archivo))`n==============================================================================`n"
+    $modoTexto = if ($script:KeepConsoleOpen) { "Consola Interactiva (Mantener Abierta al Finalizar)" } else { "Consola Interactiva (Auto-Cerrar al Finalizar)" }
+    Append-TerminalRaw "`n==============================================================================`n[$hora] EDICTO DESPLEGADO: $($item.Nombre) ($($item.Archivo))`n  -> Modalidad: $modoTexto`n  -> Permisos: $(if ($item.RequiereAdmin) { 'Elevado (Administrador)' } else { 'Usuario Normal' })`n  -> Ruta: $archivoCompleto`n==============================================================================`n"
 
-    $global:TxtEstado.Text = "[$horaInicio] EJECUTANDO EN TERMINAL: $($item.Nombre)..."
-    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-    $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Visible
-
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell.exe"
-    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$archivoCompleto`""
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
-    $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
-
-    $proc = New-Object System.Diagnostics.Process
-    $proc.StartInfo = $psi
-    $proc.EnableRaisingEvents = $true
-    $script:ActiveProcess = $proc
-
-    $outputAction = {
-        param($s, $e)
-        if ($e.Data) {
-            $line = $e.Data
-            $window.Dispatcher.BeginInvoke([Action]{
-                Append-TerminalLine $line
-            })
-        }
+    $psArgs = if ($script:KeepConsoleOpen) {
+        "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$archivoCompleto`""
+    } else {
+        "-NoProfile -ExecutionPolicy Bypass -File `"$archivoCompleto`""
     }
 
-    $proc.add_OutputDataReceived($outputAction)
-    $proc.add_ErrorDataReceived($outputAction)
+    $verb = if ($item.RequiereAdmin -and -not $isAdmin) { "RunAs" } else { "" }
+    try {
+        $pInfo = New-Object System.Diagnostics.ProcessStartInfo
+        $pInfo.FileName = "powershell.exe"
+        $pInfo.Arguments = $psArgs
+        $pInfo.WorkingDirectory = (Split-Path -Parent $archivoCompleto)
+        if ($verb -eq "RunAs") {
+            $pInfo.Verb = "RunAs"
+        }
+        $proc = [System.Diagnostics.Process]::Start($pInfo)
+        $script:ActiveProcess = $proc
+        $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Visible
 
-    $proc.add_Exited({
-        $window.Dispatcher.BeginInvoke([Action]{
-            $script:ActiveProcess = $null
-            $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Collapsed
-            $horaFin = (Get-Date).ToString("HH:mm:ss")
-            Append-TerminalRaw "`n------------------------------------------------------------------------------`n[$horaFin] EDICTO CONCLUIDO CON EXITO.`n==============================================================================`n"
-            $script:TxtTerminalStatusBadge.Text = "COMPLETADO"
-            $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
-            $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
-            $global:TxtEstado.Text = "[$horaFin] SOBERAN~IA EJECUTADA: $($item.Nombre) finalizado en terminal integrada."
-            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
-            [System.Media.SystemSounds]::Asterisk.Play()
+        $global:TxtEstado.Text = "[$hora] SOBERAN~IA ACTIVA: $($item.Nombre) desplegado en consola independiente."
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
-            if ($script:IsQueueRunning) {
-                & $script:AdvanceQueueStep
+        # Monitorear proceso en UI thread mediante DispatcherTimer (100% libre de excepciones de ThreadPool)
+        $timerProc = New-Object System.Windows.Threading.DispatcherTimer
+        $timerProc.Interval = [System.TimeSpan]::FromMilliseconds(800)
+        $timerProc.Add_Tick({
+            if ($proc.HasExited) {
+                $timerProc.Stop()
+                $horaFin = (Get-Date).ToString("HH:mm:ss")
+                if ($script:ActiveProcess -eq $proc) {
+                    $script:ActiveProcess = $null
+                    $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Collapsed
+                }
+                Append-TerminalRaw "[$horaFin] CONCLUIDA SESION DE EDICTO: $($item.Nombre)`n"
+                $script:TxtTerminalStatusBadge.Text = "COMPLETADO"
+                $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
+                $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+                $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+                $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($item.Nombre)."
+                $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+
+                if ($script:IsQueueRunning) {
+                    & $script:AdvanceQueueStep
+                }
             }
         })
-    })
-
-    try {
-        [void]$proc.Start()
-        $proc.BeginOutputReadLine()
-        $proc.BeginErrorReadLine()
+        $timerProc.Start()
     } catch {
-        $script:ActiveProcess = $null
-        $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Collapsed
-        Append-TerminalRaw "`n[-] Error al invocar proceso: $($_.Exception.Message)`n"
+        [System.Media.SystemSounds]::Hand.Play()
+        $global:TxtEstado.Text = "OPERACION CANCELADA o denegada por la barrera UAC de Windows."
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
+        Append-TerminalRaw "[-] Error al invocar edicto: $($_.Exception.Message)`n"
         $script:TxtTerminalStatusBadge.Text = "FALLIDO"
         $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#450a0a")
         $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+        $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fca5a5")
+
+        if ($script:IsQueueRunning) {
+            & $script:AdvanceQueueStep
+        }
     }
 }
 
@@ -1174,7 +1161,7 @@ $xaml = @'
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Name="BtnToggleTerminalMode" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4BB; Modo: Integrada"/>
+                                        <Button Name="BtnToggleTerminalMode" Style="{StaticResource TerminalActionBtn}" Content="&#x1F5D7; Consola: Mantener Abierta"/>
                                         <Button Name="BtnCopiarTerminal" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4CB; Copiar"/>
                                         <Button Name="BtnLimpiarTerminal" Style="{StaticResource TerminalActionBtn}" Content="&#x1F9F9; Limpiar"/>
                                         <Button Name="BtnKillProcess" Style="{StaticResource TerminalActionBtn}" Content="&#x23F9; Detener" Background="#450a0a" BorderBrush="#ef4444" Foreground="#fca5a5" Visibility="Collapsed"/>
@@ -1511,24 +1498,20 @@ $btnToggleMiniHud.Add_Click({
     }
 })
 
-# Alternar Modo de Terminal (Integrada vs Externa)
+# Alternar Modo de Consola (Mantener Abierta vs Auto-Cerrar)
 function Update-TerminalModeButton {
-    if ($script:TerminalMode -eq "Internal") {
-        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x1F4BB)) Modo: Integrada"
-        $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    if ($script:KeepConsoleOpen) {
+        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x1F5D7)) Consola: Mantener Abierta"
+        $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
     } else {
-        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x1F5D7)) Modo: Externa"
+        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x26A1)) Consola: Auto-Cerrar"
         $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f59e0b")
     }
 }
 Update-TerminalModeButton
 
 $btnToggleTerminalMode.Add_Click({
-    if ($script:TerminalMode -eq "Internal") {
-        $script:TerminalMode = "External"
-    } else {
-        $script:TerminalMode = "Internal"
-    }
+    $script:KeepConsoleOpen = -not $script:KeepConsoleOpen
     Update-TerminalModeButton
     Save-Preferences
 })
@@ -1731,7 +1714,7 @@ $script:AdvanceQueueStep = {
         $progressQueue.Value = $pct
         $nextItem = $script:Queue[$script:QueueCurrentIndex]
         $txtQueueStatus.Text = "Paso [$($script:QueueCurrentIndex + 1)/$($script:Queue.Count)]: $($nextItem.Nombre)..."
-        Invoke-ToolExecution $nextItem "Internal"
+        Invoke-ToolExecution $nextItem
     } else {
         $progressQueue.Value = 100
         $script:IsQueueRunning = $false
@@ -1752,7 +1735,7 @@ $btnEjecutarCola.Add_Click({
     $progressQueue.Value = 0
     $first = $script:Queue[0]
     $txtQueueStatus.Text = "Paso [1/$($script:Queue.Count)]: $($first.Nombre)..."
-    Invoke-ToolExecution $first "Internal"
+    Invoke-ToolExecution $first
 })
 
 # Variable de Categoria Activa y Seleccion
@@ -2023,10 +2006,15 @@ foreach ($item in $tools) {
 
     # Menu Contextual con Clic Derecho
     $ctx = New-Object System.Windows.Controls.ContextMenu
-    $m1 = New-Object System.Windows.Controls.MenuItem; $m1.Header = "$([char]::ConvertFromUtf32(0x1F4BB)) Ejecutar en Terminal Integrada"
-    $m1.Tag = $item; $m1.Add_Click({ Invoke-ToolExecution $this.Tag "Internal" })
-    $m2 = New-Object System.Windows.Controls.MenuItem; $m2.Header = "$([char]::ConvertFromUtf32(0x1F5D7)) Ejecutar en Consola Externa"
-    $m2.Tag = $item; $m2.Add_Click({ Invoke-ToolExecution $this.Tag "External" })
+    $m1 = New-Object System.Windows.Controls.MenuItem; $m1.Header = "$([char]::ConvertFromUtf32(0x25B6)) Ejecutar Edicto (Consola)"
+    $m1.Tag = $item; $m1.Add_Click({ Invoke-ToolExecution $this.Tag })
+    $m2 = New-Object System.Windows.Controls.MenuItem; $m2.Header = "$([char]::ConvertFromUtf32(0x26A1)) Ejecutar y Auto-Cerrar"
+    $m2.Tag = $item; $m2.Add_Click({ 
+        $old = $script:KeepConsoleOpen
+        $script:KeepConsoleOpen = $false
+        Invoke-ToolExecution $this.Tag
+        $script:KeepConsoleOpen = $old
+    })
     $m3 = New-Object System.Windows.Controls.MenuItem; $m3.Header = "$([char]::ConvertFromUtf32(0x2795)) Anadir a Cola Playbook"
     $m3.Tag = $item; $m3.Add_Click({ Add-ToQueue $this.Tag })
     $m4 = New-Object System.Windows.Controls.MenuItem; $m4.Header = "$([char]::ConvertFromUtf32(0x1F4CB)) Copiar Ruta del Script"

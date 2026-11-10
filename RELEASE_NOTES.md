@@ -64,8 +64,8 @@ Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
 
 | Archivo | Hash SHA-256 |
 | :--- | :--- |
-| `SoftTech_Suite.exe` | `644ecb849e9154a186c724a2961a34ddee6fce5a3ff6bf02922f62086a649589` |
-| `SoftTech_Setup.exe` | `e8d0d4a6d98e90620480fb228dd6d567b1d038aaae00e1234a0769ae98616742` |
+| `SoftTech_Suite.exe` | `B683B22C80A943832BE0A873F855A4E1666A2701B4EF32E93C49E6E9C723448C` |
+| `SoftTech_Setup.exe` | `C792E50CB8CF7DBE761BA38C8AE66CFB167F68FE69F19E5566AD5DF74367F032` |
 
 ---
 
