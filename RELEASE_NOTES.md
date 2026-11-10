@@ -13,18 +13,17 @@
 
 | Paquete | Archivo | Tamaño | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~636 KB | **Zero Traces**: 1 solo archivo `.exe`. Terminal integrada, Playbook por lotes, Mini-HUD para AnyDesk y limpieza automática al salir. |
-| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Setup.exe) | ~1.3 MB | **Despliegue de Taller**: Instala en `Program Files` o `LocalAppData`, crea accesos directos en Menú Inicio/Escritorio con icono soberano e integra actualizador en 1 clic. |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~629 KB | **Zero Traces**: 1 solo archivo `.exe`. Ficha técnica con telemetría en vivo, Playbook por lotes, Mini-HUD para AnyDesk y limpieza automática al salir. |
+| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Setup.exe) | ~1.28 MB | **Despliegue de Taller**: Instala en `Program Files` o `LocalAppData`, crea accesos directos en Menú Inicio/Escritorio con icono soberano e integra actualizador en 1 clic. |
 
 ---
 
 ## 🌟 Nueva Experiencia de Usuario (UX) v4.1 PRO
 
-### 💻 1. Terminal Integrada en Tiempo Real (Zero Ventanas Negras)
-* **Consola en Vivo Embebida**: Los scripts ahora se ejecutan de manera nativa dentro de la interfaz gráfica sin saturar la barra de tareas con ventanas externas de PowerShell.
-* **Streaming Asíncrono no Bloqueante**: Salida línea a línea en tiempo real con resaltado estético de eventos (`[OK]`, `[ALERTA]`, `[ERROR]`).
-* **Conmutador Rápido**: Selector de un clic para alternar entre `[💻 Terminal Integrada]` y `[🪟 Consola Externa]`.
-* **Herramientas de Consola**: Botones directos para `📋 Copiar Salida`, `🧹 Limpiar Pantalla` y `⏹ Detener Proceso`.
+### 🪟 1. Consola Soberana Interactiva de Alta Fidelidad
+* **Despliegue Fluido e Interactivo**: Cada herramienta del arsenal se ejecuta en su propia ventana de consola nativa de PowerShell con soporte completo para menús interactivos, entradas de teclado (`Read-Host`) y colores ANSI.
+* **Persistencia o Auto-Cierre a Elección**: Puedes mantener la consola abierta con `-NoExit` para inspeccionar con calma diagnósticos y resultados, o activar el auto-cierre desde el menú contextual de cada edicto.
+* **Cero Cierres ni Congelamientos**: La cabina principal permanece 100% activa, fluida y abierta mientras las herramientas trabajan en paralelo.
 
 ### ⚡ 2. Modo Playbook / Cola de Mantenimiento Desatendida
 * **Mantenimiento en Lote Automatizado**: Permite encadenar múltiples herramientas en secuencia sin requerir interacción manual entre pasos.
@@ -64,8 +63,8 @@ Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
 
 | Archivo | Hash SHA-256 |
 | :--- | :--- |
-| `SoftTech_Suite.exe` | `B683B22C80A943832BE0A873F855A4E1666A2701B4EF32E93C49E6E9C723448C` |
-| `SoftTech_Setup.exe` | `C792E50CB8CF7DBE761BA38C8AE66CFB167F68FE69F19E5566AD5DF74367F032` |
+| `SoftTech_Suite.exe` | `6D898AE3E7C1DC59E184C1692263E4FCFF3BEFDA00EF5F8F4155FF527844EA36` |
+| `SoftTech_Setup.exe` | `59A9EA4BD75496F81CF1F219F312BCC7A4EEB48E5E27E6F747A3C0728C6B0E80` |
 
 ---
 

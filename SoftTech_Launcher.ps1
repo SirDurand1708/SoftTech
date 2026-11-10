@@ -627,20 +627,8 @@ $tools = @(
     }
 )
 
-# 6. Motor Global de Ejecucion de Edictos & Terminal Integrada
+# 6. Motor Global de Ejecucion de Edictos
 $script:ActiveProcess = $null
-
-function Append-TerminalLine ([string]$line) {
-    if ($null -eq $line) { return }
-    $script:TxtTerminalOutput.AppendText("$line`r`n")
-    $script:TxtTerminalOutput.ScrollToEnd()
-}
-
-function Append-TerminalRaw ([string]$text) {
-    if ($null -eq $text) { return }
-    $script:TxtTerminalOutput.AppendText($text)
-    $script:TxtTerminalOutput.ScrollToEnd()
-}
 
 function global:Invoke-ToolExecution ($item) {
     if (-not $item) { return }
@@ -670,16 +658,6 @@ function global:Invoke-ToolExecution ($item) {
     $global:TxtEstado.Text = "[$hora] $([char]::ConvertFromUtf32(0x26A1)) INVOCANDO: $($item.Nombre)..."
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
 
-    # Registro en Terminal de Telemetria
-    $script:TxtTerminalHeader.Text = "$([char]::ConvertFromUtf32(0x25B6)) ULTIMO EDICTO: $($item.Nombre)"
-    $script:TxtTerminalStatusBadge.Text = "ACTIVO"
-    $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
-    $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
-    $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
-
-    $modoTexto = if ($script:KeepConsoleOpen) { "Consola Interactiva (Mantener Abierta al Finalizar)" } else { "Consola Interactiva (Auto-Cerrar al Finalizar)" }
-    Append-TerminalRaw "`n==============================================================================`n[$hora] EDICTO DESPLEGADO: $($item.Nombre) ($($item.Archivo))`n  -> Modalidad: $modoTexto`n  -> Permisos: $(if ($item.RequiereAdmin) { 'Elevado (Administrador)' } else { 'Usuario Normal' })`n  -> Ruta: $archivoCompleto`n==============================================================================`n"
-
     $psArgs = if ($script:KeepConsoleOpen) {
         "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$archivoCompleto`""
     } else {
@@ -697,7 +675,6 @@ function global:Invoke-ToolExecution ($item) {
         }
         $proc = [System.Diagnostics.Process]::Start($pInfo)
         $script:ActiveProcess = $proc
-        $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Visible
 
         $global:TxtEstado.Text = "[$hora] SOBERAN~IA ACTIVA: $($item.Nombre) desplegado en consola independiente."
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
@@ -711,13 +688,7 @@ function global:Invoke-ToolExecution ($item) {
                 $horaFin = (Get-Date).ToString("HH:mm:ss")
                 if ($script:ActiveProcess -eq $proc) {
                     $script:ActiveProcess = $null
-                    $script:BtnKillProcess.Visibility = [System.Windows.Visibility]::Collapsed
                 }
-                Append-TerminalRaw "[$horaFin] CONCLUIDA SESION DE EDICTO: $($item.Nombre)`n"
-                $script:TxtTerminalStatusBadge.Text = "COMPLETADO"
-                $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
-                $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
-                $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
                 $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($item.Nombre)."
                 $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
@@ -731,11 +702,6 @@ function global:Invoke-ToolExecution ($item) {
         [System.Media.SystemSounds]::Hand.Play()
         $global:TxtEstado.Text = "OPERACION CANCELADA o denegada por la barrera UAC de Windows."
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
-        Append-TerminalRaw "[-] Error al invocar edicto: $($_.Exception.Message)`n"
-        $script:TxtTerminalStatusBadge.Text = "FALLIDO"
-        $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#450a0a")
-        $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
-        $script:TxtTerminalStatusBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fca5a5")
 
         if ($script:IsQueueRunning) {
             & $script:AdvanceQueueStep
@@ -855,7 +821,7 @@ $xaml = @'
                         </Border>
                         <TextBlock Text="SOFTTECH SOVEREIGN v4.1 // LA PLAGA" Foreground="#00f0ff" FontSize="15" FontWeight="Black"/>
                     </StackPanel>
-                    <TextBlock Text="CABINA T&#xC1;CTICA SOBERANA // TERMINAL INTEGRADA &amp; PLAYBOOK" Foreground="#94a3b8" FontSize="10" Margin="0,2,0,0"/>
+                    <TextBlock Text="CABINA T&#xC1;CTICA SOBERANA // ARSENAL DEL KERNEL &amp; PLAYBOOK" Foreground="#94a3b8" FontSize="10" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <!-- Comandos Milagrosos y Herramientas UX -->
@@ -1037,12 +1003,10 @@ $xaml = @'
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
 
-                            <Button Grid.Column="0" Name="BtnTabDetalles" Style="{StaticResource ScourgePillBtn}" Content="&#x1F4CB; FICHA T&#xC9;CNICA" Margin="0"/>
-                            <Button Grid.Column="1" Name="BtnTabTerminal" Style="{StaticResource ScourgePillBtn}" Content="&#x1F4BB; TERMINAL EN VIVO" Margin="3,0,3,0"/>
-                            <Button Grid.Column="2" Name="BtnTabPlaybook" Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; COLA PLAYBOOK" Margin="0"/>
+                            <Button Grid.Column="0" Name="BtnTabDetalles" Style="{StaticResource ScourgePillBtn}" Content="&#x1F4CB; FICHA T&#xC9;CNICA" Margin="0,0,3,0"/>
+                            <Button Grid.Column="1" Name="BtnTabPlaybook" Style="{StaticResource ScourgePillBtn}" Content="&#x26A1; COLA PLAYBOOK" Margin="3,0,0,0"/>
                         </Grid>
                     </Border>
 
@@ -1139,49 +1103,6 @@ $xaml = @'
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- VISTA 2: TERMINAL INTEGRADA EN VIVO -->
-                        <Grid Name="ViewTerminal" Visibility="Collapsed">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/> <!-- Barra de Acciones Terminal -->
-                                <RowDefinition Height="*"/>    <!-- Salida de Consola -->
-                            </Grid.RowDefinitions>
-
-                            <Border Grid.Row="0" Background="#0e172a" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,6">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Name="TxtTerminalHeader" Text="CONSOLA EN ESPERA" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <Border Name="BorderTerminalStatus" Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                            <TextBlock Name="TxtTerminalStatusBadge" Text="INACTIVO" Foreground="#cbd5e1" FontSize="9.5" FontWeight="Bold"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Name="BtnToggleTerminalMode" Style="{StaticResource TerminalActionBtn}" Content="&#x1F5D7; Consola: Mantener Abierta"/>
-                                        <Button Name="BtnCopiarTerminal" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4CB; Copiar"/>
-                                        <Button Name="BtnLimpiarTerminal" Style="{StaticResource TerminalActionBtn}" Content="&#x1F9F9; Limpiar"/>
-                                        <Button Name="BtnKillProcess" Style="{StaticResource TerminalActionBtn}" Content="&#x23F9; Detener" Background="#450a0a" BorderBrush="#ef4444" Foreground="#fca5a5" Visibility="Collapsed"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-
-                            <Border Grid.Row="1" Background="#070c16" BorderBrush="#1e2d4a" BorderThickness="1" CornerRadius="6" Padding="8">
-                                <TextBox Name="TxtTerminalOutput" 
-                                         Background="Transparent" 
-                                         Foreground="#f1f5f9" 
-                                         BorderThickness="0" 
-                                         FontFamily="Consolas, Cascadia Code, Courier New" 
-                                         FontSize="11" 
-                                         IsReadOnly="True" 
-                                         TextWrapping="Wrap" 
-                                         VerticalScrollBarVisibility="Auto" 
-                                         HorizontalScrollBarVisibility="Auto"/>
-                            </Border>
-                        </Grid>
 
                         <!-- VISTA 3: COLA PLAYBOOK (MANTENIMIENTO AUTOMATIZADO) -->
                         <Grid Name="ViewPlaybook" Visibility="Collapsed">
@@ -1324,23 +1245,11 @@ $btnElevarUac       = $window.FindName("BtnElevarUac")
 
 # Pestanas del Inspector
 $btnTabDetalles     = $window.FindName("BtnTabDetalles")
-$btnTabTerminal     = $window.FindName("BtnTabTerminal")
 $btnTabPlaybook     = $window.FindName("BtnTabPlaybook")
 
 # Vistas del Inspector
 $viewDetalles       = $window.FindName("ViewDetalles")
-$viewTerminal       = $window.FindName("ViewTerminal")
 $viewPlaybook       = $window.FindName("ViewPlaybook")
-
-# Componentes de Terminal Integrada
-$script:TxtTerminalHeader      = $window.FindName("TxtTerminalHeader")
-$script:BorderTerminalStatus   = $window.FindName("BorderTerminalStatus")
-$script:TxtTerminalStatusBadge = $window.FindName("TxtTerminalStatusBadge")
-$btnToggleTerminalMode         = $window.FindName("BtnToggleTerminalMode")
-$btnCopiarTerminal             = $window.FindName("BtnCopiarTerminal")
-$btnLimpiarTerminal            = $window.FindName("BtnLimpiarTerminal")
-$script:BtnKillProcess         = $window.FindName("BtnKillProcess")
-$script:TxtTerminalOutput      = $window.FindName("TxtTerminalOutput")
 
 # Componentes de Playbook
 $btnAgregarCola        = $window.FindName("BtnAgregarCola")
@@ -1498,56 +1407,10 @@ $btnToggleMiniHud.Add_Click({
     }
 })
 
-# Alternar Modo de Consola (Mantener Abierta vs Auto-Cerrar)
-function Update-TerminalModeButton {
-    if ($script:KeepConsoleOpen) {
-        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x1F5D7)) Consola: Mantener Abierta"
-        $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
-    } else {
-        $btnToggleTerminalMode.Content = "$([char]::ConvertFromUtf32(0x26A1)) Consola: Auto-Cerrar"
-        $btnToggleTerminalMode.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f59e0b")
-    }
-}
-Update-TerminalModeButton
-
-$btnToggleTerminalMode.Add_Click({
-    $script:KeepConsoleOpen = -not $script:KeepConsoleOpen
-    Update-TerminalModeButton
-    Save-Preferences
-})
-
-$btnCopiarTerminal.Add_Click({
-    if ($script:TxtTerminalOutput.Text) {
-        [System.Windows.Clipboard]::SetText($script:TxtTerminalOutput.Text)
-        [System.Media.SystemSounds]::Asterisk.Play()
-        $global:TxtEstado.Text = "Salida de terminal copiada al portapapeles."
-    }
-})
-
-$btnLimpiarTerminal.Add_Click({
-    $script:TxtTerminalOutput.Text = ""
-    $script:TxtTerminalHeader.Text = "CONSOLA PURGADA // LISTA PARA INVOCACION"
-    $script:TxtTerminalStatusBadge.Text = "LISTO"
-    $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#091628")
-    $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#173152")
-})
-
-$script:BtnKillProcess.Add_Click({
-    if ($script:ActiveProcess -and -not $script:ActiveProcess.HasExited) {
-        try {
-            $script:ActiveProcess.Kill()
-            Append-TerminalRaw "`n[!] Proceso detenido forzosamente por el operador.`n"
-            $script:TxtTerminalStatusBadge.Text = "DETENIDO"
-            $script:BorderTerminalStatus.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7f1d1d")
-            $script:BorderTerminalStatus.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
-        } catch {}
-    }
-})
-
 # 8. Conmutacion de Pestanas del Inspector Maestro
 $script:SwitchInspectorTab = {
     param([string]$tabName)
-    $tabs = @($btnTabDetalles, $btnTabTerminal, $btnTabPlaybook)
+    $tabs = @($btnTabDetalles, $btnTabPlaybook)
     foreach ($t in $tabs) {
         $t.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#131f37")
         $t.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#93c5fd")
@@ -1555,16 +1418,9 @@ $script:SwitchInspectorTab = {
     }
 
     $viewDetalles.Visibility = [System.Windows.Visibility]::Collapsed
-    $viewTerminal.Visibility = [System.Windows.Visibility]::Collapsed
     $viewPlaybook.Visibility = [System.Windows.Visibility]::Collapsed
 
     switch ($tabName) {
-        "Terminal" {
-            $btnTabTerminal.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0369a1")
-            $btnTabTerminal.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
-            $btnTabTerminal.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
-            $viewTerminal.Visibility = [System.Windows.Visibility]::Visible
-        }
         "Playbook" {
             $btnTabPlaybook.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#059669")
             $btnTabPlaybook.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
@@ -1582,7 +1438,6 @@ $script:SwitchInspectorTab = {
 }
 
 $btnTabDetalles.Add_Click({ & $script:SwitchInspectorTab "Detalles" })
-$btnTabTerminal.Add_Click({ & $script:SwitchInspectorTab "Terminal" })
 $btnTabPlaybook.Add_Click({ & $script:SwitchInspectorTab "Playbook" })
 
 # 9. Gestion del Playbook (Cola Desatendida)
@@ -2182,10 +2037,14 @@ $window.Add_KeyDown({
         $null = $script:TxtBusqueda.Focus()
         $script:TxtBusqueda.SelectAll()
     }
-    # Ctrl + T -> Alternar Terminal
+    # Ctrl + T -> Alternar entre Ficha Tecnica y Playbook
     elseif ($e.Key -eq [System.Windows.Input.Key]::T -and ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control)) {
         $e.Handled = $true
-        & $script:SwitchInspectorTab "Terminal"
+        if ($viewPlaybook.Visibility -eq [System.Windows.Visibility]::Visible) {
+            & $script:SwitchInspectorTab "Detalles"
+        } else {
+            & $script:SwitchInspectorTab "Playbook"
+        }
     }
     # Escape -> Limpiar busqueda o volver a Todos
     elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
