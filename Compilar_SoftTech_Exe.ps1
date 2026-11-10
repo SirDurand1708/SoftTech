@@ -1,7 +1,7 @@
-﻿# ================================================================================
+# ================================================================================
 #   SOFTTECH - COMPILADOR A EJECUTABLE PORTABLE STANDALONE (.EXE)
 # ================================================================================
-#   Empaqueta el Launcher y los 43 scripts PS1 en un unico ejecutable autonomo.
+#   Empaqueta el Launcher y los 44 scripts PS1 en un unico ejecutable autonomo.
 #   Al ejecutarse en la maquina del cliente (USB o AnyDesk):
 #   1. Extrae los scripts y el icono a %TEMP%\SoftTech\EJECUTABLES\PS1.
 #   2. Abre la consola grafica en modo Administrador con icono personalizado.
@@ -68,11 +68,11 @@ $ps2exeParams = @{
     inputFile   = $launcherPath
     outputFile  = $outputExe
     embedFiles  = $embedMap
-    title       = "SoftTech Sovereign v4.1 - El Arsenal de la Plaga"
+    title       = "SoftTech Sovereign v4.1.1 - El Arsenal de la Plaga"
     description = "Suite tecnica soberana de diagnostico, kernel, optimizacion y soporte"
     company     = "SoftTech Solutions"
     product     = "SoftTech Sovereign"
-    version     = "4.1.0.0"
+    version     = "4.1.1.0"
     noConsole   = $true
     requireAdmin= $true
 }

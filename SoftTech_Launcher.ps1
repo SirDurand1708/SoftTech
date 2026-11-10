@@ -27,7 +27,7 @@ $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-# 2. Localizacion Inteligente de la Cripta de Scripts PS1
+# 2. Localizacion Inteligente y Espejo Resiliente de la Cripta de Scripts PS1
 $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) }
 if (-not $scriptDir -or -not (Test-Path -LiteralPath $scriptDir)) {
     $scriptDir = $PWD.Path
@@ -38,16 +38,90 @@ $installedPs1  = "C:\Program Files\SoftTech\EJECUTABLES\PS1"
 $localAppPs1   = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
 $tempPs1       = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
 
-if (Test-Path -LiteralPath $localPs1) {
-    $ps1Dir = $localPs1
-} elseif (Test-Path -LiteralPath $installedPs1) {
-    $ps1Dir = $installedPs1
+# Asegurar espejo resiliente en LocalAppData para evitar pérdidas si TEMP es purgado
+if (-not (Test-Path -LiteralPath $localAppPs1)) {
+    New-Item -ItemType Directory -Path $localAppPs1 -Force -ErrorAction SilentlyContinue | Out-Null
+}
+
+# Auto-hidratación mutua entre TEMP y LocalAppData
+if (Test-Path -LiteralPath $tempPs1) {
+    # Si TEMP existe (ej. ejecutable portable PS2EXE), espejar a LocalAppData
+    Get-ChildItem -Path "$tempPs1\*.ps1" -File -ErrorAction SilentlyContinue | ForEach-Object {
+        $destFile = Join-Path $localAppPs1 $_.Name
+        if (-not (Test-Path -LiteralPath $destFile) -or ((Get-Item -LiteralPath $destFile).Length -ne $_.Length)) {
+            Copy-Item -LiteralPath $_.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue
+        }
+    }
 } elseif (Test-Path -LiteralPath $localAppPs1) {
-    $ps1Dir = $localAppPs1
-} elseif (Test-Path -LiteralPath $tempPs1) {
-    $ps1Dir = $tempPs1
-} else {
-    $ps1Dir = Join-Path $scriptDir "PS1"
+    $laScripts = Get-ChildItem -Path "$localAppPs1\*.ps1" -File -ErrorAction SilentlyContinue
+    if ($laScripts -and $laScripts.Count -gt 0) {
+        if (-not (Test-Path -LiteralPath $tempPs1)) {
+            New-Item -ItemType Directory -Path $tempPs1 -Force -ErrorAction SilentlyContinue | Out-Null
+        }
+        $laScripts | ForEach-Object {
+            $destFile = Join-Path $tempPs1 $_.Name
+            if (-not (Test-Path -LiteralPath $destFile)) {
+                Copy-Item -LiteralPath $_.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
+# Determinar directorio primario con mayor densidad de scripts
+$ps1Candidates = @($localPs1, $tempPs1, $localAppPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
+$ps1Dir = $null
+$maxCount = 0
+foreach ($cand in $ps1Candidates) {
+    if ($cand -and (Test-Path -LiteralPath $cand)) {
+        $cnt = (Get-ChildItem -Path "$cand\*.ps1" -File -ErrorAction SilentlyContinue).Count
+        if ($cnt -gt $maxCount) {
+            $maxCount = $cnt
+            $ps1Dir = $cand
+        }
+    }
+}
+if (-not $ps1Dir) {
+    $ps1Dir = if (Test-Path -LiteralPath $tempPs1) { $tempPs1 } else { $localPs1 }
+}
+
+# Función global de resolución resiliente multi-ruta de edictos
+function global:Resolve-EdictoPath ([string]$fileName) {
+    if ([string]::IsNullOrWhiteSpace($fileName)) { return $null }
+
+    $searchPaths = @(
+        $ps1Dir,
+        $tempPs1,
+        $localAppPs1,
+        $localPs1,
+        $installedPs1,
+        (Join-Path $scriptDir "PS1"),
+        (Join-Path "$env:ProgramData\SoftTech\EJECUTABLES" "PS1")
+    )
+
+    foreach ($dir in $searchPaths) {
+        if ($dir -and (Test-Path -LiteralPath $dir)) {
+            $target = Join-Path $dir $fileName
+            if (Test-Path -LiteralPath $target) {
+                return (Resolve-Path -LiteralPath $target).Path
+            }
+        }
+    }
+
+    # Rehidratación de rescate en caliente si TEMP fue purgado
+    if (Test-Path -LiteralPath (Join-Path $localAppPs1 $fileName)) {
+        try {
+            if (-not (Test-Path -LiteralPath $tempPs1)) {
+                New-Item -ItemType Directory -Path $tempPs1 -Force -ErrorAction SilentlyContinue | Out-Null
+            }
+            $target = Join-Path $tempPs1 $fileName
+            Copy-Item -LiteralPath (Join-Path $localAppPs1 $fileName) -Destination $target -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $target) {
+                return (Resolve-Path -LiteralPath $target).Path
+            }
+        } catch {}
+    }
+
+    return $null
 }
 
 # 3. Almacenamiento de Preferencias, Favoritos y Recientes
@@ -108,7 +182,7 @@ if (Test-Path -LiteralPath $prefFile) {
 
 # Favoritos iniciales por defecto si es la primera vez
 if ($script:Favorites.Count -eq 0) {
-    @("mantenimiento_expres", "blindaje", "limpiar_pc", "oraculo_hardware", "reparar_windows", "auditoria_wifi") | ForEach-Object {
+    @("mantenimiento_expres", "blindaje", "limpieza_pc", "oraculo", "sanacion", "wifi") | ForEach-Object {
         [void]$script:Favorites.Add($_)
     }
 }
@@ -688,11 +762,11 @@ $script:ActiveProcess = $null
 function global:Invoke-ToolExecution ($item) {
     if (-not $item) { return }
 
-    $archivoCompleto = Join-Path $ps1Dir $item.Archivo
-    if (-not (Test-Path -LiteralPath $archivoCompleto)) {
+    $archivoCompleto = Resolve-EdictoPath $item.Archivo
+    if (-not $archivoCompleto) {
         Play-Sound "Hand"
         [System.Windows.MessageBox]::Show(
-            (f "No se hall~o el edicto en la cripta:`n$archivoCompleto`n`nVerifica que la carpeta EJECUTABLES\PS1 contenga los archivos."), 
+            (f "No se hall~o el edicto en la cripta:`n$($item.Archivo)`n`nVerifica que la suite contenga los scripts en EJECUTABLES\PS1 o reejecuta SoftTech_Suite.exe."), 
             "La Plaga - Edicto No Encontrado", 
             [System.Windows.MessageBoxButton]::OK, 
             [System.Windows.MessageBoxImage]::Warning
@@ -790,7 +864,7 @@ function global:Invoke-ToolExecution ($item) {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.1 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
+        Title="SOFTTECH SOVEREIGN v4.1.1 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
         Height="850" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0a0f1d"
         FontFamily="Segoe UI, Inter, Sans-Serif">
@@ -894,9 +968,9 @@ $xaml = @'
                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Background="#0284c7" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                            <TextBlock Text="v4.1 PRO" Foreground="#ffffff" FontSize="9.5" FontWeight="ExtraBold"/>
+                            <TextBlock Text="v4.1.1 PRO" Foreground="#ffffff" FontSize="9.5" FontWeight="ExtraBold"/>
                         </Border>
-                        <TextBlock Text="SOFTTECH SOVEREIGN v4.1 // LA PLAGA" Foreground="#00f0ff" FontSize="15" FontWeight="Black"/>
+                        <TextBlock Text="SOFTTECH SOVEREIGN v4.1.1 // LA PLAGA" Foreground="#00f0ff" FontSize="15" FontWeight="Black"/>
                     </StackPanel>
                     <TextBlock Text="CABINA T&#xC1;CTICA SOBERANA // ARSENAL DEL KERNEL &amp; PLAYBOOK" Foreground="#94a3b8" FontSize="10" Margin="0,2,0,0"/>
                 </StackPanel>
@@ -2387,7 +2461,11 @@ foreach ($item in $tools) {
     $m3 = New-Object System.Windows.Controls.MenuItem; $m3.Header = "$([char]::ConvertFromUtf32(0x2795)) Anadir a Cola Playbook"
     $m3.Tag = $item; $m3.Add_Click({ Add-ToQueue $this.Tag })
     $m4 = New-Object System.Windows.Controls.MenuItem; $m4.Header = "$([char]::ConvertFromUtf32(0x1F4CB)) Copiar Ruta del Script"
-    $m4.Tag = $item; $m4.Add_Click({ [System.Windows.Clipboard]::SetText((Join-Path $ps1Dir $this.Tag.Archivo)) })
+    $m4.Tag = $item; $m4.Add_Click({ 
+        $resolved = Resolve-EdictoPath $this.Tag.Archivo
+        if (-not $resolved) { $resolved = Join-Path $ps1Dir $this.Tag.Archivo }
+        [System.Windows.Clipboard]::SetText($resolved) 
+    })
 
     [void]$ctx.Items.Add($m1)
     [void]$ctx.Items.Add($m2)
@@ -2438,43 +2516,43 @@ $script:RenderLista = {
         # Filtro de Busqueda Inteligente con Diccionario Tecnico
         if ($visible -and $filtroTexto) {
             $kwAlias = @{
-                "lento"       = @("limpiar_pc", "maximo_rendimiento", "purga_bloatware", "liberador_hibernacion", "purificador_descargas")
-                "lag"         = @("maximo_rendimiento", "conmutador_dns", "limpiar_pc")
-                "bsod"        = @("analizador_bsod", "reparar_windows", "semaforo_discos", "test_estres")
-                "azul"        = @("analizador_bsod", "reparar_windows")
-                "pantallazo"  = @("analizador_bsod", "reparar_windows")
-                "wifi"        = @("auditoria_wifi", "reparar_conexion", "conmutador_dns")
-                "internet"    = @("reparar_conexion", "conmutador_dns", "purificador_hosts")
-                "red"         = @("reparar_conexion", "auditoria_wifi", "conmutador_dns", "auditor_conexiones")
+                "lento"       = @("limpieza_pc", "rendimiento", "debloat", "hibernacion", "purga_descargas")
+                "lag"         = @("rendimiento", "dns_gaming", "limpieza_pc")
+                "bsod"        = @("bsod", "sanacion", "smart", "stress")
+                "azul"        = @("bsod", "sanacion")
+                "pantallazo"  = @("bsod", "sanacion")
+                "wifi"        = @("wifi", "redes", "dns_gaming")
+                "internet"    = @("redes", "dns_gaming", "purificador_hosts")
+                "red"         = @("redes", "wifi", "dns_gaming", "auditor_red")
                 "impresora"   = @("reparar_spooler")
                 "spooler"     = @("reparar_spooler")
                 "imprimir"    = @("reparar_spooler")
-                "virus"       = @("purga_virus", "exorcismo_usb", "purificador_hosts")
-                "malware"     = @("purga_virus", "exorcismo_usb")
+                "virus"       = @("desinfectante", "exorcismo_usb", "purificador_hosts")
+                "malware"     = @("desinfectante", "exorcismo_usb")
                 "usb"         = @("exorcismo_usb", "desbloqueador_archivos")
-                "office"      = @("purga_office", "desbloqueador_archivos")
-                "word"        = @("purga_office")
-                "excel"       = @("purga_office")
-                "calor"       = @("test_estres", "auditoria_suministros")
-                "temperatura" = @("test_estres", "auditoria_suministros")
-                "ventilador"  = @("test_estres")
-                "driver"      = @("oraculo_hardware", "probador_perifericos")
-                "controlador" = @("oraculo_hardware", "probador_perifericos")
-                "disco"       = @("semaforo_discos", "limpiar_pc", "liberador_hibernacion", "purificador_descargas")
-                "smart"       = @("semaforo_discos")
-                "espacio"     = @("limpiar_pc", "liberador_hibernacion", "purificador_descargas", "purgar_onedrive")
-                "tienda"      = @("reparar_tienda", "purga_bloatware")
+                "office"      = @("desinstalador_office", "desbloqueador_archivos")
+                "word"        = @("desinstalador_office")
+                "excel"       = @("desinstalador_office")
+                "calor"       = @("stress", "suministros")
+                "temperatura" = @("stress", "suministros")
+                "ventilador"  = @("stress")
+                "driver"      = @("oraculo", "espejo_drivers", "probador_perifericos")
+                "controlador" = @("oraculo", "espejo_drivers", "probador_perifericos")
+                "disco"       = @("smart", "limpieza_pc", "hibernacion", "purga_descargas")
+                "smart"       = @("smart")
+                "espacio"     = @("limpieza_pc", "hibernacion", "purga_descargas", "purga_onedrive")
+                "tienda"      = @("reparar_tienda", "debloat")
                 "store"       = @("reparar_tienda")
-                "update"      = @("reparar_windows_update", "congelador_updates", "actualizador")
-                "actualizar"  = @("reparar_windows_update", "congelador_updates", "actualizador")
-                "barra"       = @("reparar_barra_tareas", "menu_clasico")
-                "tareas"      = @("reparar_barra_tareas")
-                "licencia"    = @("extractor_licencia")
-                "key"         = @("extractor_licencia")
-                "activar"     = @("extractor_licencia")
-                "bateria"     = @("auditoria_bateria", "auditoria_suministros")
-                "bios"        = @("entrar_bios")
-                "backup"      = @("copia_rescate", "blindaje")
+                "update"      = @("reparar_update", "congelar_update", "actualizador")
+                "actualizar"  = @("reparar_update", "congelar_update", "actualizador")
+                "barra"       = @("taskbar", "menu_clasico")
+                "tareas"      = @("taskbar")
+                "licencia"    = @("licencia_oem", "mas_activador", "suministros")
+                "key"         = @("licencia_oem", "mas_activador")
+                "activar"     = @("licencia_oem", "mas_activador")
+                "bateria"     = @("bateria", "suministros")
+                "bios"        = @("uefi", "dmi", "licencia_oem")
+                "backup"      = @("copia_rescate", "blindaje", "espejo_drivers")
                 "restaurar"   = @("blindaje", "copia_rescate")
             }
 
@@ -2688,6 +2766,7 @@ $script:EdictoSeleccionado = $tools[0]
 # Cargar Icono Soberano en la Ventana WPF
 $iconCandidate = Join-Path $scriptDir "SoftTech_Icon.ico"
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico" }
+if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $env:LOCALAPPDATA "SoftTech\SoftTech_Icon.ico" }
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "C:\Program Files\SoftTech\SoftTech_Icon.ico" }
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico" }
 if (Test-Path -LiteralPath $iconCandidate) {

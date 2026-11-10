@@ -71,7 +71,8 @@ $rutasLimpieza = @(
 $archivosBorrados = 0
 foreach ($ruta in $rutasLimpieza) {
     try {
-        $items = Get-ChildItem -Path $ruta -Recurse -Force -ErrorAction SilentlyContinue
+        $items = Get-ChildItem -Path $ruta -Recurse -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '(?i)[\\/]SoftTech($|[\\/])' }
         foreach ($item in $items) {
             Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
             $archivosBorrados++

@@ -114,7 +114,7 @@ foreach ($f in $filesToCopy) {
 $srcEjs = Join-Path $sourceDir "EJECUTABLES"
 if (Test-Path -LiteralPath $srcEjs) {
     Copy-Item -Path $srcEjs -Destination $installDir -Recurse -Force
-    Write-Host "  [OK] Desplegada cripta de 43 herramientas en EJECUTABLES\PS1" -ForegroundColor Green
+    Write-Host "  [OK] Desplegada cripta de 44 herramientas en EJECUTABLES\PS1" -ForegroundColor Green
 }
 
 # 4. Creacion de Accesos Directos (Start Menu y Escritorio)
@@ -163,8 +163,8 @@ try {
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
     $uninstCmd = "powershell.exe -ExecutionPolicy Bypass -File `"$uninstScript`""
     
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.1 [La Plaga Edition]" -Force
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.1.0" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.1.1 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.1.1" -Force
     Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
     Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
     Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force

@@ -98,7 +98,8 @@ $nidosBasura = @(
 
 foreach ($nido in $nidosBasura) {
     if (Test-Path -LiteralPath $nido) {
-        Get-ChildItem -LiteralPath $nido -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        Get-ChildItem -LiteralPath $nido -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '(?i)[\\/]SoftTech($|[\\/])' } | ForEach-Object {
             try {
                 Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
             } catch {

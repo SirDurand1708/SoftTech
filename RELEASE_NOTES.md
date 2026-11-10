@@ -1,27 +1,81 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.1.0 PRO // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.1.1 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
-![Release](https://img.shields.io/badge/Release-v4.1.0%20PRO-00f0ff?style=for-the-badge&logo=github)
-![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-10b981?style=for-the-badge&logo=windows)
-![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-6366f1?style=for-the-badge&logo=powershell)
-![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20%2B%20Terminal-ec4899?style=for-the-badge)
-![Status](https://img.shields.io/badge/Stability-100%25%20Verified%20(49%2F49)-00f0ff?style=for-the-badge)
+```
+  ███████╗ ██████╗ ███████╗████████╗████████╗███████╗ ██████╗██╗  ██╗
+  ██╔════╝██╔═══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔════╝██║  ██║
+  ███████╗██║   ██║█████╗     ██║      ██║   █████╗  ██║     ███████║
+  ╚════██║██║   ██║██╔══╝     ██║      ██║   ██╔══╝  ██║     ██╔══██║
+  ███████║╚██████╔╝██║        ██║      ██║   ███████╗╚██████╗██║  ██║
+  ╚══════╝ ╚═════╝ ╚═╝        ╚═╝      ╚═╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝
+  SOVEREIGN v4.1.1 PRO // RESILIENCE SHIELD & STANDALONE HOTFIX
+```
+
+[![Release](https://img.shields.io/badge/Release-v4.1.1%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.1.1)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-10b981?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
+[![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-6366f1?style=for-the-badge&logo=powershell&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
+[![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-ec4899?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
+[![Edicts](https://img.shields.io/badge/Arsenal-44%20Tactical%20Tools-eab308?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
+[![Status](https://img.shields.io/badge/AST%20Integrity-100%25%20Verified%20(44%2F44)-00f0ff?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
 
 ---
 
-## ⚡ Descargas Oficiales del Release
+## ⚡ Descargas Oficiales del Release v4.1.1
 
-| Paquete | Archivo | Tamaño | Propósito / Caso de Uso |
-| :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Suite.exe) | ~664 KB | **Zero Traces**: 1 solo archivo `.exe`. Ficha técnica integral, Acta de servicio HTML imprimible, respaldo de drivers OEM, Playbook desatendido con apagado programado, Mini-HUD para AnyDesk y limpieza automática al salir. |
-| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.0/SoftTech_Setup.exe) | ~1.36 MB | **Despliegue de Taller**: Instala en `Program Files` o `LocalAppData`, crea accesos directos en Menú Inicio/Escritorio con icono soberano e integra actualizador en 1 clic. |
+> [!IMPORTANT]
+> **Edición Recomendada para Asistencia Remota (AnyDesk / TeamViewer / USB):**
+> Utiliza `SoftTech_Suite.exe`. Es un único binario 100% autónomo. Al cerrar la ventana, se auto-purgan los residuos temporales de la máquina cliente sin dejar huellas.
+
+| Paquete | Archivo | Tamaño | Arquitectura | Propósito / Caso de Uso |
+| :--- | :--- | :--- | :--- | :--- |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.1/SoftTech_Suite.exe) | **~667 KB** | x64 / x86 Standalone | **Zero Traces (USB / AnyDesk)**: 1 solo archivo `.exe`. Contiene los 44 scripts incrustados, icono soberano y centinela. Incluye el nuevo motor de blindaje resiliente y auto-hidratación ante purgas de disco. |
+| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.1/SoftTech_Setup.exe) | **~1.36 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, genera accesos directos en Menú Inicio y Escritorio con icono de alta resolución e integración en *Panel de Control / Aplicaciones*. |
 
 ---
 
-## 🌟 Arsenal Táctico v4.1 PRO: 12 Grandes Innovaciones
+## 🛡️ Novedades Críticas en v4.1.1: Blindaje Resiliente Standalone
+
+> [!NOTE]
+> Esta actualización soluciona de raíz el problema reportado al trasladar el ejecutable portable `.exe` a otras laptops o equipos de clientes donde ciertas funciones reportaban *"No se halló el edicto en la cripta"*.
+
+```mermaid
+flowchart LR
+    A["SoftTech_Suite.exe"] --> B["Extracción en %TEMP%"]
+    B --> C["Espejo Resiliente LocalAppData"]
+    C --> D["Resolve-EdictoPath"]
+    E["Mantenimiento / Limpieza PC"] -.->|"Intento de purga"| F["Escudo Regex SoftTech"]
+    F -->|"Protegido"| B
+    C -.->|"Rehidratación en caliente"| B
+    D --> G["Ejecución Exitosa del Edicto (100%)"]
+```
+
+### 1. Escudo de Auto-Exclusión en Purgas del Sistema
+* **Inmunidad ante Purgas de Temporales**: Se blindaron los motores de `LimpiarPC_LaPlaga.ps1`, `MantenimientoExpres_LaPlaga.ps1` y `PurgaVirusProfunda_LaPlaga.ps1` con exclusión regex `(?i)[\\/]SoftTech($|[\\/])`.
+* **Cero Colisiones Internas**: Ahora las herramientas de limpieza profunda pueden demoler gigabytes de basura en `%TEMP%`, `Temp` de Windows y cachés de DirectX sin destruir jamás los scripts de la propia suite en ejecución.
+
+### 2. Espejo Resiliente en LocalAppData & Auto-Hidratación en Caliente
+* Al iniciar la versión portable, la suite genera automáticamente un clon sincronizado de seguridad en `%LOCALAPPDATA%\SoftTech\EJECUTABLES\PS1`.
+* Si un optimizador de terceros (CCleaner, Sensor de Almacenamiento de Windows o antivirus) vacía la carpeta `%TEMP%`, el motor detecta la ausencia y **rehidrata instantáneamente los scripts al vuelo**, garantizando una disponibilidad ininterrumpida.
+
+### 3. Motor Inteligente de Resolución Multi-Ruta (`Resolve-EdictoPath`)
+* Se sustituyó la comprobación estática de ruta única por un resolvedor dinámico jerárquico que audita en tiempo real:
+  1. Directorio activo con mayor densidad de scripts.
+  2. Cripta temporal `%TEMP%\SoftTech\EJECUTABLES\PS1`.
+  3. Espejo de contingencia `%LOCALAPPDATA%\SoftTech\EJECUTABLES\PS1`.
+  4. Carpeta local del ejecutable `EJECUTABLES\PS1`.
+  5. Instalación oficial de sistema `C:\Program Files\SoftTech\EJECUTABLES\PS1`.
+* Si en el equipo existía una versión anterior incompleta, el launcher jamás se queda bloqueado con scripts faltantes.
+
+### 4. Corrección de Enlaces en Favoritos y Diccionario de Búsqueda
+* Se corrigieron los identificadores por defecto de la pestaña de Favoritos (`limpieza_pc`, `oraculo`, `sanacion`, `wifi`).
+* Se sincronizó el diccionario de búsqueda por síntomas técnicos (`lento`, `bsod`, `impresora`, `virus`, `wifi`, `driver`, `licencia`, `smart`, `espacio`, etc.) para resolución directa en 1 clic.
+
+---
+
+## 🌟 Arsenal Táctico v4.1 PRO: 12 Grandes Capacidades
 
 ### 🩺 1. Telemetría de Hardware Enriquecida & HUD de Salud SMART
-* **Auditoría Forense Automática**: Detección instantánea de Marca y Modelo exacto del equipo (Lenovo, ASUS, Dell, HP, etc.), procesador, tarjeta gráfica dedicada o integrada (NVIDIA, AMD, Intel), memoria RAM instalada y estado de batería (desgaste, porcentaje y modo de carga).
+* **Auditoría Forense Automática**: Detección instantánea de Marca y Modelo exacto del equipo (Lenovo, ASUS, Dell, HP, MSI, etc.), procesador, tarjeta gráfica dedicada o integrada (NVIDIA GeForce, AMD Radeon, Intel Iris), memoria RAM instalada y estado de batería (desgaste, porcentaje y modo de carga).
 * **Diagnóstico SMART del Disco en Tiempo Real**: Telemetría visual en cabecera con el estado físico de la unidad principal (`[SMART OK]` o alerta) y tipo de almacenamiento (`SSD NVMe` / `SATA` / `HDD`).
 
 ### 📜 2. Acta de Servicio Técnico Imprimible (`📜 Acta HTML`)
@@ -62,19 +116,36 @@
 
 ## 🔒 Sumas de Verificación Criptográfica (SHA-256)
 
-Para verificar la integridad y autenticidad de los binarios descargados:
+Para verificar la integridad y autenticidad de los binarios oficiales compilados en este release:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\SoftTech_Suite.exe
 Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
 ```
 
-| Archivo | Hash SHA-256 |
-| :--- | :--- |
-| `SoftTech_Suite.exe` | `3C70F5CA168B25B043C4A38E61EB0774828A4FF6573B1779E0FDD4B4C51058D9` |
-| `SoftTech_Setup.exe` | `3BB8F94F5B0A1317738419AEFE0540C811645FC8987970BBE1B9B1402A1550F2` |
+| Archivo | Tamaño Exacto | Hash SHA-256 Oficial |
+| :--- | :--- | :--- |
+| 🚀 `SoftTech_Suite.exe` | 683,008 bytes (~667 KB) | `0F3C08D1A0BFCAB0F61AEB3B8C9B6FA5DD24D5D95DA66E9916613761555C0C7E` |
+| 📦 `SoftTech_Setup.exe` | 1,397,248 bytes (~1.36 MB) | `270FE5D6F3B6D6E5FCF8BE52D30636B8CD556BE168F10D006735BE3F371A4ED9` |
+
+---
+
+## 🛠️ Instrucciones de Despliegue Rápido
+
+### Modo AnyDesk / Asistencia Remota (Zero Traces)
+1. Descarga o copia `SoftTech_Suite.exe` directamente al Escritorio del cliente.
+2. Haz doble clic (conceder permisos UAC de Administrador si se solicita).
+3. Utiliza los 44 edictos, genera el **Acta de Entrega HTML** y ejecuta el mantenimiento desatendido.
+4. Al cerrar la ventana, SoftTech limpiará automáticamente su cripta temporal.
+5. Elimina `SoftTech_Suite.exe` del Escritorio. ¡El equipo queda impoluto sin rastros!
+
+### Modo Taller / Instalación Permanente
+1. Ejecuta `SoftTech_Setup.exe` con privilegios de Administrador.
+2. Selecciona la opción `[1] Proceder con la instalacion en el sistema`.
+3. SoftTech quedará desplegado en `C:\Program Files\SoftTech` con acceso directo oficial en Menú Inicio y Escritorio.
+4. Para removerlo en el futuro, ejecuta `Desinstalar_SoftTech.ps1` o desinstálalo desde *Agregar o quitar programas*.
 
 ---
 
 **SoftTech Sovereign Solutions** // *La Plaga Edition*  
-*Desarrollado con orgullo y soberanía por SirDurand1708.*
+*Desarrollado con orgullo, rigor técnico y soberanía por SirDurand1708.*

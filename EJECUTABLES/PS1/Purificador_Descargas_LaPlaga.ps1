@@ -266,7 +266,9 @@ function Instalar-CentinelaPermanente {
     $candidatos = @(
         (Join-Path $scriptParent "..\Purificador_Descargas.exe"),
         (Join-Path $scriptParent "Purificador_Descargas.exe"),
-        "$env:TEMP\SoftTech\EJECUTABLES\Purificador_Descargas.exe"
+        "$env:TEMP\SoftTech\EJECUTABLES\Purificador_Descargas.exe",
+        "$env:LOCALAPPDATA\SoftTech\EJECUTABLES\Purificador_Descargas.exe",
+        "C:\Program Files\SoftTech\EJECUTABLES\Purificador_Descargas.exe"
     )
     $origenExe = $null
     foreach ($cand in $candidatos) {

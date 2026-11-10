@@ -1,4 +1,4 @@
-# SOFTTECH SOVEREIGN v4.1 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.1.1 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
@@ -12,10 +12,10 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **44 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
+**SoftTech Sovereign v4.1.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **44 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
 
 Ofrece dos modalidades oficiales de distribución:
-1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~558 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta en memoria/temporal y al cerrarse auto-elimina cualquier residuo sin dejar huellas.
+1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~667 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta en memoria/temporal con espejo resiliente en LocalAppData y al cerrarse auto-elimina cualquier residuo sin dejar huellas.
 2. **Edición Instalable de Sistema (`SoftTech_Setup.exe` / `Instalar_SoftTech.ps1`)**: Instalador permanente que despliega el arsenal en `Program Files` o `LocalAppData`, genera accesos directos en Menú Inicio y Escritorio con el icono soberano oficial (`SoftTech_Icon.ico`), y se registra formalmente en *Agregar o quitar programas* de Windows con desinstalador limpio (`Desinstalar_SoftTech.ps1`).
 
 ---

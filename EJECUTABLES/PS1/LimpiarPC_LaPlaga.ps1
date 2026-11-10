@@ -56,6 +56,8 @@ function Purge-DirectoryFast([string]$dirPath) {
     try {
         $entries = [System.IO.Directory]::EnumerateFileSystemEntries($dirPath)
         foreach ($entry in $entries) {
+            # Blindaje soberano: jamás purgar la suite SoftTech activa ni sus scripts temporales
+            if ($entry -match '(?i)[\\/]SoftTech($|[\\/])') { continue }
             try {
                 if ([System.IO.Directory]::Exists($entry)) {
                     [System.IO.Directory]::Delete($entry, $true)
@@ -67,7 +69,9 @@ function Purge-DirectoryFast([string]$dirPath) {
             }
         }
     } catch {
-        Remove-Item "$dirPath\*" -Recurse -Force -ErrorAction SilentlyContinue
+        Get-ChildItem -LiteralPath $dirPath -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '(?i)[\\/]SoftTech($|[\\/])' } |
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
