@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 #   COMPILADOR DE INSTALADOR OFICIAL: SoftTech_Setup.exe
 # ==============================================================================
 
@@ -7,6 +7,22 @@ $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $installerScript = Join-Path $root "Instalar_SoftTech.ps1"
 $iconFile = Join-Path $root "SoftTech_Icon.ico"
 $outputSetupExe = Join-Path $root "SoftTech_Setup.exe"
+
+# Comprobar si SoftTech_Setup.exe esta en ejecucion / bloqueado
+$isLocked = $false
+if (Test-Path -LiteralPath $outputSetupExe) {
+    try {
+        $stream = [System.IO.File]::Open($outputSetupExe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $stream.Close()
+    } catch {
+        $isLocked = $true
+    }
+}
+
+if ($isLocked) {
+    Write-Host "[!] SoftTech_Setup.exe esta en ejecucion o bloqueado. Compilando como SoftTech_Setup_v4.exe..." -ForegroundColor Yellow
+    $outputSetupExe = Join-Path $root "SoftTech_Setup_v4.exe"
+}
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "       COMPILADOR DE INSTALADOR DE SISTEMA -> SoftTech_Setup.exe              " -ForegroundColor Cyan

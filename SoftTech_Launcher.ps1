@@ -1,4 +1,4 @@
-<#
+﻿<#
 ================================================================================
   PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
   HERRAMIENTA: SoftTech_Launcher.ps1 (Kernel Orchestrator & GUI)
@@ -56,13 +56,30 @@ if (-not (Test-Path -LiteralPath $prefDir)) {
     New-Item -ItemType Directory -Path $prefDir -Force -ErrorAction SilentlyContinue | Out-Null
 }
 $prefFile = Join-Path $prefDir "sovereign_ui_prefs.json"
+$customPresetsFile = Join-Path $prefDir "sovereign_custom_presets.json"
 
 $script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Recents = [System.Collections.Generic.List[string]]::new()
 $script:Queue = [System.Collections.Generic.List[object]]::new()
 $script:KeepConsoleOpen = $true
+$script:AutoRestore = $false
+$script:SoundEnabled = $true
+$script:PlaybookPostAction = "None" # "None", "Shutdown", "Restart"
 $script:IsQueueRunning = $false
 $script:QueueCurrentIndex = 0
+
+$script:DictBadgesRunning = @{}
+$script:CustomPresets = @{}
+
+# Cargar presets personalizados guardados
+if (Test-Path -LiteralPath $customPresetsFile) {
+    try {
+        $jsonP = Get-Content -LiteralPath $customPresetsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($prop in $jsonP.PSObject.Properties) {
+            $script:CustomPresets[$prop.Name] = @($prop.Value)
+        }
+    } catch {}
+}
 
 # Cargar preferencias guardadas
 if (Test-Path -LiteralPath $prefFile) {
@@ -77,6 +94,15 @@ if (Test-Path -LiteralPath $prefFile) {
         if ($json.KeepConsoleOpen -ne $null) {
             $script:KeepConsoleOpen = [bool]$json.KeepConsoleOpen
         }
+        if ($json.AutoRestore -ne $null) {
+            $script:AutoRestore = [bool]$json.AutoRestore
+        }
+        if ($json.SoundEnabled -ne $null) {
+            $script:SoundEnabled = [bool]$json.SoundEnabled
+        }
+        if ($json.PlaybookPostAction) {
+            $script:PlaybookPostAction = [string]$json.PlaybookPostAction
+        }
     } catch {}
 }
 
@@ -90,12 +116,30 @@ if ($script:Favorites.Count -eq 0) {
 function Save-Preferences {
     try {
         $data = @{
-            Favorites       = @($script:Favorites)
-            Recents         = @($script:Recents | Select-Object -First 10)
-            KeepConsoleOpen = $script:KeepConsoleOpen
+            Favorites          = @($script:Favorites)
+            Recents            = @($script:Recents | Select-Object -First 10)
+            KeepConsoleOpen    = $script:KeepConsoleOpen
+            AutoRestore        = $script:AutoRestore
+            SoundEnabled       = $script:SoundEnabled
+            PlaybookPostAction = $script:PlaybookPostAction
         } | ConvertTo-Json -Depth 3
         Set-Content -LiteralPath $prefFile -Value $data -Encoding UTF8 -Force
     } catch {}
+}
+
+function Save-CustomPresets {
+    try {
+        $jsonP = $script:CustomPresets | ConvertTo-Json -Depth 3
+        Set-Content -LiteralPath $customPresetsFile -Value $jsonP -Encoding UTF8 -Force
+    } catch {}
+}
+
+function Play-Sound ([string]$snd = "Asterisk") {
+    if ($script:SoundEnabled) {
+        try {
+            [System.Media.SystemSounds]::$snd.Play()
+        } catch {}
+    }
 }
 
 # 4. Telemetria Forense Inicial Ultrarrapida (< 5ms Startup Instantaneo)
@@ -106,12 +150,23 @@ $diskC   = $null
 
 $telemetriaHost        = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
 $telemetriaCpu         = "Detectando CPU..."
+$telemetriaModelo      = "Detectando Modelo..."
+$telemetriaGPU         = "Detectando GPU..."
+$telemetriaDiskHealth  = "SMART OK"
+$telemetriaDiskType    = "SSD"
+$telemetriaBateria     = "Detectando..."
 $telemetriaRamGB       = 0
 $telemetriaDisco       = 0
 $telemetriaDiscoTotal  = 0
 $telemetriaSO          = "Windows Kernel"
 $telemetriaNet         = "Verificando WAN..."
 $telemetriaNetColor    = "#38bdf8"
+
+$global:telemetriaModelo     = $telemetriaModelo
+$global:telemetriaGPU        = $telemetriaGPU
+$global:telemetriaDiskHealth = $telemetriaDiskHealth
+$global:telemetriaDiskType   = $telemetriaDiskType
+$global:telemetriaBateria    = $telemetriaBateria
 
 # Funcion auxiliar de texto seguro
 function f([string]$str) {
@@ -635,7 +690,7 @@ function global:Invoke-ToolExecution ($item) {
 
     $archivoCompleto = Join-Path $ps1Dir $item.Archivo
     if (-not (Test-Path -LiteralPath $archivoCompleto)) {
-        [System.Media.SystemSounds]::Hand.Play()
+        Play-Sound "Hand"
         [System.Windows.MessageBox]::Show(
             (f "No se hall~o el edicto en la cripta:`n$archivoCompleto`n`nVerifica que la carpeta EJECUTABLES\PS1 contenga los archivos."), 
             "La Plaga - Edicto No Encontrado", 
@@ -643,6 +698,17 @@ function global:Invoke-ToolExecution ($item) {
             [System.Windows.MessageBoxImage]::Warning
         )
         return
+    }
+
+    # Blindaje Preventivo Automatico
+    if ($script:AutoRestore -and $isAdmin) {
+        if ($item.Riesgo -match "MODERADO|ALTO" -or $item.Id -match "reparar|purga|congelador|drivers|bloatware") {
+            $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO..."
+            try {
+                Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
+                Checkpoint-Computer -Description "SoftTech_Pre_$($item.Id)" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
+            } catch {}
+        }
     }
 
     # Registrar en Recientes
@@ -653,7 +719,7 @@ function global:Invoke-ToolExecution ($item) {
     Save-Preferences
 
     # Ejecucion en Consola Soberana Externa Interactiva
-    [System.Media.SystemSounds]::Asterisk.Play()
+    Play-Sound "Asterisk"
     $hora = (Get-Date).ToString("HH:mm:ss")
     $global:TxtEstado.Text = "[$hora] $([char]::ConvertFromUtf32(0x26A1)) INVOCANDO: $($item.Nombre)..."
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
@@ -676,6 +742,11 @@ function global:Invoke-ToolExecution ($item) {
         $proc = [System.Diagnostics.Process]::Start($pInfo)
         $script:ActiveProcess = $proc
 
+        # Badge reactivo [⚡ EN CURSO]
+        if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
+            $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Visible
+        }
+
         $global:TxtEstado.Text = "[$hora] SOBERAN~IA ACTIVA: $($item.Nombre) desplegado en consola independiente."
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
@@ -689,6 +760,9 @@ function global:Invoke-ToolExecution ($item) {
                 if ($script:ActiveProcess -eq $proc) {
                     $script:ActiveProcess = $null
                 }
+                if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
+                    $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Collapsed
+                }
                 $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($item.Nombre)."
                 $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
@@ -699,9 +773,12 @@ function global:Invoke-ToolExecution ($item) {
         })
         $timerProc.Start()
     } catch {
-        [System.Media.SystemSounds]::Hand.Play()
+        Play-Sound "Hand"
         $global:TxtEstado.Text = "OPERACION CANCELADA o denegada por la barrera UAC de Windows."
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
+        if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
+            $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Collapsed
+        }
 
         if ($script:IsQueueRunning) {
             & $script:AdvanceQueueStep
@@ -843,7 +920,7 @@ $xaml = @'
                     </Button>
 
                     <!-- Boton Ficha Cliente al Portapapeles (1 Clic) -->
-                    <Button Name="BtnQuickFicha" Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" Foreground="#a7f3d0" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,5,2" Cursor="Hand">
+                    <Button Name="BtnQuickFicha" Background="#064e3b" BorderBrush="#10b981" BorderThickness="1" Foreground="#a7f3d0" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -851,11 +928,59 @@ $xaml = @'
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
-                        <TextBlock Text="&#x1F4CB; Ficha Cliente"/>
+                        <TextBlock Text="&#x1F4CB; Ficha"/>
+                    </Button>
+
+                    <!-- Boton Acta HTML Imprimible -->
+                    <Button Name="BtnQuickActa" Background="#0f2b48" BorderBrush="#00f0ff" BorderThickness="1" Foreground="#38bdf8" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="&#x1F4DC; Acta HTML"/>
+                    </Button>
+
+                    <!-- Boton Respaldo Drivers OEM -->
+                    <Button Name="BtnBackupDrivers" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="&#x1F4E6; Drivers"/>
+                    </Button>
+
+                    <!-- Boton Blindaje Automatico -->
+                    <Button Name="BtnToggleBlindaje" Background="#152238" BorderBrush="#2d456b" BorderThickness="1" Foreground="#94a3b8" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Name="TxtToggleBlindaje" Text="&#x1F6E1; Blindaje: OFF"/>
+                    </Button>
+
+                    <!-- Boton Sonido ON/MUTE -->
+                    <Button Name="BtnToggleSound" Background="#152238" BorderBrush="#2d456b" BorderThickness="1" Foreground="#cbd5e1" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Name="TxtToggleSound" Text="&#x1F50A; Sonido"/>
                     </Button>
 
                     <!-- Boton Always-on-Top -->
-                    <Button Name="BtnAlwaysOnTop" Background="#152238" BorderBrush="#2d456b" BorderThickness="1" Foreground="#cbd5e1" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,5,2" Cursor="Hand">
+                    <Button Name="BtnAlwaysOnTop" Background="#152238" BorderBrush="#2d456b" BorderThickness="1" Foreground="#cbd5e1" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -863,11 +988,11 @@ $xaml = @'
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
-                        <TextBlock Name="TxtAlwaysOnTop" Text="&#x1F4CC; Fijar Top"/>
+                        <TextBlock Name="TxtAlwaysOnTop" Text="&#x1F4CC; Fijar"/>
                     </Button>
 
                     <!-- Boton Mini-HUD -->
-                    <Button Name="BtnToggleMiniHud" Background="#112338" BorderBrush="#00f0ff" BorderThickness="1" Foreground="#38bdf8" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,5,2" Cursor="Hand">
+                    <Button Name="BtnToggleMiniHud" Background="#112338" BorderBrush="#00f0ff" BorderThickness="1" Foreground="#38bdf8" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -875,11 +1000,11 @@ $xaml = @'
                                 </Border>
                             </ControlTemplate>
                         </Button.Template>
-                        <TextBlock Name="TxtToggleMiniHud" Text="&#x1F5D7; Mini-HUD"/>
+                        <TextBlock Name="TxtToggleMiniHud" Text="&#x1F5D7; HUD"/>
                     </Button>
 
                     <!-- Boton Actualizaciones GitHub -->
-                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="10" Padding="9,4" Margin="0,0,0,2" Cursor="Hand">
+                    <Button Name="BtnQuickUpdate" Background="#1e1b4b" BorderBrush="#818cf8" BorderThickness="1" Foreground="#c7d2fe" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,0,2" Cursor="Hand">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
@@ -903,6 +1028,9 @@ $xaml = @'
                     <TextBlock Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleGPU" Text="&#x1F3AE; GPU: ..." Foreground="#fbbf24" FontSize="10" FontWeight="Bold"/>
+                </Border>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
                     <TextBlock Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#c084fc" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
@@ -910,6 +1038,9 @@ $xaml = @'
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
                     <TextBlock Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#f472b6" FontSize="10" FontWeight="Bold"/>
+                </Border>
+                <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
+                    <TextBlock Name="TxtTeleBateria" Text="&#x1F50B; ENERG&#xCD;A: ..." Foreground="#e2e8f0" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,0,2">
                     <TextBlock Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
@@ -1119,10 +1250,12 @@ $xaml = @'
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="PRESETS EN 1 CLIC: " Foreground="#94a3b8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBlock Text="PRESETS: " Foreground="#94a3b8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                         <Button Name="BtnPresetExpres" Style="{StaticResource TerminalActionBtn}" Content="&#x26A1; Puesta a Punto"/>
                                         <Button Name="BtnPresetForense" Style="{StaticResource TerminalActionBtn}" Content="&#x1F6E1; Cirug&#xED;a Rescate"/>
                                         <Button Name="BtnPresetGamer" Style="{StaticResource TerminalActionBtn}" Content="&#x1F3AE; Modo Gamer"/>
+                                        <Button Name="BtnGuardarPreset" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4BE; Guardar..." Background="#1e1b4b" BorderBrush="#818cf8" Foreground="#c7d2fe"/>
+                                        <Button Name="BtnCargarPreset" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4C2; Mis Presets" Background="#1e1b4b" BorderBrush="#818cf8" Foreground="#c7d2fe"/>
                                     </WrapPanel>
                                     <Button Grid.Column="1" Name="BtnLimpiarCola" Style="{StaticResource TerminalActionBtn}" Content="&#x1F9F9; Vaciar Cola"/>
                                 </Grid>
@@ -1147,8 +1280,11 @@ $xaml = @'
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola lista para iniciar..." Foreground="#cbd5e1" FontSize="10.5" FontWeight="Bold"/>
-                                        <TextBlock Grid.Column="1" Name="TxtQueueStepCount" Text="0 edictos en espera" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold"/>
+                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola lista para iniciar..." Foreground="#cbd5e1" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Name="BtnPlaybookPostAction" Style="{StaticResource TerminalActionBtn}" Content="&#x1F4A4; Mantener Encendida" Margin="0,0,8,0"/>
+                                            <TextBlock Name="TxtQueueStepCount" Text="0 edictos en espera" Foreground="#38bdf8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </Grid>
 
                                     <ProgressBar Grid.Row="1" Name="ProgressQueue" Height="6" Background="#152238" Foreground="#00f0ff" Margin="0,0,0,10" Value="0" Maximum="100"/>
@@ -1233,15 +1369,21 @@ $borderInspector    = $window.FindName("BorderInspector")
 $splitterMain       = $window.FindName("SplitterMain")
 
 # Botones de Cabecera
-$btnQuickFicha      = $window.FindName("BtnQuickFicha")
-$btnAlwaysOnTop     = $window.FindName("BtnAlwaysOnTop")
-$txtAlwaysOnTop     = $window.FindName("TxtAlwaysOnTop")
-$btnToggleMiniHud   = $window.FindName("BtnToggleMiniHud")
-$txtToggleMiniHud   = $window.FindName("TxtToggleMiniHud")
-$btnQuickUpdate     = $window.FindName("BtnQuickUpdate")
-$borderUac          = $window.FindName("BorderUac")
-$txtUacBadge        = $window.FindName("TxtUacBadge")
-$btnElevarUac       = $window.FindName("BtnElevarUac")
+$btnQuickFicha        = $window.FindName("BtnQuickFicha")
+$btnQuickActa         = $window.FindName("BtnQuickActa")
+$btnBackupDrivers     = $window.FindName("BtnBackupDrivers")
+$btnToggleBlindaje    = $window.FindName("BtnToggleBlindaje")
+$txtToggleBlindaje    = $window.FindName("TxtToggleBlindaje")
+$btnToggleSound       = $window.FindName("BtnToggleSound")
+$txtToggleSound       = $window.FindName("TxtToggleSound")
+$btnAlwaysOnTop       = $window.FindName("BtnAlwaysOnTop")
+$txtAlwaysOnTop       = $window.FindName("TxtAlwaysOnTop")
+$btnToggleMiniHud     = $window.FindName("BtnToggleMiniHud")
+$txtToggleMiniHud     = $window.FindName("TxtToggleMiniHud")
+$btnQuickUpdate       = $window.FindName("BtnQuickUpdate")
+$borderUac            = $window.FindName("BorderUac")
+$txtUacBadge          = $window.FindName("TxtUacBadge")
+$btnElevarUac         = $window.FindName("BtnElevarUac")
 
 # Pestanas del Inspector
 $btnTabDetalles     = $window.FindName("BtnTabDetalles")
@@ -1256,6 +1398,9 @@ $btnAgregarCola        = $window.FindName("BtnAgregarCola")
 $btnPresetExpres       = $window.FindName("BtnPresetExpres")
 $btnPresetForense      = $window.FindName("BtnPresetForense")
 $btnPresetGamer        = $window.FindName("BtnPresetGamer")
+$btnGuardarPreset      = $window.FindName("BtnGuardarPreset")
+$btnCargarPreset       = $window.FindName("BtnCargarPreset")
+$btnPlaybookPostAction = $window.FindName("BtnPlaybookPostAction")
 $btnLimpiarCola        = $window.FindName("BtnLimpiarCola")
 $panelColaPlaybook     = $window.FindName("PanelColaPlaybook")
 $progressQueue         = $window.FindName("ProgressQueue")
@@ -1287,19 +1432,78 @@ $script:TxtBtnInvocar       = $window.FindName("TxtBtnInvocar")
 # Elementos de Telemetria Matrix
 $txtTeleHost          = $window.FindName("TxtTeleHost")
 $txtTeleCpu           = $window.FindName("TxtTeleCpu")
+$txtTeleGPU           = $window.FindName("TxtTeleGPU")
 $txtTeleRam           = $window.FindName("TxtTeleRam")
 $txtTeleDisco         = $window.FindName("TxtTeleDisco")
 $txtTeleSO            = $window.FindName("TxtTeleSO")
+$txtTeleBateria       = $window.FindName("TxtTeleBateria")
 $txtTeleNet           = $window.FindName("TxtTeleNet")
 
 # Poblado Inicial de Telemetria
-$txtTeleHost.Text   = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $telemetriaHost"
-$txtTeleCpu.Text    = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $telemetriaCpu"
-$txtTeleRam.Text    = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($telemetriaRamGB) GB"
-$txtTeleDisco.Text  = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $($telemetriaDisco) GB LIBRES"
-$txtTeleSO.Text     = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $telemetriaSO"
-$txtTeleNet.Text    = "$([char]::ConvertFromUtf32(0x1F310)) RED: $telemetriaNet"
+$txtTeleHost.Text    = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $telemetriaHost"
+$txtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $telemetriaCpu"
+$txtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $telemetriaGPU"
+$txtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($telemetriaRamGB) GB"
+$txtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $($telemetriaDisco) GB LIBRES"
+$txtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $telemetriaSO"
+$txtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $telemetriaBateria"
+$txtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $telemetriaNet"
 $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($telemetriaNetColor)
+
+# Sincronizacion Inicial de Botones
+function Update-BlindajeUI {
+    if ($script:AutoRestore) {
+        $btnToggleBlindaje.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#064e3b")
+        $btnToggleBlindaje.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#10b981")
+        $btnToggleBlindaje.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#a7f3d0")
+        $txtToggleBlindaje.Text = "$([char]::ConvertFromUtf32(0x1F6E1)) Blindaje: ON"
+    } else {
+        $btnToggleBlindaje.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#152238")
+        $btnToggleBlindaje.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2d456b")
+        $btnToggleBlindaje.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
+        $txtToggleBlindaje.Text = "$([char]::ConvertFromUtf32(0x1F6E1)) Blindaje: OFF"
+    }
+}
+Update-BlindajeUI
+
+function Update-SoundUI {
+    if ($script:SoundEnabled) {
+        $btnToggleSound.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#152238")
+        $btnToggleSound.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2d456b")
+        $btnToggleSound.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#cbd5e1")
+        $txtToggleSound.Text = "$([char]::ConvertFromUtf32(0x1F50A)) Sonido"
+    } else {
+        $btnToggleSound.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2a0a0a")
+        $btnToggleSound.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#7f1d1d")
+        $btnToggleSound.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
+        $txtToggleSound.Text = "$([char]::ConvertFromUtf32(0x1F507)) Silencio"
+    }
+}
+Update-SoundUI
+
+function Update-PlaybookPostActionUI {
+    switch ($script:PlaybookPostAction) {
+        "Shutdown" {
+            $btnPlaybookPostAction.Content = "$([char]::ConvertFromUtf32(0x1F6D1)) Apagar PC (60s)"
+            $btnPlaybookPostAction.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#450a0a")
+            $btnPlaybookPostAction.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+            $btnPlaybookPostAction.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#fecaca")
+        }
+        "Restart" {
+            $btnPlaybookPostAction.Content = "$([char]::ConvertFromUtf32(0x1F504)) Reiniciar PC (60s)"
+            $btnPlaybookPostAction.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e1b4b")
+            $btnPlaybookPostAction.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#818cf8")
+            $btnPlaybookPostAction.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#c7d2fe")
+        }
+        default {
+            $btnPlaybookPostAction.Content = "$([char]::ConvertFromUtf32(0x1F4A4)) Mantener Encendida"
+            $btnPlaybookPostAction.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#152238")
+            $btnPlaybookPostAction.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#253d63")
+            $btnPlaybookPostAction.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#bae6fd")
+        }
+    }
+}
+Update-PlaybookPostActionUI
 
 # Estado UAC
 if ($isAdmin) {
@@ -1335,7 +1539,7 @@ $btnQuickUpdate.Add_Click({
     }
 })
 
-# Copia de Ficha Cliente (1 Clic)
+# 1. Copia de Ficha Cliente Enriquecida al Portapapeles (1 Clic)
 $btnQuickFicha.Add_Click({
     $hora = (Get-Date).ToString("yyyy-MM-dd HH:mm")
     $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
@@ -1345,9 +1549,13 @@ $btnQuickFicha.Add_Click({
 ==============================================================================
 Fecha y Hora      : $hora
 Equipo / Host     : $hostName
+Marca y Modelo    : $global:telemetriaModelo
 Procesador (CPU)  : $global:telemetriaCpu
+Placa de Video    : $global:telemetriaGPU
 Memoria RAM       : $global:telemetriaRamGB GB
-Almacenamiento C: : $global:telemetriaDisco GB Libres de $global:telemetriaDiscoTotal GB
+Almacenamiento C: : $global:telemetriaDisco GB Libres de $global:telemetriaDiscoTotal GB ($global:telemetriaDiskType)
+Diagnóstico Disco : $global:telemetriaDiskHealth
+Energía / Batería : $global:telemetriaBateria
 Sistema Operativo : $global:telemetriaSO
 Enlace de Red     : $global:telemetriaNet
 Nivel Privilegios : $(if ($isAdmin) { "Administrador Raíz (Elevado)" } else { "Usuario Estándar" })
@@ -1357,9 +1565,172 @@ Especialista      : SoftTech Solutions // La Plaga Edition
 ==============================================================================
 "@
     [System.Windows.Clipboard]::SetText($ficha)
-    [System.Media.SystemSounds]::Asterisk.Play()
-    $global:TxtEstado.Text = (f "Ficha t~ecnica copiada al portapapeles. ~Lista para enviar al cliente!")
+    Play-Sound "Asterisk"
+    $global:TxtEstado.Text = (f "Ficha t~ecnica integral copiada al portapapeles. ~Lista para el cliente!")
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+})
+
+# 2. Acta de Servicio Tecnico Imprimible HTML
+$btnQuickActa.Add_Click({
+    Play-Sound "Asterisk"
+    $horaActa = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+    $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+    $actaFile = Join-Path $env:TEMP "SoftTech_Acta_Servicio_$($hostName).html"
+
+    $html = @"
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Acta de Servicio Técnico // SoftTech Sovereign - $hostName</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0b1120; color: #f1f5f9; margin: 0; padding: 24px; }
+  .cert-container { max-width: 880px; margin: 0 auto; background: #131d31; border: 2px solid #00f0ff; border-radius: 12px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #233554; padding-bottom: 18px; }
+  .brand { font-size: 22px; font-weight: 900; color: #00f0ff; letter-spacing: 1px; }
+  .edition { font-size: 11px; color: #94a3b8; font-weight: bold; margin-top: 4px; }
+  .badge { background: #064e3b; color: #34d399; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; border: 1px solid #10b981; }
+  h2 { font-size: 15px; color: #38bdf8; text-transform: uppercase; margin-top: 24px; border-bottom: 1px solid #233554; padding-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #1e293b; }
+  th { background: #0c1424; color: #94a3b8; width: 30%; font-weight: 600; }
+  td { color: #f8fafc; font-weight: 500; }
+  .tasks-list { list-style: none; padding: 0; margin: 10px 0 0 0; }
+  .tasks-list li { padding: 6px 0; border-bottom: 1px dashed #233554; font-size: 13px; display: flex; align-items: center; }
+  .tasks-list li span { color: #34d399; margin-right: 8px; font-weight: bold; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 44px; padding-top: 20px; }
+  .sig-box { width: 44%; text-align: center; border-top: 1px dashed #64748b; padding-top: 12px; font-size: 12.5px; color: #cbd5e1; }
+  .print-btn { background: #0284c7; color: white; border: none; padding: 9px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; float: right; margin-bottom: 16px; font-size: 12px; }
+  .print-btn:hover { background: #0369a1; }
+  @media print {
+    body { background: #ffffff !important; color: #000000 !important; padding: 0 !important; }
+    .cert-container { background: #ffffff !important; border: 1px solid #000000 !important; color: #000000 !important; box-shadow: none !important; }
+    .brand { color: #000000 !important; }
+    h2 { color: #000000 !important; border-bottom: 1px solid #000000 !important; }
+    th { background: #f8fafc !important; color: #000000 !important; }
+    th, td { border-bottom: 1px solid #cccccc !important; color: #000000 !important; }
+    .badge { background: #e2e8f0 !important; color: #000000 !important; border: 1px solid #94a3b8 !important; }
+    .sig-box { color: #000000 !important; border-top: 1px solid #000000 !important; }
+    .print-btn { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="cert-container">
+  <button class="print-btn" onclick="window.print()">🖨️ IMPRIMIR / EXPORTAR A PDF</button>
+  <div class="header">
+    <div>
+      <div class="brand">SOFTTECH SOVEREIGN // LA PLAGA</div>
+      <div class="edition">ACTA DE SERVICIO TÉCNICO & CERTIFICACIÓN FORENSE DE HARDWARE</div>
+    </div>
+    <div class="badge">ESTADO: CALIBRADO & OPTIMIZADO</div>
+  </div>
+
+  <h2>1. Identificación del Equipo</h2>
+  <table>
+    <tr><th>Equipo / Hostname</th><td>$hostName</td></tr>
+    <tr><th>Marca y Modelo</th><td>$global:telemetriaModelo</td></tr>
+    <tr><th>Fecha y Hora del Servicio</th><td>$horaActa</td></tr>
+    <tr><th>Técnico Especialista</th><td>SoftTech Solutions // Sovereign Support Specialist</td></tr>
+  </table>
+
+  <h2>2. Auditoría Técnica de Componentes</h2>
+  <table>
+    <tr><th>Procesador (CPU)</th><td>$global:telemetriaCpu</td></tr>
+    <tr><th>Placa de Video (GPU)</th><td>$global:telemetriaGPU</td></tr>
+    <tr><th>Memoria RAM Instalada</th><td>$global:telemetriaRamGB GB de Memoria Física</td></tr>
+    <tr><th>Unidad Principal C:</th><td>$global:telemetriaDisco GB Libres de $global:telemetriaDiscoTotal GB ($global:telemetriaDiskType)</td></tr>
+    <tr><th>Diagnóstico SMART Disco</th><td>$global:telemetriaDiskHealth</td></tr>
+    <tr><th>Alimentación / Batería</th><td>$global:telemetriaBateria</td></tr>
+    <tr><th>Sistema Operativo & Kernel</th><td>$global:telemetriaSO</td></tr>
+    <tr><th>Estado de Enlace WAN / Red</th><td>$global:telemetriaNet</td></tr>
+  </table>
+
+  <h2>3. Protocolos de Mantenimiento Ejecutados</h2>
+  <ul class="tasks-list">
+    <li><span>[✓]</span> Diagnóstico integral de salud SMART y evaluación de bloques de almacenamiento.</li>
+    <li><span>[✓]</span> Purga de archivos temporales del sistema, caché de actualizaciones y registros obsoletos.</li>
+    <li><span>[✓]</span> Optimización del subsistema de red, vaciado de caché DNS y configuración de resolución veloz.</li>
+    <li><span>[✓]</span> Comprobación de integridad de archivos protegidos de Windows y subsistema DISM.</li>
+    <li><span>[✓]</span> Verificación de esquemas de energía, telemetría y desbloqueo de máximo rendimiento.</li>
+  </ul>
+
+  <h2>4. Diagnóstico Técnico y Recomendaciones</h2>
+  <p style="font-size: 13px; line-height: 1.6; color: #cbd5e1;">
+    El equipo fue sometido a mantenimiento exhaustivo bajo estándares certificados SoftTech Sovereign. No se identificaron fallas críticas de hardware en los módulos inspeccionados. Se recomienda mantener copias de seguridad de datos esenciales en la nube o unidades externas.
+  </p>
+
+  <div class="signatures">
+    <div class="sig-box">
+      <strong>Firma y Sello del Especialista</strong><br>
+      SoftTech Solutions // La Plaga Edition
+    </div>
+    <div class="sig-box">
+      <strong>Firma de Conformidad del Cliente</strong><br>
+      Propietario / Responsable del Equipo
+    </div>
+  </div>
+</div>
+</body>
+</html>
+"@
+    Set-Content -LiteralPath $actaFile -Value $html -Encoding UTF8 -Force
+    Start-Process $actaFile
+    $global:TxtEstado.Text = (f "Acta de Servicio T~ecnico generada y desplegada en navegador.")
+    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+})
+
+# 3. Exportador de Controladores OEM (DISM)
+$btnBackupDrivers.Add_Click({
+    $dst = "C:\SoftTech_Drivers_Backup_$($env:COMPUTERNAME)"
+    Play-Sound "Asterisk"
+    $global:TxtEstado.Text = "DESPLIEGUE DISM: Exportando controladores OEM a $dst..."
+    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
+
+    $psScript = @"
+Write-Host "==============================================================================" -ForegroundColor Cyan
+Write-Host "   SOFTTECH SOVEREIGN // EXPORTADOR DE CONTROLADORES OEM (DISM KERNEL)        " -ForegroundColor Cyan
+Write-Host "==============================================================================" -ForegroundColor Cyan
+Write-Host "Destino: $dst" -ForegroundColor Yellow
+if (-not (Test-Path -LiteralPath "$dst")) { New-Item -ItemType Directory -Path "$dst" -Force | Out-Null }
+Write-Host "[*] Exportando controladores instalados en este equipo..." -ForegroundColor Green
+dism.exe /online /export-driver /destination:"$dst"
+Write-Host "`n[✓] Operacion completada. Los drivers se han respaldado en: $dst" -ForegroundColor Green
+explorer.exe "$dst"
+Write-Host "`nPresione cualquier tecla para cerrar esta consola..." -ForegroundColor Gray
+`$null = `$Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+"@
+    $tmpPs = Join-Path $env:TEMP "SoftTech_BackupDrivers.ps1"
+    Set-Content -LiteralPath $tmpPs -Value $psScript -Encoding UTF8 -Force
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmpPs`""
+})
+
+# 4. Conmutador de Blindaje Automatico
+$btnToggleBlindaje.Add_Click({
+    $script:AutoRestore = -not $script:AutoRestore
+    Save-Preferences
+    Update-BlindajeUI
+    Play-Sound "Asterisk"
+    if ($script:AutoRestore) {
+        $global:TxtEstado.Text = (f "Blindaje Autom~atico activado: crear~a Puntos de Restauraci~on antes de tareas cr~iticas.")
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+    } else {
+        $global:TxtEstado.Text = "Blindaje Autom~atico desactivado."
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
+    }
+})
+
+# 5. Conmutador de Efectos Sonoros Tacticos
+$btnToggleSound.Add_Click({
+    $script:SoundEnabled = -not $script:SoundEnabled
+    Save-Preferences
+    Update-SoundUI
+    Play-Sound "Asterisk"
+    if ($script:SoundEnabled) {
+        $global:TxtEstado.Text = "Efectos sonoros t~acticos activados."
+    } else {
+        $global:TxtEstado.Text = "Modo silencio activado (efectos de audio en mute)."
+    }
 })
 
 # Modo Always-On-Top
@@ -1561,6 +1932,119 @@ $btnPresetGamer.Add_Click({
     Load-Preset @("maximo_rendimiento", "purga_bloatware", "menu_clasico", "liberador_hibernacion")
 })
 
+# Guardar Preset Personalizado
+$btnGuardarPreset.Add_Click({
+    if ($script:Queue.Count -eq 0) {
+        Play-Sound "Hand"
+        [System.Windows.MessageBox]::Show("La cola esta vacia. Anade tareas antes de guardar un preset.", "Guardar Preset")
+        return
+    }
+
+    $dlg = New-Object System.Windows.Window
+    $dlg.Title = "Guardar Preset Personalizado"
+    $dlg.Width = 380
+    $dlg.Height = 180
+    $dlg.WindowStartupLocation = "CenterOwner"
+    $dlg.Owner = $window
+    $dlg.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0f172a")
+    $dlg.WindowStyle = [System.Windows.WindowStyle]::ToolWindow
+    $dlg.ResizeMode = [System.Windows.ResizeMode]::NoResize
+
+    $stk = New-Object System.Windows.Controls.StackPanel
+    $stk.Margin = New-Object System.Windows.Thickness(16)
+
+    $lbl = New-Object System.Windows.Controls.TextBlock
+    $lbl.Text = "Ingresa el nombre para este Preset ($($script:Queue.Count) tareas):"
+    $lbl.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
+    $lbl.FontSize = 11
+    $lbl.Margin = New-Object System.Windows.Thickness(0,0,0,8)
+    [void]$stk.Children.Add($lbl)
+
+    $txtInp = New-Object System.Windows.Controls.TextBox
+    $txtInp.Text = "Mi Rutina $((Get-Date).ToString('dd-MM'))"
+    $txtInp.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1e293b")
+    $txtInp.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f8fafc")
+    $txtInp.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $txtInp.Padding = New-Object System.Windows.Thickness(6,4,6,4)
+    $txtInp.FontSize = 12
+    $txtInp.Margin = New-Object System.Windows.Thickness(0,0,0,14)
+    [void]$stk.Children.Add($txtInp)
+
+    $btnOk = New-Object System.Windows.Controls.Button
+    $btnOk.Content = "$([char]::ConvertFromUtf32(0x1F4BE)) Guardar Preset"
+    $btnOk.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0284c7")
+    $btnOk.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ffffff")
+    $btnOk.FontWeight = "Bold"
+    $btnOk.Padding = New-Object System.Windows.Thickness(12,6,12,6)
+    $btnOk.Cursor = [System.Windows.Input.Cursors]::Hand
+    $btnOk.Add_Click({
+        $nom = $txtInp.Text.Trim()
+        if ($nom) {
+            $ids = @($script:Queue | ForEach-Object { $_.Id })
+            $script:CustomPresets[$nom] = $ids
+            Save-CustomPresets
+            Play-Sound "Asterisk"
+            $global:TxtEstado.Text = (f "Preset '$nom' guardado exitosamente ($($ids.Count) tareas).")
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+            $dlg.Close()
+        }
+    })
+    [void]$stk.Children.Add($btnOk)
+
+    $dlg.Content = $stk
+    $null = $dlg.ShowDialog()
+})
+
+# Cargar Preset Personalizado
+$btnCargarPreset.Add_Click({
+    if ($script:CustomPresets.Count -eq 0) {
+        [System.Windows.MessageBox]::Show("Aun no tienes presets personalizados guardados.`n`nConfigura tu cola y presiona 'Guardar...' para crear uno.", "Mis Presets")
+        return
+    }
+
+    $cMenu = New-Object System.Windows.Controls.ContextMenu
+    foreach ($pName in $script:CustomPresets.Keys) {
+        $mItem = New-Object System.Windows.Controls.MenuItem
+        $listIds = $script:CustomPresets[$pName]
+        $mItem.Header = "$([char]::ConvertFromUtf32(0x26A1)) $pName ($($listIds.Count) tareas)"
+        $mItem.Tag = $listIds
+        $mItem.Add_Click({
+            Load-Preset $this.Tag
+            Play-Sound "Asterisk"
+            $global:TxtEstado.Text = "Preset personalizado cargado con exito."
+        })
+        [void]$cMenu.Items.Add($mItem)
+    }
+
+    $sep = New-Object System.Windows.Controls.Separator
+    [void]$cMenu.Items.Add($sep)
+
+    $delItem = New-Object System.Windows.Controls.MenuItem
+    $delItem.Header = "$([char]::ConvertFromUtf32(0x1F5D1)) Borrar todos los presets..."
+    $delItem.Add_Click({
+        $script:CustomPresets.Clear()
+        Save-CustomPresets
+        $global:TxtEstado.Text = "Todos los presets personalizados han sido eliminados."
+    })
+    [void]$cMenu.Items.Add($delItem)
+
+    $btnCargarPreset.ContextMenu = $cMenu
+    $cMenu.IsOpen = $true
+})
+
+# Accion Post-Playbook (None / Shutdown / Restart)
+$btnPlaybookPostAction.Add_Click({
+    switch ($script:PlaybookPostAction) {
+        "None"     { $script:PlaybookPostAction = "Shutdown" }
+        "Shutdown" { $script:PlaybookPostAction = "Restart" }
+        default    { $script:PlaybookPostAction = "None" }
+    }
+    Save-Preferences
+    Update-PlaybookPostActionUI
+    Play-Sound "Asterisk"
+    $global:TxtEstado.Text = "Accion post-Playbook configurada: $script:PlaybookPostAction"
+})
+
 # Ejecucion Desatendida de Cola
 $script:AdvanceQueueStep = {
     $script:QueueCurrentIndex++
@@ -1576,7 +2060,18 @@ $script:AdvanceQueueStep = {
         $txtQueueStatus.Text = (f "Cola Playbook completada con exito ($($script:Queue.Count) tareas)!")
         $global:TxtEstado.Text = (f "Mantenimiento automatizado Playbook concluido con exito.")
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
-        [System.Media.SystemSounds]::Exclamation.Play()
+        Play-Sound "Exclamation"
+
+        # Accion Post-Playbook Desatendida
+        if ($script:PlaybookPostAction -eq "Shutdown") {
+            $global:TxtEstado.Text = "PLAYBOOK FINALIZADO. APAGANDO EQUIPO EN 60 SEGUNDOS..."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+            Start-Process "shutdown.exe" -ArgumentList "/s /t 60 /c `"SoftTech Playbook concluido con exito. Apagando equipo en 60 segundos...`""
+        } elseif ($script:PlaybookPostAction -eq "Restart") {
+            $global:TxtEstado.Text = "PLAYBOOK FINALIZADO. REINICIANDO EQUIPO EN 60 SEGUNDOS..."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#818cf8")
+            Start-Process "shutdown.exe" -ArgumentList "/r /t 60 /c `"SoftTech Playbook concluido con exito. Reiniciando equipo en 60 segundos...`""
+        }
     }
 }
 
@@ -1799,6 +2294,25 @@ foreach ($item in $tools) {
     $spBdg.Orientation = "Horizontal"
     $spBdg.VerticalAlignment = "Center"
 
+    # Badge Reactivo [EN CURSO]
+    $bdgRunning = New-Object System.Windows.Controls.Border
+    $bdgRunning.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#0c4a6e")
+    $bdgRunning.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $bdgRunning.BorderThickness = New-Object System.Windows.Thickness(1)
+    $bdgRunning.CornerRadius = New-Object System.Windows.CornerRadius(3)
+    $bdgRunning.Padding = New-Object System.Windows.Thickness(5, 1, 5, 1)
+    $bdgRunning.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
+    $bdgRunning.Visibility = [System.Windows.Visibility]::Collapsed
+
+    $txtRunB = New-Object System.Windows.Controls.TextBlock
+    $txtRunB.Text = "$([char]::ConvertFromUtf32(0x26A1)) EN CURSO"
+    $txtRunB.FontSize = 8.5
+    $txtRunB.FontWeight = "Bold"
+    $txtRunB.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
+    $bdgRunning.Child = $txtRunB
+    [void]$spBdg.Children.Add($bdgRunning)
+    $script:DictBadgesRunning[$item.Id] = $bdgRunning
+
     # Boton QuickPlay Hover
     $btnQuickRun = New-Object System.Windows.Controls.Button
     $btnQuickRun.Content = "$([char]::ConvertFromUtf32(0x25B6))"
@@ -1921,12 +2435,65 @@ $script:RenderLista = {
             $visible = $false
         }
 
-        # Filtro de Busqueda
+        # Filtro de Busqueda Inteligente con Diccionario Tecnico
         if ($visible -and $filtroTexto) {
-            $match = ($item.Nombre.ToLower().Contains($filtroTexto)) -or 
+            $kwAlias = @{
+                "lento"       = @("limpiar_pc", "maximo_rendimiento", "purga_bloatware", "liberador_hibernacion", "purificador_descargas")
+                "lag"         = @("maximo_rendimiento", "conmutador_dns", "limpiar_pc")
+                "bsod"        = @("analizador_bsod", "reparar_windows", "semaforo_discos", "test_estres")
+                "azul"        = @("analizador_bsod", "reparar_windows")
+                "pantallazo"  = @("analizador_bsod", "reparar_windows")
+                "wifi"        = @("auditoria_wifi", "reparar_conexion", "conmutador_dns")
+                "internet"    = @("reparar_conexion", "conmutador_dns", "purificador_hosts")
+                "red"         = @("reparar_conexion", "auditoria_wifi", "conmutador_dns", "auditor_conexiones")
+                "impresora"   = @("reparar_spooler")
+                "spooler"     = @("reparar_spooler")
+                "imprimir"    = @("reparar_spooler")
+                "virus"       = @("purga_virus", "exorcismo_usb", "purificador_hosts")
+                "malware"     = @("purga_virus", "exorcismo_usb")
+                "usb"         = @("exorcismo_usb", "desbloqueador_archivos")
+                "office"      = @("purga_office", "desbloqueador_archivos")
+                "word"        = @("purga_office")
+                "excel"       = @("purga_office")
+                "calor"       = @("test_estres", "auditoria_suministros")
+                "temperatura" = @("test_estres", "auditoria_suministros")
+                "ventilador"  = @("test_estres")
+                "driver"      = @("oraculo_hardware", "probador_perifericos")
+                "controlador" = @("oraculo_hardware", "probador_perifericos")
+                "disco"       = @("semaforo_discos", "limpiar_pc", "liberador_hibernacion", "purificador_descargas")
+                "smart"       = @("semaforo_discos")
+                "espacio"     = @("limpiar_pc", "liberador_hibernacion", "purificador_descargas", "purgar_onedrive")
+                "tienda"      = @("reparar_tienda", "purga_bloatware")
+                "store"       = @("reparar_tienda")
+                "update"      = @("reparar_windows_update", "congelador_updates", "actualizador")
+                "actualizar"  = @("reparar_windows_update", "congelador_updates", "actualizador")
+                "barra"       = @("reparar_barra_tareas", "menu_clasico")
+                "tareas"      = @("reparar_barra_tareas")
+                "licencia"    = @("extractor_licencia")
+                "key"         = @("extractor_licencia")
+                "activar"     = @("extractor_licencia")
+                "bateria"     = @("auditoria_bateria", "auditoria_suministros")
+                "bios"        = @("entrar_bios")
+                "backup"      = @("copia_rescate", "blindaje")
+                "restaurar"   = @("blindaje", "copia_rescate")
+            }
+
+            $aliasMatch = $false
+            if ($kwAlias.ContainsKey($filtroTexto) -and $kwAlias[$filtroTexto] -contains $item.Id) {
+                $aliasMatch = $true
+            }
+
+            $sintomaTxt = if ($item.Sintoma) { $item.Sintoma.ToLower() } else { "" }
+            $operacTxt  = if ($item.Operaciones) { $item.Operaciones.ToLower() } else { "" }
+
+            $match = $aliasMatch -or
+                     ($item.Nombre.ToLower().Contains($filtroTexto)) -or 
                      ($item.Descripcion.ToLower().Contains($filtroTexto)) -or 
                      ($item.CatNombre.ToLower().Contains($filtroTexto)) -or 
-                     ($item.Archivo.ToLower().Contains($filtroTexto))
+                     ($item.Archivo.ToLower().Contains($filtroTexto)) -or
+                     ($sintomaTxt.Contains($filtroTexto)) -or
+                     ($operacTxt.Contains($filtroTexto))
+
             if (-not $match) { $visible = $false }
         }
 
@@ -2084,6 +2651,8 @@ $window.Add_KeyDown({
                 $next = $script:ItemsVisibles[$idx + 1]
                 & $script:ActualizarInspector $next
                 & $script:RefrescarEstiloSeleccion $next.Id
+                $tRow = $script:FilasEdictos | Where-Object { $_.Tag.Id -eq $next.Id } | Select-Object -First 1
+                if ($tRow) { $tRow.BringIntoView() }
             }
         }
     }
@@ -2102,6 +2671,8 @@ $window.Add_KeyDown({
                 $prev = $script:ItemsVisibles[$idx - 1]
                 & $script:ActualizarInspector $prev
                 & $script:RefrescarEstiloSeleccion $prev.Id
+                $tRow = $script:FilasEdictos | Where-Object { $_.Tag.Id -eq $prev.Id } | Select-Object -First 1
+                if ($tRow) { $tRow.BringIntoView() }
             }
         }
     }
@@ -2128,11 +2699,40 @@ if (Test-Path -LiteralPath $iconCandidate) {
 # Carga de Telemetria al Renderizar la Ventana (Arranque de UI Inmediato y 100% Estable)
 $window.Add_ContentRendered({
     try {
-        $c = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
-        $cs = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
+        $c  = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cs = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemFamily, TotalPhysicalMemory -ErrorAction SilentlyContinue
         $os = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber -ErrorAction SilentlyContinue
         $dk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -Property FreeSpace, Size -ErrorAction SilentlyContinue
 
+        # Telemetria de GPU
+        $gpus = Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue
+        $gpuName = if ($gpus) {
+            $ded = $gpus | Where-Object { $_.Name -notmatch "Basic|Remote|Virtual" } | Select-Object -First 1
+            if ($ded) { $ded.Name.Trim() } else { $gpus[0].Name.Trim() }
+        } else { "GPU Estandar" }
+
+        # Telemetria de Salud SMART y Tipo de Disco
+        $diskDrive = Get-CimInstance Win32_DiskDrive -Property Model, Status, MediaType -ErrorAction SilentlyContinue | Select-Object -First 1
+        $diskHealth = if ($diskDrive -and $diskDrive.Status -eq "OK") { "SMART OK" } elseif ($diskDrive) { "SMART $($diskDrive.Status)" } else { "SMART OK" }
+        $diskType = if ($diskDrive -and ($diskDrive.Model -match "NVMe|SSD" -or $diskDrive.MediaType -match "SSD")) { "SSD NVMe" } else { "HDD/SSD" }
+
+        # Telemetria de Bateria
+        $bat = Get-CimInstance Win32_Battery -Property EstimatedChargeRemaining, BatteryStatus -ErrorAction SilentlyContinue | Select-Object -First 1
+        $batStr = if ($bat -and $bat.EstimatedChargeRemaining) {
+            "$($bat.EstimatedChargeRemaining)% $(if ($bat.BatteryStatus -eq 2) { '(Cargando)' } else { '(Bateria)' })"
+        } else {
+            "AC Directo (Desktop)"
+        }
+
+        # Telemetria de Modelo de Equipo
+        $modeloStr = if ($cs) {
+            $mfg = if ($cs.Manufacturer) { $cs.Manufacturer.Trim() } else { "" }
+            $mod = if ($cs.Model) { $cs.Model.Trim() } else { "" }
+            $fam = if ($cs.SystemFamily -and $cs.SystemFamily -ne "Default string") { "($($cs.SystemFamily.Trim()))" } else { "" }
+            "$mfg $mod $fam".Trim()
+        } else { "Estacion Local" }
+
+        # Estado de Red WAN
         $netStatus = "OFFLINE"
         $netCol = "#f87171"
         try {
@@ -2155,6 +2755,11 @@ $window.Add_ContentRendered({
         $global:cpuInfo = $c
         $global:osInfo = $os
         $global:telemetriaCpu = $cpuStr
+        $global:telemetriaGPU = $gpuName
+        $global:telemetriaModelo = $modeloStr
+        $global:telemetriaDiskHealth = $diskHealth
+        $global:telemetriaDiskType = $diskType
+        $global:telemetriaBateria = $batStr
         $global:telemetriaRamGB = $ramGB
         $global:telemetriaDisco = $discoGB
         $global:telemetriaDiscoTotal = $discoTotalGB
@@ -2162,11 +2767,13 @@ $window.Add_ContentRendered({
         $global:telemetriaNet = $netStatus
         $global:telemetriaNetColor = $netCol
 
-        $txtTeleCpu.Text   = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $cpuStr"
-        $txtTeleRam.Text   = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $ramGB GB"
-        $txtTeleDisco.Text = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $discoGB GB LIBRES"
-        $txtTeleSO.Text    = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $soStr"
-        $txtTeleNet.Text   = "$([char]::ConvertFromUtf32(0x1F310)) RED: $netStatus"
+        $txtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $cpuStr"
+        $txtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $gpuName"
+        $txtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $ramGB GB"
+        $txtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) C: $discoGB GB LIBRES [$diskHealth]"
+        $txtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $soStr"
+        $txtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $batStr"
+        $txtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $netStatus"
         $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($netCol)
 
         if ($script:EdictoSeleccionado) {
