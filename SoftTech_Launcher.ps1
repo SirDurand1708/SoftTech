@@ -190,6 +190,286 @@ $stack
     } catch {}
 }
 
+# ==============================================================================
+# 3A. MOTOR DE INTEGRIDAD CRIPTOGRAFICA SHA-256 (ANTI-TAMPERING)
+# ==============================================================================
+$script:ManifestCache = $null
+
+function global:Get-SoftTechManifest {
+    if ($script:ManifestCache) { return $script:ManifestCache }
+
+    $manifestCandidates = @(
+        (Join-Path $scriptDir "SoftTech_Manifest.json"),
+        "$env:TEMP\SoftTech\SoftTech_Manifest.json",
+        (Join-Path $prefDir "SoftTech_Manifest.json"),
+        (Join-Path $env:ProgramFiles "SoftTech\SoftTech_Manifest.json")
+    )
+
+    foreach ($cand in $manifestCandidates) {
+        if ($cand -and (Test-Path -LiteralPath $cand)) {
+            try {
+                $parsed = Get-Content -LiteralPath $cand -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($parsed -and $parsed.files) {
+                    $script:ManifestCache = $parsed.files
+                    return $script:ManifestCache
+                }
+            } catch {}
+        }
+    }
+    return $null
+}
+
+function global:Test-EdictoIntegrity {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [Parameter(Mandatory = $true)][string]$FileName
+    )
+    $manifest = Get-SoftTechManifest
+    if (-not $manifest) {
+        return [PSCustomObject]@{ Valid = $true; Reason = "NoManifest"; Expected = ""; Actual = "" }
+    }
+
+    $prop = $manifest.PSObject.Properties[$FileName]
+    if (-not $prop -or [string]::IsNullOrWhiteSpace($prop.Value)) {
+        return [PSCustomObject]@{ Valid = $false; Reason = "UnregisteredScript"; Expected = "REGISTRADO"; Actual = "NO LISTADO" }
+    }
+
+    $expectedHash = ([string]$prop.Value).Trim().ToUpperInvariant()
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = $null
+    try {
+        $stream = [System.IO.File]::OpenRead($FilePath)
+        $bytes = $sha.ComputeHash($stream)
+        $actualHash = ([System.BitConverter]::ToString($bytes) -replace '-', '').ToUpperInvariant()
+    } finally {
+        if ($stream) { $stream.Dispose() }
+        if ($sha) { $sha.Dispose() }
+    }
+
+    if ($actualHash -ne $expectedHash) {
+        return [PSCustomObject]@{ Valid = $false; Reason = "HashMismatch"; Expected = $expectedHash; Actual = $actualHash }
+    }
+
+    return [PSCustomObject]@{ Valid = $true; Reason = "Verified"; Expected = $expectedHash; Actual = $actualHash }
+}
+
+# ==============================================================================
+# 3B. POOL DE RUNSPACES ASINCRONOS & PERSISTENCIA HISTORICA SQLITE (winsqlite3)
+# ==============================================================================
+$script:RunspacePool = [runspacefactory]::CreateRunspacePool(1, 3)
+$script:RunspacePool.ApartmentState = "MTA"
+$script:RunspacePool.ThreadOptions = "ReuseThread"
+$script:RunspacePool.Open()
+
+$script:SqliteDbPath = Join-Path $prefDir "softtech_telemetry.db"
+$script:SqliteReady = $false
+
+if (-not ([System.Management.Automation.PSTypeName]'SoftTechSqlite').Type) {
+    try {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class SoftTechSqlite {
+    private const int SQLITE_OK = 0;
+    private const int SQLITE_ROW = 100;
+    private const int SQLITE_OPEN_READWRITE = 2;
+    private const int SQLITE_OPEN_CREATE = 4;
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern int sqlite3_open_v2(string filename, out IntPtr ppDb, int flags, IntPtr zVfs);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_close(IntPtr db);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern int sqlite3_exec(IntPtr db, string sql, IntPtr cb, IntPtr arg, out IntPtr errmsg);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern int sqlite3_prepare_v2(IntPtr db, string zSql, int nByte, out IntPtr ppStmt, IntPtr pzTail);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_step(IntPtr stmt);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_finalize(IntPtr stmt);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_bind_text(IntPtr stmt, int index, byte[] val, int nBytes, IntPtr destructor);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_bind_double(IntPtr stmt, int index, double val);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr sqlite3_column_text(IntPtr stmt, int iCol);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern double sqlite3_column_double(IntPtr stmt, int iCol);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern long sqlite3_column_int64(IntPtr stmt, int iCol);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void sqlite3_free(IntPtr ptr);
+
+    private static string PtrToUtf8(IntPtr ptr) {
+        if (ptr == IntPtr.Zero) return "";
+        int len = 0;
+        while (Marshal.ReadByte(ptr, len) != 0) len++;
+        if (len == 0) return "";
+        byte[] buf = new byte[len];
+        Marshal.Copy(ptr, buf, 0, len);
+        return Encoding.UTF8.GetString(buf);
+    }
+
+    private static void BindUtf8(IntPtr stmt, int index, string value) {
+        byte[] bytes = Encoding.UTF8.GetBytes(value ?? "");
+        sqlite3_bind_text(stmt, index, bytes, bytes.Length, new IntPtr(-1));
+    }
+
+    public static void EnsureSchema(string dbPath) {
+        IntPtr db;
+        if (sqlite3_open_v2(dbPath, out db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, IntPtr.Zero) != SQLITE_OK) return;
+        try {
+            IntPtr err;
+            string sql =
+                "CREATE TABLE IF NOT EXISTS hardware_audits (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT," +
+                "motherboard_serial TEXT NOT NULL," +
+                "hostname TEXT," +
+                "cpu TEXT," +
+                "gpu TEXT," +
+                "ram_gb REAL," +
+                "disk_free_gb REAL," +
+                "disk_total_gb REAL," +
+                "disk_health TEXT," +
+                "battery TEXT," +
+                "os_version TEXT," +
+                "audited_at TEXT NOT NULL);" +
+                "CREATE INDEX IF NOT EXISTS idx_mb_serial ON hardware_audits (motherboard_serial, id DESC);";
+            sqlite3_exec(db, sql, IntPtr.Zero, IntPtr.Zero, out err);
+            if (err != IntPtr.Zero) sqlite3_free(err);
+        } finally {
+            sqlite3_close(db);
+        }
+    }
+
+    public static void InsertAudit(
+        string dbPath, string mbSerial, string hostname, string cpu, string gpu,
+        double ramGb, double diskFreeGb, double diskTotalGb, string diskHealth,
+        string battery, string osVersion, string auditedAt) {
+        IntPtr db;
+        if (sqlite3_open_v2(dbPath, out db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, IntPtr.Zero) != SQLITE_OK) return;
+        IntPtr stmt = IntPtr.Zero;
+        try {
+            string sql = "INSERT INTO hardware_audits (motherboard_serial, hostname, cpu, gpu, ram_gb, disk_free_gb, disk_total_gb, disk_health, battery, os_version, audited_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);";
+            if (sqlite3_prepare_v2(db, sql, -1, out stmt, IntPtr.Zero) == SQLITE_OK) {
+                BindUtf8(stmt, 1, mbSerial);
+                BindUtf8(stmt, 2, hostname);
+                BindUtf8(stmt, 3, cpu);
+                BindUtf8(stmt, 4, gpu);
+                sqlite3_bind_double(stmt, 5, ramGb);
+                sqlite3_bind_double(stmt, 6, diskFreeGb);
+                sqlite3_bind_double(stmt, 7, diskTotalGb);
+                BindUtf8(stmt, 8, diskHealth);
+                BindUtf8(stmt, 9, battery);
+                BindUtf8(stmt, 10, osVersion);
+                BindUtf8(stmt, 11, auditedAt);
+                sqlite3_step(stmt);
+            }
+        } finally {
+            if (stmt != IntPtr.Zero) sqlite3_finalize(stmt);
+            sqlite3_close(db);
+        }
+    }
+
+    public static List<Dictionary<string, object>> GetHistory(string dbPath, string mbSerial, int limit) {
+        var list = new List<Dictionary<string, object>>();
+        IntPtr db;
+        if (sqlite3_open_v2(dbPath, out db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, IntPtr.Zero) != SQLITE_OK) return list;
+        IntPtr stmt = IntPtr.Zero;
+        try {
+            string sql = "SELECT id, motherboard_serial, hostname, ram_gb, disk_free_gb, disk_total_gb, disk_health, battery, os_version, audited_at FROM hardware_audits WHERE motherboard_serial = ? ORDER BY id DESC LIMIT " + limit + ";";
+            if (sqlite3_prepare_v2(db, sql, -1, out stmt, IntPtr.Zero) == SQLITE_OK) {
+                BindUtf8(stmt, 1, mbSerial);
+                while (sqlite3_step(stmt) == SQLITE_ROW) {
+                    var row = new Dictionary<string, object>();
+                    row["Id"] = sqlite3_column_int64(stmt, 0);
+                    row["Serial"] = PtrToUtf8(sqlite3_column_text(stmt, 1));
+                    row["Hostname"] = PtrToUtf8(sqlite3_column_text(stmt, 2));
+                    row["RamGB"] = sqlite3_column_double(stmt, 3);
+                    row["DiskFreeGB"] = sqlite3_column_double(stmt, 4);
+                    row["DiskTotalGB"] = sqlite3_column_double(stmt, 5);
+                    row["DiskHealth"] = PtrToUtf8(sqlite3_column_text(stmt, 6));
+                    row["Battery"] = PtrToUtf8(sqlite3_column_text(stmt, 7));
+                    row["OS"] = PtrToUtf8(sqlite3_column_text(stmt, 8));
+                    row["AuditedAt"] = PtrToUtf8(sqlite3_column_text(stmt, 9));
+                    list.Add(row);
+                }
+            }
+        } finally {
+            if (stmt != IntPtr.Zero) sqlite3_finalize(stmt);
+            sqlite3_close(db);
+        }
+        return list;
+    }
+}
+'@
+        [SoftTechSqlite]::EnsureSchema($script:SqliteDbPath)
+        $script:SqliteReady = $true
+    } catch {
+        Write-SoftTechCrashLog -Context "Init.SqliteEngine" -ErrorRecord $_
+    }
+}
+
+function global:Get-HardwareAuditHistory {
+    param([string]$Serial, [int]$Limit = 10)
+    if (-not $script:SqliteReady -or [string]::IsNullOrWhiteSpace($Serial)) { return @() }
+    try {
+        return [SoftTechSqlite]::GetHistory($script:SqliteDbPath, $Serial, $Limit)
+    } catch {
+        return @()
+    }
+}
+
+function global:Save-HardwareAudit {
+    param(
+        [string]$Serial, [string]$Hostname, [string]$Cpu, [string]$Gpu,
+        [double]$RamGB, [double]$DiskFreeGB, [double]$DiskTotalGB,
+        [string]$DiskHealth, [string]$Battery, [string]$OS
+    )
+    if (-not $script:SqliteReady -or [string]::IsNullOrWhiteSpace($Serial)) { return $null }
+    try {
+        $prevList = [SoftTechSqlite]::GetHistory($script:SqliteDbPath, $Serial, 20)
+        $prev = if ($prevList -and $prevList.Count -gt 0) { $prevList[0] } else { $null }
+        $nowIso = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+
+        [SoftTechSqlite]::InsertAudit(
+            $script:SqliteDbPath, $Serial, $Hostname, $Cpu, $Gpu,
+            $RamGB, $DiskFreeGB, $DiskTotalGB, $DiskHealth, $Battery, $OS, $nowIso
+        )
+
+        $visitCount = if ($prevList) { $prevList.Count + 1 } else { 1 }
+        $diskDelta = if ($prev) { [math]::Round($DiskFreeGB - [double]$prev["DiskFreeGB"], 1) } else { 0 }
+        $ramDelta = if ($prev) { [math]::Round($RamGB - [double]$prev["RamGB"], 1) } else { 0 }
+        $smartChanged = if ($prev -and $prev["DiskHealth"] -ne $DiskHealth) { "$($prev['DiskHealth']) -> $DiskHealth" } else { "" }
+
+        return [PSCustomObject]@{
+            VisitCount   = $visitCount
+            HasPrevious  = ($null -ne $prev)
+            PrevDate     = if ($prev) { $prev["AuditedAt"] } else { "" }
+            DiskDeltaGB  = $diskDelta
+            RamDeltaGB   = $ramDelta
+            SmartChanged = $smartChanged
+        }
+    } catch {
+        Write-SoftTechCrashLog -Context "Save-HardwareAudit" -ErrorRecord $_
+        return $null
+    }
+}
+
 $script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Recents = [System.Collections.Generic.List[string]]::new()
 $script:Queue = [System.Collections.Generic.List[object]]::new()
@@ -830,13 +1110,40 @@ function global:Invoke-ToolExecution ($item) {
         return
     }
 
-    # Blindaje Preventivo Automatico
+    # Validacion Criptografica SHA-256 (Anti-Tampering)
+    $integrity = Test-EdictoIntegrity -FilePath $archivoCompleto -FileName $item.Archivo
+    if (-not $integrity.Valid) {
+        Play-Sound "Hand"
+        $alertMsg = "ALERTA CRITICA DE SEGURIDAD: El script '$($item.Archivo)' no supero la validacion criptografica SHA-256 ($($integrity.Reason)).`n`nEsperado: $($integrity.Expected)`nActual  : $($integrity.Actual)`n`nLa ejecucion ha sido abortada para proteger el sistema."
+        Write-SoftTechCrashLog -Context "AntiTampering.SHA256 ($($item.Archivo))" -ErrorRecord $alertMsg
+        if ($global:TxtEstado) {
+            $global:TxtEstado.Text = "[ALERTA CRITICA] Integridad SHA-256 comprometida en $($item.Archivo). Ejecucion abortada."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+        }
+        [System.Windows.MessageBox]::Show(
+            $alertMsg,
+            "SoftTech Security Alert - Integridad Comprometida",
+            [System.Windows.MessageBoxButton]::OK,
+            [System.Windows.MessageBoxImage]::Error
+        )
+        return
+    }
+
+    # Blindaje Preventivo Automatico (Ejecucion Asincrona en RunspacePool para no congelar UI)
     if ($script:AutoRestore -and $isAdmin) {
         if ($item.Riesgo -match "MODERADO|ALTO" -or $item.Id -match "reparar|purga|congelador|drivers|bloatware") {
-            $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO..."
+            $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO EN RUNSPACE..."
             try {
-                Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
-                Checkpoint-Computer -Description "SoftTech_Pre_$($item.Id)" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
+                $psRestore = [powershell]::Create()
+                $psRestore.RunspacePool = $script:RunspacePool
+                [void]$psRestore.AddScript({
+                    param($toolId)
+                    try {
+                        Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
+                        Checkpoint-Computer -Description "SoftTech_Pre_$toolId" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
+                    } catch {}
+                }).AddArgument($item.Id)
+                [void]$psRestore.BeginInvoke()
             } catch {}
         }
     }
@@ -2890,90 +3197,140 @@ if (Test-Path -LiteralPath $iconCandidate) {
     } catch {}
 }
 
-# Carga de Telemetria al Renderizar la Ventana (Arranque de UI Inmediato y 100% Estable)
+# Carga de Telemetria Asincrona en RunspacePool (UI WPF 100% Fluida sin Bloqueos)
 $window.Add_ContentRendered({
     try {
-        $c  = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
-        $cs = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemFamily, TotalPhysicalMemory -ErrorAction SilentlyContinue
-        $os = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber -ErrorAction SilentlyContinue
-        $dk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -Property FreeSpace, Size -ErrorAction SilentlyContinue
+        $psTel = [powershell]::Create()
+        $psTel.RunspacePool = $script:RunspacePool
+        [void]$psTel.AddScript({
+            $c    = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
+            $cs   = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemFamily, TotalPhysicalMemory -ErrorAction SilentlyContinue
+            $bb   = Get-CimInstance Win32_BaseBoard -Property SerialNumber -ErrorAction SilentlyContinue | Select-Object -First 1
+            $bios = Get-CimInstance Win32_BIOS -Property SerialNumber -ErrorAction SilentlyContinue | Select-Object -First 1
+            $os   = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber -ErrorAction SilentlyContinue
+            $dk   = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -Property FreeSpace, Size -ErrorAction SilentlyContinue
 
-        # Telemetria de GPU
-        $gpus = Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue
-        $gpuName = if ($gpus) {
-            $ded = $gpus | Where-Object { $_.Name -notmatch "Basic|Remote|Virtual" } | Select-Object -First 1
-            if ($ded) { $ded.Name.Trim() } else { $gpus[0].Name.Trim() }
-        } else { "GPU Estandar" }
+            $gpus = Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue
+            $gpuName = if ($gpus) {
+                $ded = $gpus | Where-Object { $_.Name -notmatch "Basic|Remote|Virtual" } | Select-Object -First 1
+                if ($ded) { $ded.Name.Trim() } else { $gpus[0].Name.Trim() }
+            } else { "GPU Estandar" }
 
-        # Telemetria de Salud SMART y Tipo de Disco
-        $diskDrive = Get-CimInstance Win32_DiskDrive -Property Model, Status, MediaType -ErrorAction SilentlyContinue | Select-Object -First 1
-        $diskHealth = if ($diskDrive -and $diskDrive.Status -eq "OK") { "SMART OK" } elseif ($diskDrive) { "SMART $($diskDrive.Status)" } else { "SMART OK" }
-        $diskType = if ($diskDrive -and ($diskDrive.Model -match "NVMe|SSD" -or $diskDrive.MediaType -match "SSD")) { "SSD NVMe" } else { "HDD/SSD" }
+            $diskDrive = Get-CimInstance Win32_DiskDrive -Property Model, Status, MediaType -ErrorAction SilentlyContinue | Select-Object -First 1
+            $diskHealth = if ($diskDrive -and $diskDrive.Status -eq "OK") { "SMART OK" } elseif ($diskDrive) { "SMART $($diskDrive.Status)" } else { "SMART OK" }
+            $diskType = if ($diskDrive -and ($diskDrive.Model -match "NVMe|SSD" -or $diskDrive.MediaType -match "SSD")) { "SSD NVMe" } else { "HDD/SSD" }
 
-        # Telemetria de Bateria
-        $bat = Get-CimInstance Win32_Battery -Property EstimatedChargeRemaining, BatteryStatus -ErrorAction SilentlyContinue | Select-Object -First 1
-        $batStr = if ($bat -and $bat.EstimatedChargeRemaining) {
-            "$($bat.EstimatedChargeRemaining)% $(if ($bat.BatteryStatus -eq 2) { '(Cargando)' } else { '(Bateria)' })"
-        } else {
-            "AC Directo (Desktop)"
-        }
-
-        # Telemetria de Modelo de Equipo
-        $modeloStr = if ($cs) {
-            $mfg = if ($cs.Manufacturer) { $cs.Manufacturer.Trim() } else { "" }
-            $mod = if ($cs.Model) { $cs.Model.Trim() } else { "" }
-            $fam = if ($cs.SystemFamily -and $cs.SystemFamily -ne "Default string") { "($($cs.SystemFamily.Trim()))" } else { "" }
-            "$mfg $mod $fam".Trim()
-        } else { "Estacion Local" }
-
-        # Estado de Red WAN
-        $netStatus = "OFFLINE"
-        $netCol = "#f87171"
-        try {
-            $tcp = New-Object System.Net.Sockets.TcpClient
-            $ar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
-            if ($ar.AsyncWaitHandle.WaitOne(300, $false) -and $tcp.Connected) {
-                $netStatus = "WAN ONLINE"
-                $netCol = "#34d399"
-                $tcp.EndConnect($ar)
+            $bat = Get-CimInstance Win32_Battery -Property EstimatedChargeRemaining, BatteryStatus -ErrorAction SilentlyContinue | Select-Object -First 1
+            $batStr = if ($bat -and $bat.EstimatedChargeRemaining) {
+                "$($bat.EstimatedChargeRemaining)% $(if ($bat.BatteryStatus -eq 2) { '(Cargando)' } else { '(Bateria)' })"
+            } else {
+                "AC Directo (Desktop)"
             }
-            $tcp.Close()
-        } catch {}
 
-        $cpuStr = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
-        $ramGB = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
-        $discoGB = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
-        $discoTotalGB = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
-        $soStr = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
+            $modeloStr = if ($cs) {
+                $mfg = if ($cs.Manufacturer) { $cs.Manufacturer.Trim() } else { "" }
+                $mod = if ($cs.Model) { $cs.Model.Trim() } else { "" }
+                $fam = if ($cs.SystemFamily -and $cs.SystemFamily -ne "Default string") { "($($cs.SystemFamily.Trim()))" } else { "" }
+                "$mfg $mod $fam".Trim()
+            } else { "Estacion Local" }
 
-        $global:cpuInfo = $c
-        $global:osInfo = $os
-        $global:telemetriaCpu = $cpuStr
-        $global:telemetriaGPU = $gpuName
-        $global:telemetriaModelo = $modeloStr
-        $global:telemetriaDiskHealth = $diskHealth
-        $global:telemetriaDiskType = $diskType
-        $global:telemetriaBateria = $batStr
-        $global:telemetriaRamGB = $ramGB
-        $global:telemetriaDisco = $discoGB
-        $global:telemetriaDiscoTotal = $discoTotalGB
-        $global:telemetriaSO = $soStr
-        $global:telemetriaNet = $netStatus
-        $global:telemetriaNetColor = $netCol
+            $mbSerial = if ($bb -and $bb.SerialNumber -and $bb.SerialNumber -notmatch "Default string|To be filled|None") {
+                $bb.SerialNumber.Trim()
+            } elseif ($bios -and $bios.SerialNumber -and $bios.SerialNumber -notmatch "Default string|To be filled|None") {
+                $bios.SerialNumber.Trim()
+            } else {
+                if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "UNKNOWN_SERIAL" }
+            }
 
-        $txtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $cpuStr"
-        $txtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $gpuName"
-        $txtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $ramGB GB"
-        $txtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) C: $discoGB GB LIBRES [$diskHealth]"
-        $txtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $soStr"
-        $txtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $batStr"
-        $txtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $netStatus"
-        $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($netCol)
+            $netStatus = "OFFLINE"
+            $netCol = "#f87171"
+            try {
+                $tcp = New-Object System.Net.Sockets.TcpClient
+                $ar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
+                if ($ar.AsyncWaitHandle.WaitOne(300, $false) -and $tcp.Connected) {
+                    $netStatus = "WAN ONLINE"
+                    $netCol = "#34d399"
+                    $tcp.EndConnect($ar)
+                }
+                $tcp.Close()
+            } catch {}
 
-        if ($script:EdictoSeleccionado) {
-            & $script:ActualizarInspector $script:EdictoSeleccionado
-        }
-    } catch {}
+            return [PSCustomObject]@{
+                CpuInfo      = $c
+                OsInfo       = $os
+                CpuStr       = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
+                GpuName      = $gpuName
+                ModeloStr    = $modeloStr
+                MbSerial     = $mbSerial
+                DiskHealth   = $diskHealth
+                DiskType     = $diskType
+                BatStr       = $batStr
+                RamGB        = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+                DiscoGB      = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
+                DiscoTotalGB = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
+                SoStr        = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
+                NetStatus    = $netStatus
+                NetCol       = $netCol
+            }
+        })
+
+        $asyncTel = $psTel.BeginInvoke()
+        $telTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $telTimer.Interval = [System.TimeSpan]::FromMilliseconds(150)
+        $telTimer.Add_Tick({
+            if ($asyncTel.IsCompleted) {
+                $telTimer.Stop()
+                try {
+                    $res = $psTel.EndInvoke($asyncTel) | Select-Object -First 1
+                    if ($res) {
+                        $global:cpuInfo              = $res.CpuInfo
+                        $global:osInfo               = $res.OsInfo
+                        $global:telemetriaCpu        = $res.CpuStr
+                        $global:telemetriaGPU        = $res.GpuName
+                        $global:telemetriaModelo     = $res.ModeloStr
+                        $global:telemetriaDiskHealth = $res.DiskHealth
+                        $global:telemetriaDiskType   = $res.DiskType
+                        $global:telemetriaBateria    = $res.BatStr
+                        $global:telemetriaRamGB      = $res.RamGB
+                        $global:telemetriaDisco      = $res.DiscoGB
+                        $global:telemetriaDiscoTotal = $res.DiscoTotalGB
+                        $global:telemetriaSO         = $res.SoStr
+                        $global:telemetriaNet        = $res.NetStatus
+                        $global:telemetriaNetColor   = $res.NetCol
+
+                        $txtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $($res.CpuStr)"
+                        $txtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $($res.GpuName)"
+                        $txtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($res.RamGB) GB"
+                        $txtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) C: $($res.DiscoGB) GB LIBRES [$($res.DiskHealth)]"
+                        $txtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $($res.SoStr)"
+                        $txtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $($res.BatStr)"
+                        $txtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $($res.NetStatus)"
+                        $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($res.NetCol)
+
+                        if ($script:EdictoSeleccionado) {
+                            & $script:ActualizarInspector $script:EdictoSeleccionado
+                        }
+
+                        $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+                        $auditDiff = Save-HardwareAudit -Serial $res.MbSerial -Hostname $hostName -Cpu $res.CpuStr -Gpu $res.GpuName -RamGB $res.RamGB -DiskFreeGB $res.DiscoGB -DiskTotalGB $res.DiscoTotalGB -DiskHealth $res.DiskHealth -Battery $res.BatStr -OS $res.SoStr
+                        if ($auditDiff -and $auditDiff.HasPrevious) {
+                            $signDisk = if ($auditDiff.DiskDeltaGB -ge 0) { "+$($auditDiff.DiskDeltaGB)" } else { "$($auditDiff.DiskDeltaGB)" }
+                            $smartNote = if ($auditDiff.SmartChanged) { " | SMART: $($auditDiff.SmartChanged)" } else { "" }
+                            $global:TxtEstado.Text = "[SQLite] Serial $($res.MbSerial) (Visita #$($auditDiff.VisitCount)): Disco $signDisk GB vs $($auditDiff.PrevDate)$smartNote"
+                            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
+                        }
+                    }
+                } catch {
+                    Write-SoftTechCrashLog -Context "TelemetryRunspace.EndInvoke" -ErrorRecord $_
+                } finally {
+                    $psTel.Dispose()
+                }
+            }
+        })
+        $telTimer.Start()
+    } catch {
+        Write-SoftTechCrashLog -Context "Window.Add_ContentRendered" -ErrorRecord $_
+    }
 })
 
 # Optimizacion de Memoria RAM en Reposo (Working Set Trimming)
@@ -2989,8 +3346,15 @@ $window.Add_StateChanged({
     }
 })
 
-# Auto-limpieza en TEMP si se cerro un ejecutable standalone
+# Auto-limpieza en TEMP y cierre de RunspacePool
 $window.Add_Closed({
+    try {
+        if ($script:RunspacePool) {
+            $script:RunspacePool.Close()
+            $script:RunspacePool.Dispose()
+        }
+    } catch {}
+
     if (Test-Path "$env:TEMP\SoftTech") {
         $activeProcesses = Get-CimInstance Win32_Process -Filter "Name LIKE '%powershell%'" -ErrorAction SilentlyContinue |
             Where-Object { $_.CommandLine -like "*$env:TEMP\SoftTech*" }

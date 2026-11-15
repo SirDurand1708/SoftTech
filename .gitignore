@@ -1,7 +1,16 @@
-# Temporary, build, and cache files
+# Temporary, build, database, and cache files
 *.tmp
 *.log
+*_build.log
+compile_*.log
 softtech_crash.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.pfx
+*.p12
 *~
 *.bak
 *.swp

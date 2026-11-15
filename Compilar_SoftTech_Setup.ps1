@@ -42,6 +42,7 @@ $baseFiles = @(
     "SoftTech_Launcher.ps1",
     "SoftTech_Launcher.bat",
     "SoftTech_Icon.ico",
+    "SoftTech_Manifest.json",
     "Compilar_SoftTech_Exe.ps1",
     "Desinstalar_SoftTech.ps1",
     "README.md"
@@ -90,6 +91,21 @@ Write-Host "`n[*] Compilando SoftTech_Setup.exe con PS2EXE..." -ForegroundColor 
 Invoke-ps2exe @ps2exeParams
 
 if (Test-Path -LiteralPath $outputSetupExe) {
+    # Firma de Codigo Digital Authenticode (Mitigacion SmartScreen)
+    Write-Host "`n[*] Aplicando firma de codigo digital Authenticode al instalador..." -ForegroundColor Cyan
+    try {
+        $certSubject = "CN=SoftTech Sovereign Code Signing"
+        $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -eq $certSubject -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
+        if (-not $cert) {
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $certSubject -FriendlyName "SoftTech Sovereign Enterprise Signing" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(5)
+            Write-Host "  [OK] Certificado autofirmado local creado: $($cert.Thumbprint)" -ForegroundColor Green
+        }
+        $sig = Set-AuthenticodeSignature -FilePath $outputSetupExe -Certificate $cert -HashAlgorithm SHA256
+        Write-Host "  [OK] Firma aplicada a $(Split-Path -Leaf $outputSetupExe): Estado = $($sig.Status)" -ForegroundColor Green
+    } catch {
+        Write-Host "  [!] Advertencia al firmar instalador: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+
     $tamKB = [math]::Round((Get-Item $outputSetupExe).Length / 1KB, 1)
     Write-Host "`n==============================================================================" -ForegroundColor Green
     Write-Host "  INSTALADOR GENERADO CON EXITO: SoftTech_Setup.exe" -ForegroundColor Green

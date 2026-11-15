@@ -41,6 +41,12 @@ if (-not (Get-Command Invoke-ps2exe -ErrorAction SilentlyContinue)) {
     exit
 }
 
+# Regenerar manifiesto criptografico SHA-256 antes de empaquetar
+$manifestGen = Join-Path $root "Generar_Manifiesto_SHA256.ps1"
+if (Test-Path -LiteralPath $manifestGen) {
+    & $manifestGen
+}
+
 # Construir mapa de archivos para incrustar en el ejecutable
 $embedMap = @{}
 $scripts = Get-ChildItem -Path "$ps1Dir\*.ps1" -File
@@ -48,6 +54,13 @@ foreach ($s in $scripts) {
     $targetPath = "%TEMP%\SoftTech\EJECUTABLES\PS1\$($s.Name)"
     $embedMap[$targetPath] = $s.FullName
     Write-Host "  -> Incrustando: $($s.Name)" -ForegroundColor Gray
+}
+
+# Incrustar el Manifiesto SHA-256 si existe
+$manifestFile = Join-Path $root "SoftTech_Manifest.json"
+if (Test-Path -LiteralPath $manifestFile) {
+    $embedMap["%TEMP%\SoftTech\SoftTech_Manifest.json"] = $manifestFile
+    Write-Host "  -> Incrustando Manifiesto SHA-256: SoftTech_Manifest.json" -ForegroundColor Cyan
 }
 
 # Incrustar el Icono Soberano si existe
@@ -84,6 +97,21 @@ if (Test-Path -LiteralPath $iconFile) {
 Invoke-ps2exe @ps2exeParams
 
 if (Test-Path -LiteralPath $outputExe) {
+    # Firma de Codigo Digital Authenticode (Mitigacion SmartScreen)
+    Write-Host "`n[*] Aplicando firma de codigo digital Authenticode..." -ForegroundColor Cyan
+    try {
+        $certSubject = "CN=SoftTech Sovereign Code Signing"
+        $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -eq $certSubject -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
+        if (-not $cert) {
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $certSubject -FriendlyName "SoftTech Sovereign Enterprise Signing" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(5)
+            Write-Host "  [OK] Certificado autofirmado local creado: $($cert.Thumbprint)" -ForegroundColor Green
+        }
+        $sig = Set-AuthenticodeSignature -FilePath $outputExe -Certificate $cert -HashAlgorithm SHA256
+        Write-Host "  [OK] Firma aplicada a $(Split-Path -Leaf $outputExe): Estado = $($sig.Status)" -ForegroundColor Green
+    } catch {
+        Write-Host "  [!] Advertencia al firmar ejecutable: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+
     $tamKB = [math]::Round((Get-Item $outputExe).Length / 1KB, 1)
     Write-Host ""
     Write-Host "==============================================================================" -ForegroundColor Green
