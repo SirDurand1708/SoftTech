@@ -18,7 +18,7 @@ Write-Host "====================================================================
 Write-Host "Iniciando verificacion profunda de arquitectura, sintaxis y rendimiento..." -ForegroundColor DarkGray
 Write-Host ""
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
+$root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/') }
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $launcherFile = Join-Path $root "SoftTech_Launcher.ps1"
 

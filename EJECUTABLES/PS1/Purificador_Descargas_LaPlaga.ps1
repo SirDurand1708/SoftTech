@@ -260,15 +260,14 @@ function Instalar-CentinelaPermanente {
         New-Item -ItemType Directory -Path $installDir -Force | Out-Null
     }
 
-    $scriptParent = Split-Path -Parent $MyInvocation.MyCommand.Definition
-    if (-not $scriptParent) { $scriptParent = $PSScriptRoot }
+    $scriptParent = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { Split-Path -Parent $MyInvocation.MyCommand.Definition }
 
     $candidatos = @(
         (Join-Path $scriptParent "..\Purificador_Descargas.exe"),
         (Join-Path $scriptParent "Purificador_Descargas.exe"),
         "$env:TEMP\SoftTech\EJECUTABLES\Purificador_Descargas.exe",
         "$env:LOCALAPPDATA\SoftTech\EJECUTABLES\Purificador_Descargas.exe",
-        "C:\Program Files\SoftTech\EJECUTABLES\Purificador_Descargas.exe"
+        (Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\Purificador_Descargas.exe")
     )
     $origenExe = $null
     foreach ($cand in $candidatos) {
@@ -278,7 +277,7 @@ function Instalar-CentinelaPermanente {
         }
     }
 
-    if (Test-Path -LiteralPath $origenExe) {
+    if ($origenExe -and (Test-Path -LiteralPath $origenExe)) {
         # Si existe el binario .EXE, copiarlo y registrarlo
         $destExe = Join-Path $installDir "Purificador_Descargas.exe"
         Copy-Item -LiteralPath $origenExe -Destination $destExe -Force

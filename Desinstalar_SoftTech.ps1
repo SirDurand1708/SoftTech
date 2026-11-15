@@ -1,6 +1,9 @@
 ﻿# ==============================================================================
 #   SOFTTECH SOVEREIGN SUITE - DESINSTALADOR OFICIAL
 # ==============================================================================
+param(
+    [switch]$Force
+)
 
 try {
     if ([System.Console]::Title) {
@@ -10,9 +13,6 @@ try {
 } catch {}
 
 $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - DESINSTALADOR"
-param(
-    [switch]$Force
-)
 
 Clear-Host
 

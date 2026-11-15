@@ -1,9 +1,16 @@
-# Temporary and cache files
+# Temporary, build, and cache files
 *.tmp
 *.log
+softtech_crash.log
 *~
 *.bak
 *.swp
+*.cache
+*.pdb
+*_v4.exe
+codigo_completo.txt
+build/
+dist/
 
 # Testing and scratch files
 test_*.ps1

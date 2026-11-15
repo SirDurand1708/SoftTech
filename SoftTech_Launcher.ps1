@@ -28,13 +28,18 @@ $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 # 2. Localizacion Inteligente y Espejo Resiliente de la Cripta de Scripts PS1
-$scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) }
-if (-not $scriptDir -or -not (Test-Path -LiteralPath $scriptDir)) {
-    $scriptDir = $PWD.Path
+$scriptDir = if ($PSScriptRoot) {
+    $PSScriptRoot
+} elseif ($PSCommandPath) {
+    Split-Path -Parent $PSCommandPath
+} elseif ([System.AppDomain]::CurrentDomain.BaseDirectory) {
+    [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/')
+} else {
+    Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 }
 
 $localPs1      = Join-Path $scriptDir "EJECUTABLES\PS1"
-$installedPs1  = "C:\Program Files\SoftTech\EJECUTABLES\PS1"
+$installedPs1  = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
 $localAppPs1   = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
 $tempPs1       = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
 
@@ -131,6 +136,59 @@ if (-not (Test-Path -LiteralPath $prefDir)) {
 }
 $prefFile = Join-Path $prefDir "sovereign_ui_prefs.json"
 $customPresetsFile = Join-Path $prefDir "sovereign_custom_presets.json"
+$script:CrashLogFile = Join-Path $prefDir "softtech_crash.log"
+
+function global:Write-SoftTechCrashLog {
+    param(
+        [string]$Context = "General",
+        [object]$ErrorRecord
+    )
+    try {
+        if (-not (Test-Path -LiteralPath $prefDir)) {
+            New-Item -ItemType Directory -Path $prefDir -Force -ErrorAction SilentlyContinue | Out-Null
+        }
+        $timestamp = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss.fff")
+        $ex = if ($ErrorRecord -is [System.Management.Automation.ErrorRecord]) {
+            $ErrorRecord.Exception
+        } elseif ($ErrorRecord -is [System.Exception]) {
+            $ErrorRecord
+        } else {
+            $null
+        }
+        $exType = if ($ex) { $ex.GetType().FullName } else { "UnknownError" }
+        $msg = if ($ex) { $ex.Message } else { "$ErrorRecord" }
+        $inner = if ($ex -and $ex.InnerException) {
+            "`n  InnerException: $($ex.InnerException.GetType().FullName): $($ex.InnerException.Message)"
+        } else { "" }
+        $stack = if ($ErrorRecord -is [System.Management.Automation.ErrorRecord] -and $ErrorRecord.ScriptStackTrace) {
+            $ErrorRecord.ScriptStackTrace
+        } elseif ($ex -and $ex.StackTrace) {
+            $ex.StackTrace
+        } else { "N/A" }
+        $inv = if ($ErrorRecord -is [System.Management.Automation.ErrorRecord] -and $ErrorRecord.InvocationInfo) {
+            "Linea $($ErrorRecord.InvocationInfo.ScriptLineNumber): $($ErrorRecord.InvocationInfo.Line.Trim())"
+        } else { "N/A" }
+
+        $entry = @"
+================================================================================
+[$timestamp] [CRASH/EXCEPTION] Contexto: $Context
+  Tipo      : $exType
+  Mensaje   : $msg$inner
+  Ubicacion : $inv
+  StackTrace:
+$stack
+================================================================================
+"@
+        Add-Content -LiteralPath $script:CrashLogFile -Value $entry -Encoding UTF8 -ErrorAction SilentlyContinue
+    } catch {}
+
+    try {
+        if ($global:TxtEstado) {
+            $global:TxtEstado.Text = "[ERROR CONTROLADO] Detalle registrado en softtech_crash.log ($Context)"
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
+        }
+    } catch {}
+}
 
 $script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Recents = [System.Collections.Generic.List[string]]::new()
@@ -218,9 +276,7 @@ function Play-Sound ([string]$snd = "Asterisk") {
 
 # 4. Telemetria Forense Inicial Ultrarrapida (< 5ms Startup Instantaneo)
 $cpuInfo = $null
-$csInfo  = $null
 $osInfo  = $null
-$diskC   = $null
 
 $telemetriaHost        = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
 $telemetriaCpu         = "Detectando CPU..."
@@ -828,26 +884,32 @@ function global:Invoke-ToolExecution ($item) {
         $timerProc = New-Object System.Windows.Threading.DispatcherTimer
         $timerProc.Interval = [System.TimeSpan]::FromMilliseconds(800)
         $timerProc.Add_Tick({
-            if ($proc.HasExited) {
-                $timerProc.Stop()
-                $horaFin = (Get-Date).ToString("HH:mm:ss")
-                if ($script:ActiveProcess -eq $proc) {
-                    $script:ActiveProcess = $null
-                }
-                if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
-                    $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Collapsed
-                }
-                $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($item.Nombre)."
-                $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+            try {
+                if ($proc.HasExited) {
+                    $timerProc.Stop()
+                    $horaFin = (Get-Date).ToString("HH:mm:ss")
+                    if ($script:ActiveProcess -eq $proc) {
+                        $script:ActiveProcess = $null
+                    }
+                    if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
+                        $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Collapsed
+                    }
+                    $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($item.Nombre)."
+                    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
-                if ($script:IsQueueRunning) {
-                    & $script:AdvanceQueueStep
+                    if ($script:IsQueueRunning) {
+                        & $script:AdvanceQueueStep
+                    }
                 }
+            } catch {
+                try { $timerProc.Stop() } catch {}
+                Write-SoftTechCrashLog -Context "DispatcherTimer.Add_Tick ($($item.Id))" -ErrorRecord $_
             }
         })
         $timerProc.Start()
     } catch {
         Play-Sound "Hand"
+        Write-SoftTechCrashLog -Context "Invoke-ToolExecution ($($item.Id))" -ErrorRecord $_
         $global:TxtEstado.Text = "OPERACION CANCELADA o denegada por la barrera UAC de Windows."
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f87171")
         if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
@@ -1431,7 +1493,6 @@ $script:TxtBusqueda  = $window.FindName("TxtBusqueda")
 $script:TxtWatermark = $window.FindName("TxtWatermark")
 
 $script:PanelListaEdictos   = $window.FindName("PanelListaEdictos")
-$script:ListScrollViewer    = $window.FindName("ListScrollViewer")
 $script:TxtContadorSidebar  = $window.FindName("TxtContadorSidebar")
 $global:TxtEstado           = $window.FindName("TxtEstado")
 
@@ -1481,17 +1542,14 @@ $progressQueue         = $window.FindName("ProgressQueue")
 $txtQueueStatus        = $window.FindName("TxtQueueStatus")
 $txtQueueStepCount     = $window.FindName("TxtQueueStepCount")
 $btnEjecutarCola       = $window.FindName("BtnEjecutarCola")
-$txtBtnEjecutarCola    = $window.FindName("TxtBtnEjecutarCola")
 
 # Elementos del Inspector Maestro
 $script:TxtInspBreadcrumb   = $window.FindName("TxtInspBreadcrumb")
 $script:BorderInspBreadcrumb= $window.FindName("BorderInspBreadcrumb")
-$script:TxtInspAdmin        = $window.FindName("TxtInspAdmin")
 $script:BorderInspAdmin     = $window.FindName("BorderInspAdmin")
 $script:TxtInspIcon         = $window.FindName("TxtInspIcon")
 $script:TxtInspTitle        = $window.FindName("TxtInspTitle")
 $script:TxtInspRiesgoBadge  = $window.FindName("TxtInspRiesgoBadge")
-$script:TxtInspLastExec     = $window.FindName("TxtInspLastExec")
 $script:TxtInspSintoma      = $window.FindName("TxtInspSintoma")
 $script:TxtInspDesc         = $window.FindName("TxtInspDesc")
 $script:TxtInspOperaciones  = $window.FindName("TxtInspOperaciones")
@@ -1595,29 +1653,38 @@ if ($isAdmin) {
 }
 
 $btnElevarUac.Add_Click({
-    $exeSelf = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
-    if ($exeSelf -like "*.exe" -and -not ($exeSelf -like "*powershell*")) {
-        Start-Process -FilePath $exeSelf -Verb RunAs
-    } else {
-        Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
+    try {
+        $exeSelf = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        if ($exeSelf -like "*.exe" -and -not ($exeSelf -like "*powershell*")) {
+            Start-Process -FilePath $exeSelf -Verb RunAs
+        } else {
+            Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
+        }
+        $window.Close()
+    } catch {
+        Write-SoftTechCrashLog -Context "btnElevarUac.Add_Click" -ErrorRecord $_
     }
-    $window.Close()
 })
 
 $btnQuickUpdate.Add_Click({
-    $updTool = $tools | Where-Object { $_.Id -eq "actualizador" } | Select-Object -First 1
-    if ($updTool) {
-        Invoke-ToolExecution $updTool
-    } else {
-        Start-Process "https://github.com/SirDurand1708/SoftTech/releases/latest"
+    try {
+        $updTool = $tools | Where-Object { $_.Id -eq "actualizador" } | Select-Object -First 1
+        if ($updTool) {
+            Invoke-ToolExecution $updTool
+        } else {
+            Start-Process "https://github.com/SirDurand1708/SoftTech/releases/latest"
+        }
+    } catch {
+        Write-SoftTechCrashLog -Context "btnQuickUpdate.Add_Click" -ErrorRecord $_
     }
 })
 
 # 1. Copia de Ficha Cliente Enriquecida al Portapapeles (1 Clic)
 $btnQuickFicha.Add_Click({
-    $hora = (Get-Date).ToString("yyyy-MM-dd HH:mm")
-    $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
-    $ficha = @"
+    try {
+        $hora = (Get-Date).ToString("yyyy-MM-dd HH:mm")
+        $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+        $ficha = @"
 ==============================================================================
        INFORME TÉCNICO DE AUDITORÍA & SISTEMA // SOFTTECH SOVEREIGN
 ==============================================================================
@@ -1638,16 +1705,21 @@ Estado del Kernel : Verificado y Calibrado sin anomalías
 Especialista      : SoftTech Solutions // La Plaga Edition
 ==============================================================================
 "@
-    [System.Windows.Clipboard]::SetText($ficha)
-    Play-Sound "Asterisk"
-    $global:TxtEstado.Text = (f "Ficha t~ecnica integral copiada al portapapeles. ~Lista para el cliente!")
-    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+        [System.Windows.Clipboard]::SetText($ficha)
+        Play-Sound "Asterisk"
+        $global:TxtEstado.Text = (f "Ficha t~ecnica integral copiada al portapapeles. ~Lista para el cliente!")
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+    } catch {
+        Play-Sound "Hand"
+        Write-SoftTechCrashLog -Context "btnQuickFicha.Add_Click" -ErrorRecord $_
+    }
 })
 
 # 2. Acta de Servicio Tecnico Imprimible HTML
 $btnQuickActa.Add_Click({
-    Play-Sound "Asterisk"
-    $horaActa = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+    try {
+        Play-Sound "Asterisk"
+        $horaActa = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
     $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
     $actaFile = Join-Path $env:TEMP "SoftTech_Acta_Servicio_$($hostName).html"
 
@@ -1752,16 +1824,21 @@ $btnQuickActa.Add_Click({
     Start-Process $actaFile
     $global:TxtEstado.Text = (f "Acta de Servicio T~ecnico generada y desplegada en navegador.")
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+    } catch {
+        Play-Sound "Hand"
+        Write-SoftTechCrashLog -Context "btnQuickActa.Add_Click" -ErrorRecord $_
+    }
 })
 
 # 3. Exportador de Controladores OEM (DISM)
 $btnBackupDrivers.Add_Click({
-    $dst = "C:\SoftTech_Drivers_Backup_$($env:COMPUTERNAME)"
-    Play-Sound "Asterisk"
-    $global:TxtEstado.Text = "DESPLIEGUE DISM: Exportando controladores OEM a $dst..."
-    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
+    try {
+        $dst = "C:\SoftTech_Drivers_Backup_$($env:COMPUTERNAME)"
+        Play-Sound "Asterisk"
+        $global:TxtEstado.Text = "DESPLIEGUE DISM: Exportando controladores OEM a $dst..."
+        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
 
-    $psScript = @"
+        $psScript = @"
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "   SOFTTECH SOVEREIGN // EXPORTADOR DE CONTROLADORES OEM (DISM KERNEL)        " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -1774,9 +1851,13 @@ explorer.exe "$dst"
 Write-Host "`nPresione cualquier tecla para cerrar esta consola..." -ForegroundColor Gray
 `$null = `$Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
 "@
-    $tmpPs = Join-Path $env:TEMP "SoftTech_BackupDrivers.ps1"
-    Set-Content -LiteralPath $tmpPs -Value $psScript -Encoding UTF8 -Force
-    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmpPs`""
+        $tmpPs = Join-Path $env:TEMP "SoftTech_BackupDrivers.ps1"
+        Set-Content -LiteralPath $tmpPs -Value $psScript -Encoding UTF8 -Force
+        Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmpPs`""
+    } catch {
+        Play-Sound "Hand"
+        Write-SoftTechCrashLog -Context "btnBackupDrivers.Add_Click" -ErrorRecord $_
+    }
 })
 
 # 4. Conmutador de Blindaje Automatico
@@ -2150,16 +2231,22 @@ $script:AdvanceQueueStep = {
 }
 
 $btnEjecutarCola.Add_Click({
-    if ($script:Queue.Count -eq 0) {
-        [System.Windows.MessageBox]::Show("La cola esta vacia. Anade tareas antes de ejecutar.", "Playbook Vacio")
-        return
+    try {
+        if ($script:Queue.Count -eq 0) {
+            [System.Windows.MessageBox]::Show("La cola esta vacia. Anade tareas antes de ejecutar.", "Playbook Vacio")
+            return
+        }
+        $script:IsQueueRunning = $true
+        $script:QueueCurrentIndex = 0
+        $progressQueue.Value = 0
+        $first = $script:Queue[0]
+        $txtQueueStatus.Text = "Paso [1/$($script:Queue.Count)]: $($first.Nombre)..."
+        Invoke-ToolExecution $first
+    } catch {
+        Play-Sound "Hand"
+        $script:IsQueueRunning = $false
+        Write-SoftTechCrashLog -Context "btnEjecutarCola.Add_Click" -ErrorRecord $_
     }
-    $script:IsQueueRunning = $true
-    $script:QueueCurrentIndex = 0
-    $progressQueue.Value = 0
-    $first = $script:Queue[0]
-    $txtQueueStatus.Text = "Paso [1/$($script:Queue.Count)]: $($first.Nombre)..."
-    Invoke-ToolExecution $first
 })
 
 # Variable de Categoria Activa y Seleccion
@@ -2249,8 +2336,13 @@ $script:ActualizarInspector = {
 }
 
 $script:BtnInvocarEdicto.Add_Click({
-    if ($this.Tag) {
-        Invoke-ToolExecution $this.Tag
+    try {
+        if ($this.Tag) {
+            Invoke-ToolExecution $this.Tag
+        }
+    } catch {
+        Play-Sound "Hand"
+        Write-SoftTechCrashLog -Context "BtnInvocarEdicto.Add_Click" -ErrorRecord $_
     }
 })
 
@@ -2401,7 +2493,12 @@ foreach ($item in $tools) {
     $btnQuickRun.Visibility = [System.Windows.Visibility]::Collapsed
     $btnQuickRun.Tag = $item
     $btnQuickRun.Add_Click({
-        Invoke-ToolExecution $this.Tag
+        try {
+            Invoke-ToolExecution $this.Tag
+        } catch {
+            Play-Sound "Hand"
+            Write-SoftTechCrashLog -Context "btnQuickRun.Add_Click" -ErrorRecord $_
+        }
     })
     [void]$spBdg.Children.Add($btnQuickRun)
 
@@ -2439,24 +2536,42 @@ foreach ($item in $tools) {
 
     # Clic Selecciona / Doble Clic Ejecuta Inmediatamente
     $row.Add_MouseDown({
-        $targetItem = $this.Tag
-        & $script:ActualizarInspector $targetItem
-        & $script:RefrescarEstiloSeleccion $targetItem.Id
-        if ($_.ClickCount -ge 2) {
-            Invoke-ToolExecution $targetItem
+        try {
+            $targetItem = $this.Tag
+            & $script:ActualizarInspector $targetItem
+            & $script:RefrescarEstiloSeleccion $targetItem.Id
+            if ($_.ClickCount -ge 2) {
+                Invoke-ToolExecution $targetItem
+            }
+        } catch {
+            Play-Sound "Hand"
+            Write-SoftTechCrashLog -Context "row.Add_MouseDown" -ErrorRecord $_
         }
     })
 
     # Menu Contextual con Clic Derecho
     $ctx = New-Object System.Windows.Controls.ContextMenu
     $m1 = New-Object System.Windows.Controls.MenuItem; $m1.Header = "$([char]::ConvertFromUtf32(0x25B6)) Ejecutar Edicto (Consola)"
-    $m1.Tag = $item; $m1.Add_Click({ Invoke-ToolExecution $this.Tag })
+    $m1.Tag = $item; $m1.Add_Click({
+        try {
+            Invoke-ToolExecution $this.Tag
+        } catch {
+            Play-Sound "Hand"
+            Write-SoftTechCrashLog -Context "ctx.EjecutarEdicto" -ErrorRecord $_
+        }
+    })
     $m2 = New-Object System.Windows.Controls.MenuItem; $m2.Header = "$([char]::ConvertFromUtf32(0x26A1)) Ejecutar y Auto-Cerrar"
     $m2.Tag = $item; $m2.Add_Click({ 
         $old = $script:KeepConsoleOpen
-        $script:KeepConsoleOpen = $false
-        Invoke-ToolExecution $this.Tag
-        $script:KeepConsoleOpen = $old
+        try {
+            $script:KeepConsoleOpen = $false
+            Invoke-ToolExecution $this.Tag
+        } catch {
+            Play-Sound "Hand"
+            Write-SoftTechCrashLog -Context "ctx.EjecutarAutoCerrar" -ErrorRecord $_
+        } finally {
+            $script:KeepConsoleOpen = $old
+        }
     })
     $m3 = New-Object System.Windows.Controls.MenuItem; $m3.Header = "$([char]::ConvertFromUtf32(0x2795)) Anadir a Cola Playbook"
     $m3.Tag = $item; $m3.Add_Click({ Add-ToQueue $this.Tag })
@@ -2767,7 +2882,7 @@ $script:EdictoSeleccionado = $tools[0]
 $iconCandidate = Join-Path $scriptDir "SoftTech_Icon.ico"
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico" }
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $env:LOCALAPPDATA "SoftTech\SoftTech_Icon.ico" }
-if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "C:\Program Files\SoftTech\SoftTech_Icon.ico" }
+if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $env:ProgramFiles "SoftTech\SoftTech_Icon.ico" }
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico" }
 if (Test-Path -LiteralPath $iconCandidate) {
     try {
@@ -2885,6 +3000,13 @@ $window.Add_Closed({
             Remove-Item "$env:TEMP\SoftTech" -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
+})
+
+# Red de Seguridad Global WPF Dispatcher para evitar congelamientos por excepciones no controladas
+$window.Dispatcher.Add_UnhandledException({
+    param($sender, $e)
+    Write-SoftTechCrashLog -Context "WPF.Dispatcher.UnhandledException" -ErrorRecord $e.Exception
+    $e.Handled = $true
 })
 
 # Despliegue de la Cabina

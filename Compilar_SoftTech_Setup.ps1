@@ -2,7 +2,7 @@
 #   COMPILADOR DE INSTALADOR OFICIAL: SoftTech_Setup.exe
 # ==============================================================================
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
+$root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/') }
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $installerScript = Join-Path $root "Instalar_SoftTech.ps1"
 $iconFile = Join-Path $root "SoftTech_Icon.ico"

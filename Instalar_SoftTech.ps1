@@ -62,8 +62,10 @@ $sourceDir = if (Test-Path "$env:TEMP\SoftTech_Setup") {
     $PSScriptRoot
 } elseif ($PSCommandPath) {
     Split-Path -Parent $PSCommandPath
+} elseif ([System.AppDomain]::CurrentDomain.BaseDirectory) {
+    [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/')
 } else {
-    (Get-Location).Path
+    Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 }
 
 # Definir ruta de instalacion segun nivel de privilegios
@@ -161,7 +163,7 @@ try {
     }
     
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
-    $uninstCmd = "powershell.exe -ExecutionPolicy Bypass -File `"$uninstScript`""
+    $uninstCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstScript`""
     
     Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.1.1 [La Plaga Edition]" -Force
     Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.1.1" -Force
