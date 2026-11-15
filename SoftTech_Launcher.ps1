@@ -1223,18 +1223,21 @@ function global:Invoke-ToolExecution ($item) {
                 $asyncRestore = $psRestore.BeginInvoke()
                 $restoreTimer = New-Object System.Windows.Threading.DispatcherTimer
                 $restoreTimer.Interval = [System.TimeSpan]::FromMilliseconds(400)
+                $restoreTimer.Tag = [PSCustomObject]@{ PS = $psRestore; Async = $asyncRestore; ToolId = $item.Id }
                 $restoreTimer.Add_Tick({
-                    if ($asyncRestore.IsCompleted) {
-                        $restoreTimer.Stop()
+                    param($sender, $e)
+                    $rj = $sender.Tag
+                    if ($rj -and $rj.Async.IsCompleted) {
+                        $sender.Stop()
                         try {
-                            $null = $psRestore.EndInvoke($asyncRestore)
-                            if ($psRestore.HadErrors -and $psRestore.Streams.Error.Count -gt 0) {
-                                Write-SoftTechCrashLog -Context "RestoreRunspace.Stream ($($item.Id))" -ErrorRecord $psRestore.Streams.Error[0]
+                            $null = $rj.PS.EndInvoke($rj.Async)
+                            if ($rj.PS.HadErrors -and $rj.PS.Streams.Error.Count -gt 0) {
+                                Write-SoftTechCrashLog -Context "RestoreRunspace.Stream ($($rj.ToolId))" -ErrorRecord $rj.PS.Streams.Error[0]
                             }
                         } catch {
-                            Write-SoftTechCrashLog -Context "RestoreRunspace.EndInvoke ($($item.Id))" -ErrorRecord $_
+                            Write-SoftTechCrashLog -Context "RestoreRunspace.EndInvoke ($($rj.ToolId))" -ErrorRecord $_
                         } finally {
-                            $psRestore.Dispose()
+                            $rj.PS.Dispose()
                         }
                     }
                 })
@@ -1287,18 +1290,22 @@ function global:Invoke-ToolExecution ($item) {
         # Monitorear proceso en UI thread mediante DispatcherTimer (100% libre de excepciones de ThreadPool)
         $timerProc = New-Object System.Windows.Threading.DispatcherTimer
         $timerProc.Interval = [System.TimeSpan]::FromMilliseconds(800)
+        $timerProc.Tag = [PSCustomObject]@{ Proc = $proc; Item = $item }
         $timerProc.Add_Tick({
+            param($sender, $e)
+            $pj = $sender.Tag
+            if (-not $pj) { $sender.Stop(); return }
             try {
-                if ($proc.HasExited) {
-                    $timerProc.Stop()
+                if ($pj.Proc.HasExited) {
+                    $sender.Stop()
                     $horaFin = (Get-Date).ToString("HH:mm:ss")
-                    if ($script:ActiveProcess -eq $proc) {
+                    if ($script:ActiveProcess -eq $pj.Proc) {
                         $script:ActiveProcess = $null
                     }
-                    if ($script:DictBadgesRunning.ContainsKey($item.Id)) {
-                        $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Collapsed
+                    if ($script:DictBadgesRunning.ContainsKey($pj.Item.Id)) {
+                        $script:DictBadgesRunning[$pj.Item.Id].Visibility = [System.Windows.Visibility]::Collapsed
                     }
-                    $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($item.Nombre)."
+                    $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($pj.Item.Nombre)."
                     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
 
                     if ($script:IsQueueRunning) {
@@ -1306,8 +1313,8 @@ function global:Invoke-ToolExecution ($item) {
                     }
                 }
             } catch {
-                try { $timerProc.Stop() } catch {}
-                Write-SoftTechCrashLog -Context "DispatcherTimer.Add_Tick ($($item.Id))" -ErrorRecord $_
+                try { $sender.Stop() } catch {}
+                Write-SoftTechCrashLog -Context "DispatcherTimer.Add_Tick ($($pj.Item.Id))" -ErrorRecord $_
             }
         })
         $timerProc.Start()
@@ -1562,28 +1569,28 @@ $xaml = @'
         <Border Grid.Row="1" Background="#0c1322" Padding="14,6" BorderBrush="#1e2d4a" BorderThickness="0,0,0,1">
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleHost" Text="&#x1F4BB; HOST: ..." Foreground="#f8fafc" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleHost" Text="&#x1F4BB; HOST: ..." Foreground="#f8fafc" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleCpu" Text="&#x2699; SILICON: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleGPU" Text="&#x1F3AE; GPU: ..." Foreground="#fbbf24" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleGPU" Text="&#x1F3AE; GPU: ..." Foreground="#fbbf24" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#c084fc" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleRam" Text="&#x1F9E0; RAM: ..." Foreground="#c084fc" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleDisco" Text="&#x1F4BE; STORAGE C: ..." Foreground="#34d399" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleDisco" Text="&#x1F4BE; STORAGE C: ..." Foreground="#34d399" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#f472b6" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleSO" Text="&#x1F5A5; KERNEL: ..." Foreground="#f472b6" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <TextBlock Name="TxtTeleBateria" Text="&#x1F50B; ENERG&#xCD;A: ..." Foreground="#e2e8f0" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleBateria" Text="&#x1F50B; ENERG&#xCD;A: ..." Foreground="#e2e8f0" FontSize="10" FontWeight="Bold"/>
                 </Border>
                 <Border Background="#152238" BorderBrush="#22385c" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,0,2">
-                    <TextBlock Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="TxtTeleNet" Text="&#x1F310; RED: ..." Foreground="#38bdf8" FontSize="10" FontWeight="Bold"/>
                 </Border>
             </WrapPanel>
         </Border>
@@ -1966,25 +1973,25 @@ $script:BtnInvocarEdicto    = $window.FindName("BtnInvocarEdicto")
 $script:TxtBtnInvocar       = $window.FindName("TxtBtnInvocar")
 
 # Elementos de Telemetria Matrix
-$txtTeleHost          = $window.FindName("TxtTeleHost")
-$txtTeleCpu           = $window.FindName("TxtTeleCpu")
-$txtTeleGPU           = $window.FindName("TxtTeleGPU")
-$txtTeleRam           = $window.FindName("TxtTeleRam")
-$txtTeleDisco         = $window.FindName("TxtTeleDisco")
-$txtTeleSO            = $window.FindName("TxtTeleSO")
-$txtTeleBateria       = $window.FindName("TxtTeleBateria")
-$txtTeleNet           = $window.FindName("TxtTeleNet")
+$script:TxtTeleHost    = $window.FindName("TxtTeleHost")
+$script:TxtTeleCpu     = $window.FindName("TxtTeleCpu")
+$script:TxtTeleGPU     = $window.FindName("TxtTeleGPU")
+$script:TxtTeleRam     = $window.FindName("TxtTeleRam")
+$script:TxtTeleDisco   = $window.FindName("TxtTeleDisco")
+$script:TxtTeleSO      = $window.FindName("TxtTeleSO")
+$script:TxtTeleBateria = $window.FindName("TxtTeleBateria")
+$script:TxtTeleNet     = $window.FindName("TxtTeleNet")
 
 # Poblado Inicial de Telemetria
-$txtTeleHost.Text    = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $telemetriaHost"
-$txtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $telemetriaCpu"
-$txtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $telemetriaGPU"
-$txtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($telemetriaRamGB) GB"
-$txtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $($telemetriaDisco) GB LIBRES"
-$txtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $telemetriaSO"
-$txtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $telemetriaBateria"
-$txtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $telemetriaNet"
-$txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($telemetriaNetColor)
+$script:TxtTeleHost.Text    = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $telemetriaHost"
+$script:TxtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $telemetriaCpu"
+$script:TxtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $telemetriaGPU"
+$script:TxtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($telemetriaRamGB) GB"
+$script:TxtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) STORAGE C: $($telemetriaDisco) GB LIBRES"
+$script:TxtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $telemetriaSO"
+$script:TxtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $telemetriaBateria"
+$script:TxtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $telemetriaNet"
+$script:TxtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($telemetriaNetColor)
 
 # Sincronizacion Inicial de Botones
 function Update-BlindajeUI {
@@ -3294,35 +3301,80 @@ if (Test-Path -LiteralPath $iconCandidate) {
     } catch {}
 }
 
-# Carga de Telemetria Asincrona en RunspacePool (UI WPF 100% Fluida sin Bloqueos)
-$window.Add_ContentRendered({
+# Carga de Telemetria Asincrona en RunspacePool (UI WPF 100% Fluida sin Bloqueos ni Bug de Scope)
+$script:TelemetrySync = [hashtable]::Synchronized(@{
+    Dispatcher  = $window.Dispatcher
+    Host        = $script:TxtTeleHost
+    Cpu         = $script:TxtTeleCpu
+    GPU         = $script:TxtTeleGPU
+    Ram         = $script:TxtTeleRam
+    Disco       = $script:TxtTeleDisco
+    SO          = $script:TxtTeleSO
+    Bateria     = $script:TxtTeleBateria
+    Net         = $script:TxtTeleNet
+    LastResult  = $null
+    SqliteSaved = $false
+    IsRunning   = $false
+})
+
+function global:Start-TelemetryProbe {
+    if ($script:TelemetrySync.IsRunning) { return }
+    $script:TelemetrySync.IsRunning = $true
+
     try {
         $psTel = [powershell]::Create()
         $psTel.RunspacePool = $script:RunspacePool
         [void]$psTel.AddScript({
-            $c    = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction SilentlyContinue | Select-Object -First 1
-            $cs   = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemFamily, TotalPhysicalMemory -ErrorAction SilentlyContinue
-            $bb   = Get-CimInstance Win32_BaseBoard -Property SerialNumber -ErrorAction SilentlyContinue | Select-Object -First 1
-            $bios = Get-CimInstance Win32_BIOS -Property SerialNumber -ErrorAction SilentlyContinue | Select-Object -First 1
-            $os   = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber -ErrorAction SilentlyContinue
-            $dk   = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -Property FreeSpace, Size -ErrorAction SilentlyContinue
+            param($sync)
 
-            $gpus = Get-CimInstance Win32_VideoController -Property Name -ErrorAction SilentlyContinue
-            $gpuName = if ($gpus) {
-                $ded = $gpus | Where-Object { $_.Name -notmatch "Basic|Remote|Virtual" } | Select-Object -First 1
-                if ($ded) { $ded.Name.Trim() } else { $gpus[0].Name.Trim() }
-            } else { "GPU Estandar" }
+            $c = $null
+            try { $c = Get-CimInstance Win32_Processor -Property Name, NumberOfCores, NumberOfLogicalProcessors -ErrorAction Stop | Select-Object -First 1 } catch {}
 
-            $diskDrive = Get-CimInstance Win32_DiskDrive -Property Model, Status, MediaType -ErrorAction SilentlyContinue | Select-Object -First 1
-            $diskHealth = if ($diskDrive -and $diskDrive.Status -eq "OK") { "SMART OK" } elseif ($diskDrive) { "SMART $($diskDrive.Status)" } else { "SMART OK" }
-            $diskType = if ($diskDrive -and ($diskDrive.Model -match "NVMe|SSD" -or $diskDrive.MediaType -match "SSD")) { "SSD NVMe" } else { "HDD/SSD" }
+            $cs = $null
+            try { $cs = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemFamily, TotalPhysicalMemory -ErrorAction Stop | Select-Object -First 1 } catch {}
 
-            $bat = Get-CimInstance Win32_Battery -Property EstimatedChargeRemaining, BatteryStatus -ErrorAction SilentlyContinue | Select-Object -First 1
-            $batStr = if ($bat -and $bat.EstimatedChargeRemaining) {
-                "$($bat.EstimatedChargeRemaining)% $(if ($bat.BatteryStatus -eq 2) { '(Cargando)' } else { '(Bateria)' })"
-            } else {
-                "AC Directo (Desktop)"
+            $bb = $null
+            try { $bb = Get-CimInstance Win32_BaseBoard -Property SerialNumber -ErrorAction Stop | Select-Object -First 1 } catch {}
+
+            $bios = $null
+            try { $bios = Get-CimInstance Win32_BIOS -Property SerialNumber -ErrorAction Stop | Select-Object -First 1 } catch {}
+
+            $os = $null
+            try { $os = Get-CimInstance Win32_OperatingSystem -Property Caption, BuildNumber, FreePhysicalMemory -ErrorAction Stop | Select-Object -First 1 } catch {}
+
+            $dk = $null
+            try { $dk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -Property FreeSpace, Size -ErrorAction Stop | Select-Object -First 1 } catch {}
+
+            $gpuName = "Estandar"
+            try {
+                $gpus = Get-CimInstance Win32_VideoController -Property Name -ErrorAction Stop
+                if ($gpus) {
+                    $ded = $gpus | Where-Object { $_.Name -notmatch "Basic|Remote|Virtual" } | Select-Object -First 1
+                    if ($ded -and $ded.Name) { $gpuName = $ded.Name.Trim() }
+                    elseif ($gpus[0].Name) { $gpuName = $gpus[0].Name.Trim() }
+                }
+            } catch { $gpuName = "Estandar" }
+
+            $diskHealth = "SMART N/A"
+            $diskType = "HDD/SSD"
+            try {
+                $diskDrive = Get-CimInstance Win32_DiskDrive -Property Model, Status, MediaType -ErrorAction Stop | Select-Object -First 1
+                if ($diskDrive) {
+                    $diskHealth = if ($diskDrive.Status -eq "OK") { "SMART OK" } elseif ($diskDrive.Status) { "SMART $($diskDrive.Status)" } else { "SMART OK" }
+                    $diskType = if ($diskDrive.Model -match "NVMe|SSD" -or $diskDrive.MediaType -match "SSD") { "SSD NVMe" } else { "HDD/SSD" }
+                }
+            } catch {
+                $diskHealth = "SMART N/A"
+                $diskType = "HDD/SSD"
             }
+
+            $batStr = "N/A (AC Directo)"
+            try {
+                $bat = Get-CimInstance Win32_Battery -Property EstimatedChargeRemaining, BatteryStatus -ErrorAction Stop | Select-Object -First 1
+                if ($bat -and $null -ne $bat.EstimatedChargeRemaining) {
+                    $batStr = "$($bat.EstimatedChargeRemaining)% $(if ($bat.BatteryStatus -eq 2) { '(Cargando)' } else { '(Bateria)' })"
+                }
+            } catch { $batStr = "N/A" }
 
             $modeloStr = if ($cs) {
                 $mfg = if ($cs.Manufacturer) { $cs.Manufacturer.Trim() } else { "" }
@@ -3344,7 +3396,7 @@ $window.Add_ContentRendered({
             try {
                 $tcp = New-Object System.Net.Sockets.TcpClient
                 $ar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
-                if ($ar.AsyncWaitHandle.WaitOne(300, $false) -and $tcp.Connected) {
+                if ($ar.AsyncWaitHandle.WaitOne(350, $false) -and $tcp.Connected) {
                     $netStatus = "WAN ONLINE"
                     $netCol = "#34d399"
                     $tcp.EndConnect($ar)
@@ -3352,33 +3404,74 @@ $window.Add_ContentRendered({
                 $tcp.Close()
             } catch {}
 
-            return [PSCustomObject]@{
+            $cpuStr = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
+            $ramGB = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
+            $ramFreeGB = if ($os -and $os.FreePhysicalMemory) { [math]::Round($os.FreePhysicalMemory / 1MB, 1) } else { 0 }
+            $discoGB = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
+            $discoTotalGB = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
+            $soStr = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
+            $hostStr = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+
+            $resObj = [PSCustomObject]@{
                 CpuInfo      = $c
                 OsInfo       = $os
-                CpuStr       = if ($c -and $c.Name) { $c.Name.Trim() -replace '\s+', ' ' } else { "CPU Multinucleo" }
+                HostStr      = $hostStr
+                CpuStr       = $cpuStr
                 GpuName      = $gpuName
                 ModeloStr    = $modeloStr
                 MbSerial     = $mbSerial
                 DiskHealth   = $diskHealth
                 DiskType     = $diskType
                 BatStr       = $batStr
-                RamGB        = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 1) } else { 0 }
-                DiscoGB      = if ($dk) { [math]::Round($dk.FreeSpace / 1GB, 1) } else { 0 }
-                DiscoTotalGB = if ($dk) { [math]::Round($dk.Size / 1GB, 1) } else { 0 }
-                SoStr        = if ($os -and $os.Caption) { "$($os.Caption) ($($os.BuildNumber))" } else { "Windows Host" }
+                RamGB        = $ramGB
+                RamFreeGB    = $ramFreeGB
+                DiscoGB      = $discoGB
+                DiscoTotalGB = $discoTotalGB
+                SoStr        = $soStr
                 NetStatus    = $netStatus
                 NetCol       = $netCol
             }
-        })
+            $sync.LastResult = $resObj
+
+            # Pintado directo en el hilo UI mediante Dispatcher.Invoke sin bloquear
+            if ($sync.Dispatcher -and -not $sync.Dispatcher.HasShutdownStarted) {
+                $sync.Dispatcher.Invoke([System.Action]{
+                    try {
+                        $r = $sync.LastResult
+                        if ($r) {
+                            if ($sync.Host)    { $sync.Host.Text    = "$([char]::ConvertFromUtf32(0x1F4BB)) HOST: $($r.HostStr)" }
+                            if ($sync.Cpu)     { $sync.Cpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $($r.CpuStr)" }
+                            if ($sync.GPU)     { $sync.GPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $($r.GpuName)" }
+                            if ($sync.Ram)     { $sync.Ram.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($r.RamFreeGB) / $($r.RamGB) GB" }
+                            if ($sync.Disco)   { $sync.Disco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) C: $($r.DiscoGB) GB LIBRES [$($r.DiskHealth)]" }
+                            if ($sync.SO)      { $sync.SO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $($r.SoStr)" }
+                            if ($sync.Bateria) { $sync.Bateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $($r.BatStr)" }
+                            if ($sync.Net) {
+                                $sync.Net.Text = "$([char]::ConvertFromUtf32(0x1F310)) RED: $($r.NetStatus)"
+                                $sync.Net.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($r.NetCol)
+                            }
+                        }
+                    } catch {}
+                })
+            }
+
+            return $resObj
+        }).AddArgument($script:TelemetrySync)
 
         $asyncTel = $psTel.BeginInvoke()
         $telTimer = New-Object System.Windows.Threading.DispatcherTimer
-        $telTimer.Interval = [System.TimeSpan]::FromMilliseconds(150)
+        $telTimer.Interval = [System.TimeSpan]::FromMilliseconds(100)
+        $telTimer.Tag = [PSCustomObject]@{
+            PS    = $psTel
+            Async = $asyncTel
+        }
         $telTimer.Add_Tick({
-            if ($asyncTel.IsCompleted) {
-                $telTimer.Stop()
+            param($sender, $e)
+            $job = $sender.Tag
+            if ($job -and $job.Async.IsCompleted) {
+                $sender.Stop()
                 try {
-                    $res = $psTel.EndInvoke($asyncTel) | Select-Object -First 1
+                    $res = $job.PS.EndInvoke($job.Async) | Select-Object -First 1
                     if ($res) {
                         $global:cpuInfo              = $res.CpuInfo
                         $global:osInfo               = $res.OsInfo
@@ -3395,42 +3488,48 @@ $window.Add_ContentRendered({
                         $global:telemetriaNet        = $res.NetStatus
                         $global:telemetriaNetColor   = $res.NetCol
 
-                        $txtTeleCpu.Text     = "$([char]::ConvertFromUtf32(0x2699)) SILICON: $($res.CpuStr)"
-                        $txtTeleGPU.Text     = "$([char]::ConvertFromUtf32(0x1F3AE)) GPU: $($res.GpuName)"
-                        $txtTeleRam.Text     = "$([char]::ConvertFromUtf32(0x1F9E0)) RAM: $($res.RamGB) GB"
-                        $txtTeleDisco.Text   = "$([char]::ConvertFromUtf32(0x1F4BE)) C: $($res.DiscoGB) GB LIBRES [$($res.DiskHealth)]"
-                        $txtTeleSO.Text      = "$([char]::ConvertFromUtf32(0x1F5A5)) KERNEL: $($res.SoStr)"
-                        $txtTeleBateria.Text = "$([char]::ConvertFromUtf32(0x1F50B)) ENERGIA: $($res.BatStr)"
-                        $txtTeleNet.Text     = "$([char]::ConvertFromUtf32(0x1F310)) RED: $($res.NetStatus)"
-                        $txtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($res.NetCol)
-
                         if ($script:EdictoSeleccionado) {
                             & $script:ActualizarInspector $script:EdictoSeleccionado
                         }
 
-                        $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
-                        $auditDiff = Save-HardwareAudit -Serial $res.MbSerial -Hostname $hostName -Cpu $res.CpuStr -Gpu $res.GpuName -RamGB $res.RamGB -DiskFreeGB $res.DiscoGB -DiskTotalGB $res.DiscoTotalGB -DiskHealth $res.DiskHealth -Battery $res.BatStr -OS $res.SoStr
-                        if ($auditDiff -and $auditDiff.HasPrevious) {
-                            $signDisk = if ($auditDiff.DiskDeltaGB -ge 0) { "+$($auditDiff.DiskDeltaGB)" } else { "$($auditDiff.DiskDeltaGB)" }
-                            $smartNote = if ($auditDiff.SmartChanged) { " | SMART: $($auditDiff.SmartChanged)" } else { "" }
-                            $global:TxtEstado.Text = "[SQLite] Serial $($res.MbSerial) (Visita #$($auditDiff.VisitCount)): Disco $signDisk GB vs $($auditDiff.PrevDate)$smartNote"
-                            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
+                        if (-not $script:TelemetrySync.SqliteSaved) {
+                            $script:TelemetrySync.SqliteSaved = $true
+                            $auditDiff = Save-HardwareAudit -Serial $res.MbSerial -Hostname $res.HostStr -Cpu $res.CpuStr -Gpu $res.GpuName -RamGB $res.RamGB -DiskFreeGB $res.DiscoGB -DiskTotalGB $res.DiscoTotalGB -DiskHealth $res.DiskHealth -Battery $res.BatStr -OS $res.SoStr
+                            if ($auditDiff -and $auditDiff.HasPrevious) {
+                                $signDisk = if ($auditDiff.DiskDeltaGB -ge 0) { "+$($auditDiff.DiskDeltaGB)" } else { "$($auditDiff.DiskDeltaGB)" }
+                                $smartNote = if ($auditDiff.SmartChanged) { " | SMART: $($auditDiff.SmartChanged)" } else { "" }
+                                $global:TxtEstado.Text = "[SQLite] Serial $($res.MbSerial) (Visita #$($auditDiff.VisitCount)): Disco $signDisk GB vs $($auditDiff.PrevDate)$smartNote"
+                                $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
+                            }
                         }
                     }
                 } catch {
                     Write-SoftTechCrashLog -Context "TelemetryRunspace.EndInvoke" -ErrorRecord $_
                 } finally {
-                    if ($psTel.HadErrors -and $psTel.Streams.Error.Count -gt 0) {
-                        Write-SoftTechCrashLog -Context "TelemetryRunspace.Stream" -ErrorRecord $psTel.Streams.Error[0]
+                    if ($job.PS.HadErrors -and $job.PS.Streams.Error.Count -gt 0) {
+                        Write-SoftTechCrashLog -Context "TelemetryRunspace.Stream" -ErrorRecord $job.PS.Streams.Error[0]
                     }
-                    $psTel.Dispose()
+                    $job.PS.Dispose()
+                    $script:TelemetrySync.IsRunning = $false
                 }
             }
         })
         $telTimer.Start()
     } catch {
-        Write-SoftTechCrashLog -Context "Window.Add_ContentRendered" -ErrorRecord $_
+        $script:TelemetrySync.IsRunning = $false
+        Write-SoftTechCrashLog -Context "Start-TelemetryProbe" -ErrorRecord $_
     }
+}
+
+$script:TelemetryRefreshTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:TelemetryRefreshTimer.Interval = [System.TimeSpan]::FromSeconds(15)
+$script:TelemetryRefreshTimer.Add_Tick({
+    Start-TelemetryProbe
+})
+
+$window.Add_ContentRendered({
+    Start-TelemetryProbe
+    $script:TelemetryRefreshTimer.Start()
 })
 
 # Optimizacion de Memoria RAM en Reposo (Working Set Trimming)
@@ -3449,6 +3548,7 @@ $window.Add_StateChanged({
 # Auto-limpieza en TEMP y cierre de RunspacePool
 $window.Add_Closed({
     try {
+        if ($script:TelemetryRefreshTimer) { $script:TelemetryRefreshTimer.Stop() }
         if ($script:RunspacePool) {
             $script:RunspacePool.Close()
             $script:RunspacePool.Dispose()
