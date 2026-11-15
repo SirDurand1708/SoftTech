@@ -53,18 +53,55 @@ if (-not (Test-Path -LiteralPath $localAppPs1)) {
     New-Item -ItemType Directory -Path $localAppPs1 -Force -ErrorAction SilentlyContinue | Out-Null
 }
 
+function global:Copy-FileResilient {
+    param(
+        [Parameter(Mandatory = $true)][string]$Source,
+        [Parameter(Mandatory = $true)][string]$Destination,
+        [int]$MaxRetries = 5,
+        [int]$DelayMs = 100
+    )
+    if (-not (Test-Path -LiteralPath $Source)) { return $null }
+
+    for ($attempt = 1; $attempt -le $MaxRetries; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $Source -Destination $Destination -Force -ErrorAction Stop
+            return $Destination
+        } catch {
+            if ($attempt -lt $MaxRetries) {
+                Start-Sleep -Milliseconds $DelayMs
+            }
+        }
+    }
+
+    # Si el destino sigue bloqueado por otro proceso activo, devolver el existente o crear copia temporal segura
+    if (Test-Path -LiteralPath $Destination) {
+        return $Destination
+    }
+
+    try {
+        $dir = Split-Path -Parent $Destination
+        $base = [System.IO.Path]::GetFileNameWithoutExtension($Destination)
+        $ext = [System.IO.Path]::GetExtension($Destination)
+        $safeAlt = Join-Path $dir "$base.$([System.Guid]::NewGuid().ToString('N').Substring(0,6))$ext"
+        Copy-Item -LiteralPath $Source -Destination $safeAlt -Force -ErrorAction Stop
+        return $safeAlt
+    } catch {
+        return $null
+    }
+}
+
 # Auto-hidratación mutua entre TEMP y LocalApplicationData (nunca escribe en Program Files ni $PSScriptRoot)
 if (Test-Path -LiteralPath $tempPs1) {
     # Si TEMP existe (ej. ejecutable portable PS2EXE), espejar a LocalApplicationData
     Get-ChildItem -Path "$tempPs1\*.ps1" -File -ErrorAction SilentlyContinue | ForEach-Object {
         $destFile = Join-Path $localAppPs1 $_.Name
         if (-not (Test-Path -LiteralPath $destFile) -or ((Get-Item -LiteralPath $destFile).Length -ne $_.Length)) {
-            Copy-Item -LiteralPath $_.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue
+            [void](Copy-FileResilient -Source $_.FullName -Destination $destFile)
         }
     }
     $tempManifest = "$env:TEMP\SoftTech\SoftTech_Manifest.json"
     if (Test-Path -LiteralPath $tempManifest) {
-        Copy-Item -LiteralPath $tempManifest -Destination (Join-Path $script:UserDataRoot "SoftTech_Manifest.json") -Force -ErrorAction SilentlyContinue
+        [void](Copy-FileResilient -Source $tempManifest -Destination (Join-Path $script:UserDataRoot "SoftTech_Manifest.json"))
     }
 } elseif (Test-Path -LiteralPath $localAppPs1) {
     $laScripts = Get-ChildItem -Path "$localAppPs1\*.ps1" -File -ErrorAction SilentlyContinue
@@ -75,7 +112,7 @@ if (Test-Path -LiteralPath $tempPs1) {
         $laScripts | ForEach-Object {
             $destFile = Join-Path $tempPs1 $_.Name
             if (-not (Test-Path -LiteralPath $destFile)) {
-                Copy-Item -LiteralPath $_.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue
+                [void](Copy-FileResilient -Source $_.FullName -Destination $destFile)
             }
         }
     }
@@ -121,18 +158,22 @@ function global:Resolve-EdictoPath ([string]$fileName) {
         }
     }
 
-    # Rehidratación de rescate en caliente si TEMP fue purgado
-    if (Test-Path -LiteralPath (Join-Path $localAppPs1 $fileName)) {
+    # Rehidratación de rescate en caliente con tolerancia a archivos bloqueados
+    $laSource = Join-Path $localAppPs1 $fileName
+    if (Test-Path -LiteralPath $laSource) {
         try {
             if (-not (Test-Path -LiteralPath $tempPs1)) {
                 New-Item -ItemType Directory -Path $tempPs1 -Force -ErrorAction SilentlyContinue | Out-Null
             }
             $target = Join-Path $tempPs1 $fileName
-            Copy-Item -LiteralPath (Join-Path $localAppPs1 $fileName) -Destination $target -Force -ErrorAction SilentlyContinue
-            if (Test-Path -LiteralPath $target) {
-                return (Resolve-Path -LiteralPath $target).Path
+            $hydrated = Copy-FileResilient -Source $laSource -Destination $target
+            if ($hydrated -and (Test-Path -LiteralPath $hydrated)) {
+                return (Resolve-Path -LiteralPath $hydrated).Path
             }
-        } catch {}
+            return (Resolve-Path -LiteralPath $laSource).Path
+        } catch {
+            return (Resolve-Path -LiteralPath $laSource).Path
+        }
     }
 
     return $null
@@ -228,24 +269,33 @@ function global:Get-SoftTechManifest {
     return $null
 }
 
+function global:Test-SoftTechDevMode {
+    if (Test-Path -LiteralPath (Join-Path $scriptDir "dev_mode.flag")) { return $true }
+    if (Test-Path -LiteralPath (Join-Path $script:UserDataRoot "dev_mode.flag")) { return $true }
+    if (Test-Path -LiteralPath (Join-Path $scriptDir "SoftTech.dev")) { return $true }
+    if ((Test-Path -LiteralPath (Join-Path $scriptDir ".git")) -or (Test-Path -LiteralPath (Join-Path $scriptDir "Generar_Manifiesto_SHA256.ps1"))) {
+        $exeSelf = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        if (-not ($exeSelf -like "*.exe" -and -not ($exeSelf -like "*powershell*"))) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function global:Test-EdictoIntegrity {
     param(
         [Parameter(Mandatory = $true)][string]$FilePath,
         [Parameter(Mandatory = $true)][string]$FileName
     )
+    $isDevMode = Test-SoftTechDevMode
     $manifest = Get-SoftTechManifest
     if (-not $manifest) {
-        return [PSCustomObject]@{ Valid = $true; Reason = "NoManifest"; Expected = ""; Actual = "" }
+        return [PSCustomObject]@{ Valid = $true; DevBypass = $false; Reason = "NoManifest"; Expected = ""; Actual = "" }
     }
 
-    $prop = $manifest.PSObject.Properties[$FileName]
-    if (-not $prop -or [string]::IsNullOrWhiteSpace($prop.Value)) {
-        return [PSCustomObject]@{ Valid = $false; Reason = "UnregisteredScript"; Expected = "REGISTRADO"; Actual = "NO LISTADO" }
-    }
-
-    $expectedHash = ([string]$prop.Value).Trim().ToUpperInvariant()
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $stream = $null
+    $actualHash = ""
     try {
         $stream = [System.IO.File]::OpenRead($FilePath)
         $bytes = $sha.ComputeHash($stream)
@@ -255,11 +305,25 @@ function global:Test-EdictoIntegrity {
         if ($sha) { $sha.Dispose() }
     }
 
-    if ($actualHash -ne $expectedHash) {
-        return [PSCustomObject]@{ Valid = $false; Reason = "HashMismatch"; Expected = $expectedHash; Actual = $actualHash }
+    $prop = $manifest.PSObject.Properties[$FileName]
+    if (-not $prop -or [string]::IsNullOrWhiteSpace($prop.Value)) {
+        if ($isDevMode) {
+            $manifest | Add-Member -MemberType NoteProperty -Name $FileName -Value $actualHash -Force
+            return [PSCustomObject]@{ Valid = $true; DevBypass = $true; Reason = "DevModeUnregistered"; Expected = "REGISTRADO"; Actual = $actualHash }
+        }
+        return [PSCustomObject]@{ Valid = $false; DevBypass = $false; Reason = "UnregisteredScript"; Expected = "REGISTRADO"; Actual = "NO LISTADO" }
     }
 
-    return [PSCustomObject]@{ Valid = $true; Reason = "Verified"; Expected = $expectedHash; Actual = $actualHash }
+    $expectedHash = ([string]$prop.Value).Trim().ToUpperInvariant()
+    if ($actualHash -ne $expectedHash) {
+        if ($isDevMode) {
+            $prop.Value = $actualHash
+            return [PSCustomObject]@{ Valid = $true; DevBypass = $true; Reason = "DevModeRecalculated"; Expected = $expectedHash; Actual = $actualHash }
+        }
+        return [PSCustomObject]@{ Valid = $false; DevBypass = $false; Reason = "HashMismatch"; Expected = $expectedHash; Actual = $actualHash }
+    }
+
+    return [PSCustomObject]@{ Valid = $true; DevBypass = $false; Reason = "Verified"; Expected = $expectedHash; Actual = $actualHash }
 }
 
 # ==============================================================================
@@ -1119,7 +1183,7 @@ function global:Invoke-ToolExecution ($item) {
         return
     }
 
-    # Validacion Criptografica SHA-256 (Anti-Tampering)
+    # Validacion Criptografica SHA-256 (Anti-Tampering con Bypass Dinamico en Modo Dev)
     $integrity = Test-EdictoIntegrity -FilePath $archivoCompleto -FileName $item.Archivo
     if (-not $integrity.Valid) {
         Play-Sound "Hand"
@@ -1136,9 +1200,15 @@ function global:Invoke-ToolExecution ($item) {
             [System.Windows.MessageBoxImage]::Error
         )
         return
+    } elseif ($integrity.DevBypass) {
+        Write-SoftTechCrashLog -Context "DevMode.SHA256.Bypass ($($item.Archivo))" -ErrorRecord "Hash recalculado dinamicamente en modo desarrollo ($($integrity.Reason)): $($integrity.Actual)"
+        if ($global:TxtEstado) {
+            $global:TxtEstado.Text = "[DEV MODE] Hash SHA-256 recalculado para $($item.Archivo)."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#f59e0b")
+        }
     }
 
-    # Blindaje Preventivo Automatico (Ejecucion Asincrona en RunspacePool para no congelar UI)
+    # Blindaje Preventivo Automatico (Ejecucion Asincrona en RunspacePool con limpieza y captura de errores)
     if ($script:AutoRestore -and $isAdmin) {
         if ($item.Riesgo -match "MODERADO|ALTO" -or $item.Id -match "reparar|purga|congelador|drivers|bloatware") {
             $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO EN RUNSPACE..."
@@ -1147,13 +1217,31 @@ function global:Invoke-ToolExecution ($item) {
                 $psRestore.RunspacePool = $script:RunspacePool
                 [void]$psRestore.AddScript({
                     param($toolId)
-                    try {
-                        Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
-                        Checkpoint-Computer -Description "SoftTech_Pre_$toolId" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
-                    } catch {}
+                    Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
+                    Checkpoint-Computer -Description "SoftTech_Pre_$toolId" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
                 }).AddArgument($item.Id)
-                [void]$psRestore.BeginInvoke()
-            } catch {}
+                $asyncRestore = $psRestore.BeginInvoke()
+                $restoreTimer = New-Object System.Windows.Threading.DispatcherTimer
+                $restoreTimer.Interval = [System.TimeSpan]::FromMilliseconds(400)
+                $restoreTimer.Add_Tick({
+                    if ($asyncRestore.IsCompleted) {
+                        $restoreTimer.Stop()
+                        try {
+                            $null = $psRestore.EndInvoke($asyncRestore)
+                            if ($psRestore.HadErrors -and $psRestore.Streams.Error.Count -gt 0) {
+                                Write-SoftTechCrashLog -Context "RestoreRunspace.Stream ($($item.Id))" -ErrorRecord $psRestore.Streams.Error[0]
+                            }
+                        } catch {
+                            Write-SoftTechCrashLog -Context "RestoreRunspace.EndInvoke ($($item.Id))" -ErrorRecord $_
+                        } finally {
+                            $psRestore.Dispose()
+                        }
+                    }
+                })
+                $restoreTimer.Start()
+            } catch {
+                Write-SoftTechCrashLog -Context "RestoreRunspace.Start ($($item.Id))" -ErrorRecord $_
+            }
         }
     }
 
@@ -3332,6 +3420,9 @@ $window.Add_ContentRendered({
                 } catch {
                     Write-SoftTechCrashLog -Context "TelemetryRunspace.EndInvoke" -ErrorRecord $_
                 } finally {
+                    if ($psTel.HadErrors -and $psTel.Streams.Error.Count -gt 0) {
+                        Write-SoftTechCrashLog -Context "TelemetryRunspace.Stream" -ErrorRecord $psTel.Streams.Error[0]
+                    }
                     $psTel.Dispose()
                 }
             }
