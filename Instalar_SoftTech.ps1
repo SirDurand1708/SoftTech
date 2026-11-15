@@ -166,8 +166,8 @@ try {
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
     $uninstCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstScript`""
     
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.1.1 [La Plaga Edition]" -Force
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.1.1" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.2.0 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.2.0" -Force
     Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
     Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
     Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force

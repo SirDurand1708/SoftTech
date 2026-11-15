@@ -1337,7 +1337,7 @@ function global:Invoke-ToolExecution ($item) {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.1.1 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
+        Title="SOFTTECH SOVEREIGN v4.2.0 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
         Height="850" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0a0f1d"
         FontFamily="Segoe UI, Inter, Sans-Serif">

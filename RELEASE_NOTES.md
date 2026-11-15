@@ -1,4 +1,4 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.1.1 PRO // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.2.0 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
 ```
@@ -8,10 +8,10 @@
   ╚════██║██║   ██║██╔══╝     ██║      ██║   ██╔══╝  ██║     ██╔══██║
   ███████║╚██████╔╝██║        ██║      ██║   ███████╗╚██████╗██║  ██║
   ╚══════╝ ╚═════╝ ╚═╝        ╚═╝      ╚═╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝
-  SOVEREIGN v4.1.1 PRO // RESILIENCE SHIELD & STANDALONE HOTFIX
+  SOVEREIGN v4.2.0 PRO // ENTERPRISE RUNSPACES, SQLITE & SHA-256 SHIELD
 ```
 
-[![Release](https://img.shields.io/badge/Release-v4.1.1%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.1.1)
+[![Release](https://img.shields.io/badge/Release-v4.2.0%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.2.0)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-10b981?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
 [![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-6366f1?style=for-the-badge&logo=powershell&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
 [![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-ec4899?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
@@ -20,7 +20,7 @@
 
 ---
 
-## ⚡ Descargas Oficiales del Release v4.1.1
+## ⚡ Descargas Oficiales del Release v4.2.0
 
 > [!IMPORTANT]
 > **Edición Recomendada para Asistencia Remota (AnyDesk / TeamViewer / USB):**
@@ -28,12 +28,22 @@
 
 | Paquete | Archivo | Tamaño | Arquitectura | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.1/SoftTech_Suite.exe) | **~667 KB** | x64 / x86 Standalone | **Zero Traces (USB / AnyDesk)**: 1 solo archivo `.exe`. Contiene los 44 scripts incrustados, icono soberano y centinela. Incluye el nuevo motor de blindaje resiliente y auto-hidratación ante purgas de disco. |
-| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.1.1/SoftTech_Setup.exe) | **~1.36 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, genera accesos directos en Menú Inicio y Escritorio con icono de alta resolución e integración en *Panel de Control / Aplicaciones*. |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.0/SoftTech_Suite.exe) | **~707 KB** | x64 / x86 Standalone | **Zero Traces (USB / AnyDesk)**: 1 solo archivo `.exe`. Contiene los 44 scripts incrustados, manifiesto SHA-256, firma Authenticode y motor Runspaces + SQLite. |
+| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.0/SoftTech_Setup.exe) | **~1.44 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, con aislamiento UAC total de datos mutables en `LocalApplicationData\SoftTech`. |
 
 ---
 
-## 🛡️ Novedades Críticas en v4.1.1: Blindaje Resiliente Standalone
+## 🚀 Novedades Enterprise en v4.2.0
+
+1. **Integridad Criptográfica SHA-256 (`SoftTech_Manifest.json`):** Validación previa a la ejecución de cada edicto con bloqueo en producción y bypass dinámico con recálculo en modo desarrollo (`Test-SoftTechDevMode`).
+2. **Telemetría WPF en Tiempo Real vía RunspacePool:** Recolección asíncrona de CPU, GPU, RAM, disco, SMART, batería y red WAN con `Hashtable.Synchronized`, `$window.Dispatcher.Invoke` y fallbacks seguros ante fallos CIM/WMI.
+3. **Persistencia Histórica en SQLite (`winsqlite3.dll`):** Base de datos local `softtech_telemetry.db` indexada por número de serie de placa madre para comparar degradación entre visitas sucesivas.
+4. **Aislamiento Total UAC & Resiliencia de Archivos:** Todas las escrituras mutables (`sovereign_ui_prefs.json`, `sovereign_custom_presets.json`, `softtech_crash.log`, `softtech_telemetry.db`) redirigidas a `[Environment]::GetFolderPath('LocalApplicationData')\SoftTech`, con `Copy-FileResilient` ante archivos bloqueados.
+5. **Metadatos PE & Firma Authenticode Automatizada:** `Compilar_SoftTech_Exe.ps1`, `Compilar_SoftTech_Setup.ps1` y `Package_Release.ps1` firman los binarios con certificado `CN=SoftTech Sovereign Code Signing`.
+
+---
+
+## 🛡️ Novedades Anteriores en v4.1.1: Blindaje Resiliente Standalone
 
 > [!NOTE]
 > Esta actualización soluciona de raíz el problema reportado al trasladar el ejecutable portable `.exe` a otras laptops o equipos de clientes donde ciertas funciones reportaban *"No se halló el edicto en la cripta"*.
