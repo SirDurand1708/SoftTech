@@ -1,3 +1,7 @@
+param(
+    [switch]$SkipSigning
+)
+
 # ================================================================================
 #   SOFTTECH - COMPILADOR A EJECUTABLE PORTABLE STANDALONE (.EXE)
 # ================================================================================
@@ -85,9 +89,13 @@ $ps2exeParams = @{
     description = "Suite tecnica soberana de diagnostico, kernel, optimizacion y soporte"
     company     = "SoftTech Solutions"
     product     = "SoftTech Sovereign"
+    copyright   = "Copyright (c) 2026 SoftTech Solutions // SirDurand1708"
+    trademark   = "SoftTech Sovereign"
     version     = "4.1.1.0"
     noConsole   = $true
     requireAdmin= $true
+    supportOS   = $true
+    DPIAware    = $true
 }
 
 if (Test-Path -LiteralPath $iconFile) {
@@ -97,19 +105,21 @@ if (Test-Path -LiteralPath $iconFile) {
 Invoke-ps2exe @ps2exeParams
 
 if (Test-Path -LiteralPath $outputExe) {
-    # Firma de Codigo Digital Authenticode (Mitigacion SmartScreen)
-    Write-Host "`n[*] Aplicando firma de codigo digital Authenticode..." -ForegroundColor Cyan
-    try {
-        $certSubject = "CN=SoftTech Sovereign Code Signing"
-        $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -eq $certSubject -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
-        if (-not $cert) {
-            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $certSubject -FriendlyName "SoftTech Sovereign Enterprise Signing" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(5)
-            Write-Host "  [OK] Certificado autofirmado local creado: $($cert.Thumbprint)" -ForegroundColor Green
+    # Firma de Codigo Digital Authenticode Opcional/Automatizada (Mitigacion SmartScreen)
+    if (-not $SkipSigning) {
+        Write-Host "`n[*] Aplicando firma de codigo digital Authenticode..." -ForegroundColor Cyan
+        try {
+            $certSubject = "CN=SoftTech Sovereign Code Signing"
+            $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -eq $certSubject -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
+            if (-not $cert) {
+                $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $certSubject -FriendlyName "SoftTech Sovereign Enterprise Signing" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(5)
+                Write-Host "  [OK] Certificado autofirmado local creado: $($cert.Thumbprint)" -ForegroundColor Green
+            }
+            $sig = Set-AuthenticodeSignature -FilePath $outputExe -Certificate $cert -HashAlgorithm SHA256
+            Write-Host "  [OK] Firma aplicada a $(Split-Path -Leaf $outputExe): Estado = $($sig.Status)" -ForegroundColor Green
+        } catch {
+            Write-Host "  [!] Advertencia al firmar ejecutable: $($_.Exception.Message)" -ForegroundColor Yellow
         }
-        $sig = Set-AuthenticodeSignature -FilePath $outputExe -Certificate $cert -HashAlgorithm SHA256
-        Write-Host "  [OK] Firma aplicada a $(Split-Path -Leaf $outputExe): Estado = $($sig.Status)" -ForegroundColor Green
-    } catch {
-        Write-Host "  [!] Advertencia al firmar ejecutable: $($_.Exception.Message)" -ForegroundColor Yellow
     }
 
     $tamKB = [math]::Round((Get-Item $outputExe).Length / 1KB, 1)

@@ -38,24 +38,33 @@ $scriptDir = if ($PSScriptRoot) {
     Split-Path -Parent ([System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName)
 }
 
+$script:UserDataRoot = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech"
+if (-not (Test-Path -LiteralPath $script:UserDataRoot)) {
+    New-Item -ItemType Directory -Path $script:UserDataRoot -Force -ErrorAction SilentlyContinue | Out-Null
+}
+
 $localPs1      = Join-Path $scriptDir "EJECUTABLES\PS1"
 $installedPs1  = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
-$localAppPs1   = Join-Path $env:LOCALAPPDATA "SoftTech\EJECUTABLES\PS1"
+$localAppPs1   = Join-Path $script:UserDataRoot "EJECUTABLES\PS1"
 $tempPs1       = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
 
-# Asegurar espejo resiliente en LocalAppData para evitar pérdidas si TEMP es purgado
+# Asegurar espejo resiliente en LocalApplicationData para evitar pérdidas si TEMP es purgado
 if (-not (Test-Path -LiteralPath $localAppPs1)) {
     New-Item -ItemType Directory -Path $localAppPs1 -Force -ErrorAction SilentlyContinue | Out-Null
 }
 
-# Auto-hidratación mutua entre TEMP y LocalAppData
+# Auto-hidratación mutua entre TEMP y LocalApplicationData (nunca escribe en Program Files ni $PSScriptRoot)
 if (Test-Path -LiteralPath $tempPs1) {
-    # Si TEMP existe (ej. ejecutable portable PS2EXE), espejar a LocalAppData
+    # Si TEMP existe (ej. ejecutable portable PS2EXE), espejar a LocalApplicationData
     Get-ChildItem -Path "$tempPs1\*.ps1" -File -ErrorAction SilentlyContinue | ForEach-Object {
         $destFile = Join-Path $localAppPs1 $_.Name
         if (-not (Test-Path -LiteralPath $destFile) -or ((Get-Item -LiteralPath $destFile).Length -ne $_.Length)) {
             Copy-Item -LiteralPath $_.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue
         }
+    }
+    $tempManifest = "$env:TEMP\SoftTech\SoftTech_Manifest.json"
+    if (Test-Path -LiteralPath $tempManifest) {
+        Copy-Item -LiteralPath $tempManifest -Destination (Join-Path $script:UserDataRoot "SoftTech_Manifest.json") -Force -ErrorAction SilentlyContinue
     }
 } elseif (Test-Path -LiteralPath $localAppPs1) {
     $laScripts = Get-ChildItem -Path "$localAppPs1\*.ps1" -File -ErrorAction SilentlyContinue
@@ -129,8 +138,8 @@ function global:Resolve-EdictoPath ([string]$fileName) {
     return $null
 }
 
-# 3. Almacenamiento de Preferencias, Favoritos y Recientes
-$prefDir = Join-Path $env:LOCALAPPDATA "SoftTech"
+# 3. Almacenamiento de Preferencias, Favoritos, Logs y SQLite (Aislamiento UAC en LocalApplicationData)
+$prefDir = $script:UserDataRoot
 if (-not (Test-Path -LiteralPath $prefDir)) {
     New-Item -ItemType Directory -Path $prefDir -Force -ErrorAction SilentlyContinue | Out-Null
 }
@@ -3188,7 +3197,7 @@ $script:EdictoSeleccionado = $tools[0]
 # Cargar Icono Soberano en la Ventana WPF
 $iconCandidate = Join-Path $scriptDir "SoftTech_Icon.ico"
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = "$env:TEMP\SoftTech\SoftTech_Icon.ico" }
-if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $env:LOCALAPPDATA "SoftTech\SoftTech_Icon.ico" }
+if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $script:UserDataRoot "SoftTech_Icon.ico" }
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $env:ProgramFiles "SoftTech\SoftTech_Icon.ico" }
 if (-not (Test-Path -LiteralPath $iconCandidate)) { $iconCandidate = Join-Path $ps1Dir "..\..\SoftTech_Icon.ico" }
 if (Test-Path -LiteralPath $iconCandidate) {

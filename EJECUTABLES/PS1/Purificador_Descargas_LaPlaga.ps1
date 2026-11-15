@@ -233,12 +233,13 @@ function Desinstalar-Centinela ($hallazgos) {
         }
     }
 
-    # Purgar archivos residentes habituales en AppData / LocalAppData
+    # Purgar archivos residentes habituales en AppData / LocalApplicationData
+    $localSoftTechDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech"
     $rutasInstaladas = @(
-        "$env:LOCALAPPDATA\SoftTech\Purificador_Descargas.exe",
+        (Join-Path $localSoftTechDir "Purificador_Descargas.exe"),
         "$env:APPDATA\SoftTech\Purificador_Descargas.exe",
-        "$env:LOCALAPPDATA\SoftTech\Purificador_Descargas_LaPlaga.ps1",
-        "$env:LOCALAPPDATA\SoftTech\Centinela_Runner.vbs"
+        (Join-Path $localSoftTechDir "Purificador_Descargas_LaPlaga.ps1"),
+        (Join-Path $localSoftTechDir "Centinela_Runner.vbs")
     )
     foreach ($r in $rutasInstaladas) {
         if (Test-Path -LiteralPath $r) {
@@ -255,7 +256,7 @@ function Desinstalar-Centinela ($hallazgos) {
 function Instalar-CentinelaPermanente {
     Write-Host "`n   Instalando Centinela en este equipo (Auto-arranque silencioso con Windows)..." -ForegroundColor Yellow
 
-    $installDir = "$env:LOCALAPPDATA\SoftTech"
+    $installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech"
     if (-not (Test-Path -LiteralPath $installDir)) {
         New-Item -ItemType Directory -Path $installDir -Force | Out-Null
     }
@@ -266,7 +267,7 @@ function Instalar-CentinelaPermanente {
         (Join-Path $scriptParent "..\Purificador_Descargas.exe"),
         (Join-Path $scriptParent "Purificador_Descargas.exe"),
         "$env:TEMP\SoftTech\EJECUTABLES\Purificador_Descargas.exe",
-        "$env:LOCALAPPDATA\SoftTech\EJECUTABLES\Purificador_Descargas.exe",
+        (Join-Path $installDir "EJECUTABLES\Purificador_Descargas.exe"),
         (Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\Purificador_Descargas.exe")
     )
     $origenExe = $null

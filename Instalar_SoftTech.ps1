@@ -75,7 +75,7 @@ if ($isAdmin) {
     $uninstallReg = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftTech"
     Write-Host "  -> Nivel: Administrador (Instalacion para todos los usuarios)" -ForegroundColor Green
 } else {
-    $installDir = Join-Path $env:LOCALAPPDATA "SoftTech"
+    $installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech"
     $startMenuDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\SoftTech"
     $uninstallReg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftTech"
     Write-Host "  -> Nivel: Usuario Local (Instalacion en perfil de usuario)" -ForegroundColor Yellow

@@ -69,7 +69,7 @@ foreach ($rk in $regKeys) {
 Write-Host "`n[*] Desmontando archivos del sistema..." -ForegroundColor Yellow
 $installDirs = @(
     (Join-Path $env:ProgramFiles "SoftTech"),
-    (Join-Path $env:LOCALAPPDATA "SoftTech")
+    (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech")
 )
 
 $currentDir = if ($PSScriptRoot) { $PSScriptRoot } else { "" }
