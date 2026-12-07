@@ -518,7 +518,23 @@ function global:Get-HardwareAuditHistory {
     param([string]$Serial, [int]$Limit = 10)
     if (-not $script:SqliteReady -or [string]::IsNullOrWhiteSpace($Serial)) { return ,@() }
     try {
-        return ,([SoftTechSqlite]::GetHistory($script:SqliteDbPath, $Serial, $Limit))
+        $rawList = [SoftTechSqlite]::GetHistory($script:SqliteDbPath, $Serial, $Limit)
+        $out = @()
+        foreach ($d in $rawList) {
+            $out += [PSCustomObject]@{
+                Id          = $d["Id"]
+                Serial      = $d["Serial"]
+                Hostname    = $d["Hostname"]
+                RamGB       = [double]$d["RamGB"]
+                DiskFreeGB  = [double]$d["DiskFreeGB"]
+                DiskTotalGB = [double]$d["DiskTotalGB"]
+                DiskHealth  = $d["DiskHealth"]
+                Battery     = $d["Battery"]
+                OS          = $d["OS"]
+                AuditedAt   = $d["AuditedAt"]
+            }
+        }
+        return ,$out
     } catch {
         return ,@()
     }
@@ -563,7 +579,7 @@ function global:Save-HardwareAudit {
 $script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Recents = [System.Collections.Generic.List[string]]::new()
 $script:Queue = [System.Collections.Generic.List[object]]::new()
-$script:KeepConsoleOpen = $true
+$script:KeepConsoleOpen = $false
 $script:AutoRestore = $false
 $script:SoundEnabled = $true
 $script:PlaybookPostAction = "None" # "None", "Shutdown", "Restart"
@@ -592,9 +608,6 @@ if (Test-Path -LiteralPath $prefFile) {
         }
         if ($json.Recents) {
             foreach ($rec in $json.Recents) { [void]$script:Recents.Add($rec) }
-        }
-        if ($json.KeepConsoleOpen -ne $null) {
-            $script:KeepConsoleOpen = [bool]$json.KeepConsoleOpen
         }
         if ($json.AutoRestore -ne $null) {
             $script:AutoRestore = [bool]$json.AutoRestore
@@ -1201,11 +1214,11 @@ function global:Show-Sha256AlertModal {
     try {
         $bc = [System.Windows.Media.BrushConverter]::new()
         $dlg = New-Object System.Windows.Window
-        $dlg.Title = "SoftTech Security Alert - Integridad Comprometida"
-        $dlg.Width = 500; $dlg.Height = 310
+        $dlg.Title = "SoftTech Security Alert"
+        $dlg.Width = 500; $dlg.Height = 300
         $dlg.WindowStartupLocation = "CenterOwner"; $dlg.Owner = $window
         $dlg.Background = $bc.ConvertFromString("#171D19")
-        $dlg.WindowStyle = [System.Windows.WindowStyle]::ToolWindow
+        $dlg.WindowStyle = [System.Windows.WindowStyle]::None
         $dlg.ResizeMode = [System.Windows.ResizeMode]::NoResize
 
         $outer = New-Object System.Windows.Controls.Border
@@ -1495,7 +1508,11 @@ $xaml = @'
         Title="SOFTTECH SOVEREIGN v4.2.0 PRO // KERNEL ORCHESTRATOR" 
         Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
+        WindowStyle="None" ResizeMode="CanResize"
         FontFamily="Segoe UI, Inter, Sans-Serif">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="42" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0"/>
+    </WindowChrome.WindowChrome>
     
     <Window.Resources>
         <!-- ScrollBar Oscuro Fino (Stitch Dark Forest) -->
@@ -1674,6 +1691,7 @@ $xaml = @'
         <Border Grid.Row="0" Background="#121814" Padding="14,8" BorderBrush="#252B28" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
@@ -1690,7 +1708,7 @@ $xaml = @'
                     <Border Name="BorderUac" Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
                         <TextBlock Name="TxtUacBadge" Text="ROOT ADMIN" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                     </Border>
-                    <Button Name="BtnElevarUac" Background="#93000A" BorderBrush="#FFB4AB" BorderThickness="1" Foreground="#FFDAD6" FontWeight="Bold" FontSize="9.5" Padding="7,2" Margin="6,0,0,0" Cursor="Hand" Visibility="Collapsed">
+                    <Button Name="BtnElevarUac" Background="#93000A" BorderBrush="#FFB4AB" BorderThickness="1" Foreground="#FFDAD6" FontWeight="Bold" FontSize="9.5" Padding="7,2" Margin="6,0,0,0" Cursor="Hand" Visibility="Collapsed" WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
@@ -1703,7 +1721,7 @@ $xaml = @'
                 </StackPanel>
 
                 <!-- Botones Cabecera -->
-                <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Name="BtnQuickFicha" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20 M16,13 H8 M16,17 H8 M10,9 H8" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
@@ -1753,35 +1771,83 @@ $xaml = @'
                         </StackPanel>
                     </Button>
 
-                    <Button Name="BtnQuickUpdate" Style="{StaticResource TerminalActionBtn}" Margin="0">
+                    <Button Name="BtnQuickUpdate" Style="{StaticResource TerminalActionBtn}" Margin="0,0,6,0">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M21,15 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V15 M7,10 L12,15 L17,10 M12,15 V3" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Updates" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </WrapPanel>
+
+                <!-- Controles de Ventana Personalizados (Siempre visibles incluso en Mini-HUD) -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Name="BtnWinMin" Background="Transparent" BorderThickness="0" Width="28" Height="26" Margin="0,0,2,0" Cursor="Hand" ToolTip="Minimizar">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                                    <Path x:Name="Ico" Data="M6,12 H18" Width="10" Height="10" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#252B28"/>
+                                        <Setter TargetName="Ico" Property="Stroke" Value="#DEE4DE"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Button Name="BtnWinMax" Background="Transparent" BorderThickness="0" Width="28" Height="26" Margin="0,0,2,0" Cursor="Hand" ToolTip="Maximizar / Restaurar">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                                    <Path x:Name="Ico" Data="M5,5 H19 V19 H5 Z" Width="10" Height="10" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#252B28"/>
+                                        <Setter TargetName="Ico" Property="Stroke" Value="#DEE4DE"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <Button Name="BtnWinClose" Background="Transparent" BorderThickness="0" Width="28" Height="26" Cursor="Hand" ToolTip="Cerrar">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                                    <Path x:Name="Ico" Data="M6,6 L18,18 M18,6 L6,18" Width="10" Height="10" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#93000A"/>
+                                        <Setter TargetName="Ico" Property="Stroke" Value="#FFDAD6"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 1. BARRA DE TELEMETRIA PLANA (1 LINEA CON SEPARADORES |) -->
-        <Border Grid.Row="1" Background="#0C110E" Padding="14,5" BorderBrush="#252B28" BorderThickness="0,0,0,1">
-            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock x:Name="TxtTeleHost" Text="HOST ..." Foreground="#DEE4DE" FontSize="10" FontWeight="SemiBold" Margin="0,1,0,1" VerticalAlignment="Center"/>
+        <!-- 1. BARRA DE TELEMETRIA PLANA (1 LINEA STITCH - 7 BLOQUES) -->
+        <Border Name="BorderTelemetryBar" Grid.Row="1" Background="#0C110E" Padding="14,5" BorderBrush="#252B28" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="TxtTeleHost" Text="HOST ..." Foreground="#DEE4DE" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleCpu" Text="CPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="230" TextTrimming="CharacterEllipsis" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleCpu" Text="CPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleGPU" Text="GPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="200" TextTrimming="CharacterEllipsis" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleGPU" Text="GPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="190" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleRam" Text="RAM ..." Foreground="#DEE4DE" FontSize="10" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleRam" Text="RAM ..." Foreground="#DEE4DE" FontSize="10" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleDisco" Text="DISCO C: ..." Foreground="#68DBA9" FontSize="10" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleDisco" Text="DISCO C: ..." Foreground="#68DBA9" FontSize="10" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleSO" Text="SO ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="210" TextTrimming="CharacterEllipsis" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleSO" Text="SO ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleBateria" Text="ENERGIA ..." Foreground="#BCCAC0" FontSize="10" Margin="0,1,0,1" VerticalAlignment="Center"/>
-                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleNet" Text="RED ..." Foreground="#68DBA9" FontSize="10" FontWeight="SemiBold" Margin="0,1,0,1" VerticalAlignment="Center"/>
-            </WrapPanel>
+                <TextBlock x:Name="TxtTeleNet" Text="RED ..." Foreground="#68DBA9" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleBateria" Text="" Visibility="Collapsed"/>
+            </StackPanel>
         </Border>
 
         <!-- 2. CONSOLA SPLIT PLANA (DIVIDIDA POR LINEAS DE 1PX) -->
@@ -1817,11 +1883,19 @@ $xaml = @'
                             </Grid>
                         </Border>
 
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (44)" Margin="0,0,3,0"/>
+                            <Button Grid.Column="1" Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="Favoritos" Margin="1,0,3,0"/>
+                            <Button Grid.Column="2" Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Cola" Margin="1,0,3,0"/>
+                            <Button Grid.Column="3" Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes" Margin="1,0,0,0"/>
+                        </Grid>
                         <WrapPanel Orientation="Horizontal">
-                            <Button Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (44)"/>
-                            <Button Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="Favoritos"/>
-                            <Button Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Cola"/>
-                            <Button Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes"/>
                             <Button Name="BtnCatExpres"   Style="{StaticResource ScourgePillBtn}" Content="Auto"/>
                             <Button Name="BtnCatDiag"     Style="{StaticResource ScourgePillBtn}" Content="Diag"/>
                             <Button Name="BtnCatRep"      Style="{StaticResource ScourgePillBtn}" Content="Kernel"/>
@@ -1874,7 +1948,7 @@ $xaml = @'
                             <Button Name="BtnTabPlaybook" Style="{StaticResource UnderlineTabBtn}" Margin="0,0,14,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Name="IconTabPlaybook" Data="M3,6 H15 M3,12 H15 M3,18 H11 M16,14 L21,17 L16,20 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Cola de Ejecucion" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtTabPlaybookTitle" Text="Cola de Ejecucion (0)" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <Button Name="BtnTabHistorial" Style="{StaticResource UnderlineTabBtn}">
@@ -2224,6 +2298,14 @@ $btnToggleMiniHud     = $window.FindName("BtnToggleMiniHud")
 $iconHud              = $window.FindName("IconHud")
 $txtToggleMiniHud     = $window.FindName("TxtToggleMiniHud")
 $btnQuickUpdate       = $window.FindName("BtnQuickUpdate")
+$borderTelemetryBar   = $window.FindName("BorderTelemetryBar")
+$txtTabPlaybookTitle  = $window.FindName("TxtTabPlaybookTitle")
+$btnWinMin            = $window.FindName("BtnWinMin")
+$btnWinMax            = $window.FindName("BtnWinMax")
+$btnWinClose          = $window.FindName("BtnWinClose")
+if ($btnWinMin)   { $btnWinMin.Add_Click({ $window.WindowState = [System.Windows.WindowState]::Minimized }) }
+if ($btnWinMax)   { $btnWinMax.Add_Click({ $window.WindowState = if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) { [System.Windows.WindowState]::Normal } else { [System.Windows.WindowState]::Maximized } }) }
+if ($btnWinClose) { $btnWinClose.Add_Click({ $window.Close() }) }
 $borderUac            = $window.FindName("BorderUac")
 $txtUacBadge          = $window.FindName("TxtUacBadge")
 $btnElevarUac         = $window.FindName("BtnElevarUac")
@@ -2296,15 +2378,15 @@ $script:TxtTeleSO      = $window.FindName("TxtTeleSO")
 $script:TxtTeleBateria = $window.FindName("TxtTeleBateria")
 $script:TxtTeleNet     = $window.FindName("TxtTeleNet")
 
-# Poblado Inicial de Telemetria (Iconos Vectoriales en XAML)
-$script:TxtTeleHost.Text    = "HOST: $telemetriaHost"
-$script:TxtTeleCpu.Text     = "SILICON: $telemetriaCpu"
-$script:TxtTeleGPU.Text     = "GPU: $telemetriaGPU"
-$script:TxtTeleRam.Text     = "RAM: $($telemetriaRamGB) GB"
-$script:TxtTeleDisco.Text   = "STORAGE C: $($telemetriaDisco) GB LIBRES"
-$script:TxtTeleSO.Text      = "KERNEL: $telemetriaSO"
-$script:TxtTeleBateria.Text = "ENERGIA: $telemetriaBateria"
-$script:TxtTeleNet.Text     = "RED: $telemetriaNet"
+# Poblado Inicial de Telemetria (Iconos Vectoriales en XAML / 1 Linea Stitch)
+$script:TxtTeleHost.Text    = "HOST $telemetriaHost"
+$script:TxtTeleCpu.Text     = "CPU $telemetriaCpu"
+$script:TxtTeleGPU.Text     = "GPU $telemetriaGPU"
+$script:TxtTeleRam.Text     = "RAM $($telemetriaRamGB) GB"
+$script:TxtTeleDisco.Text   = "DISCO C: $($telemetriaDisco) GB libres"
+$script:TxtTeleSO.Text      = "SO $telemetriaSO"
+$script:TxtTeleBateria.Text = "ENERGIA $telemetriaBateria"
+$script:TxtTeleNet.Text     = "RED $telemetriaNet"
 $script:TxtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
 
 # Sincronizacion Inicial de Botones (Stitch Dark Forest)
@@ -2375,17 +2457,17 @@ function Update-PlaybookPostActionUI {
 }
 Update-PlaybookPostActionUI
 
-# Estado UAC
+# Estado UAC (Sin corchetes - Stitch)
 if ($isAdmin) {
-    $borderUac.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#28513E")
-    $borderUac.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
-    $txtUacBadge.Text = "[ROOT ADMIN]"
+    $borderUac.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1A3A2B")
+    $borderUac.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2E5C45")
+    $txtUacBadge.Text = "ROOT ADMIN"
     $txtUacBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
     $btnElevarUac.Visibility = [System.Windows.Visibility]::Collapsed
 } else {
     $borderUac.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#93000A")
     $borderUac.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB4AB")
-    $txtUacBadge.Text = "[USER LIMITADO]"
+    $txtUacBadge.Text = "USER LIMITADO"
     $txtUacBadge.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFDAD6")
     $btnElevarUac.Visibility = [System.Windows.Visibility]::Visible
 }
@@ -2653,6 +2735,7 @@ $btnAlwaysOnTop.Add_Click({
 $script:IsMiniHud = $false
 $btnToggleMiniHud.Add_Click({
     $script:IsMiniHud = -not $script:IsMiniHud
+    $hudHide = @($btnQuickFicha, $btnQuickActa, $btnBackupDrivers, $btnToggleBlindaje, $btnQuickUpdate, $borderTelemetryBar)
     if ($script:IsMiniHud) {
         $window.Width = 400
         $window.Height = 760
@@ -2661,17 +2744,19 @@ $btnToggleMiniHud.Add_Click({
         $colInspector.Width = New-Object System.Windows.GridLength(0)
         $borderInspector.Visibility = [System.Windows.Visibility]::Collapsed
         $splitterMain.Visibility = [System.Windows.Visibility]::Collapsed
+        foreach ($el in $hudHide) { if ($el) { $el.Visibility = [System.Windows.Visibility]::Collapsed } }
         if ($iconHud) { $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Expand"]) }
         $txtToggleMiniHud.Text = "Cabina"
         $global:TxtEstado.Text = (f "Modo Mini-HUD activado: ideal para sesiones AnyDesk/TeamViewer.")
     } else {
         $window.Width = 1260
-        $window.Height = 850
-        $colSidebar.Width = New-Object System.Windows.GridLength(410)
-        $colSplitter.Width = New-Object System.Windows.GridLength(6)
+        $window.Height = 840
+        $colSidebar.Width = New-Object System.Windows.GridLength(390)
+        $colSplitter.Width = New-Object System.Windows.GridLength(1)
         $colInspector.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
         $borderInspector.Visibility = [System.Windows.Visibility]::Visible
         $splitterMain.Visibility = [System.Windows.Visibility]::Visible
+        foreach ($el in $hudHide) { if ($el) { $el.Visibility = [System.Windows.Visibility]::Visible } }
         if ($iconHud) { $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Hud"]) }
         $txtToggleMiniHud.Text = "HUD"
         $global:TxtEstado.Text = "Modo Cabina completa restaurado."
@@ -2687,12 +2772,15 @@ function global:Render-HistorialUI {
     $serial = $script:CurrentMbSerial
     if ($script:TxtHistSerial) { $script:TxtHistSerial.Text = "Serial Placa Madre: $serial" }
 
-    $rows = @(Get-HardwareAuditHistory -Serial $serial -Limit 20)
+    $rows = Get-HardwareAuditHistory -Serial $serial -Limit 20
     $cnt = if ($rows) { $rows.Count } else { 0 }
     if ($script:TxtHistCount) { $script:TxtHistCount.Text = "$cnt visitas" }
 
     if (-not $rows -or $rows.Count -eq 0) {
-        if ($script:TxtHistDiskDelta)   { $script:TxtHistDiskDelta.Text   = "Primera visita" }
+        if ($script:TxtHistDiskDelta)   {
+            $script:TxtHistDiskDelta.Text = "Primera visita"
+            $script:TxtHistDiskDelta.Foreground = $bc.ConvertFromString("#68DBA9")
+        }
         if ($script:TxtHistRamStatus)   { $script:TxtHistRamStatus.Text   = "$($global:telemetriaRamGB) GB" }
         if ($script:TxtHistSmartStatus) { $script:TxtHistSmartStatus.Text = "$($global:telemetriaDiskHealth)" }
 
@@ -2709,21 +2797,22 @@ function global:Render-HistorialUI {
     $latest = $rows[0]
     if ($rows.Count -ge 2) {
         $prev = $rows[1]
-        $delta = [math]::Round(([double]$latest["DiskFreeGB"]) - ([double]$prev["DiskFreeGB"]), 1)
+        $delta = [math]::Round(([double]$latest.DiskFreeGB) - ([double]$prev.DiskFreeGB), 1)
         $sign = if ($delta -ge 0) { "+$delta GB" } else { "$delta GB" }
         $script:TxtHistDiskDelta.Text = $sign
         $script:TxtHistDiskDelta.Foreground = if ($delta -lt -10) { $bc.ConvertFromString("#FFB4AB") } else { $bc.ConvertFromString("#68DBA9") }
     } else {
-        $script:TxtHistDiskDelta.Text = "$($latest['DiskFreeGB']) GB libres"
+        $script:TxtHistDiskDelta.Text = "$($latest.DiskFreeGB) GB libres"
+        $script:TxtHistDiskDelta.Foreground = $bc.ConvertFromString("#68DBA9")
     }
-    $script:TxtHistRamStatus.Text = "$($latest['RamGB']) GB RAM"
-    $script:TxtHistSmartStatus.Text = "$($latest['DiskHealth'])"
+    $script:TxtHistRamStatus.Text = "$($latest.RamGB) GB RAM"
+    $script:TxtHistSmartStatus.Text = "$($latest.DiskHealth)"
 
     $idx = $rows.Count
     foreach ($r in $rows) {
         $card = New-Object System.Windows.Controls.Border
-        $card.Background = $bc.ConvertFromString("#1B211D")
-        $card.BorderBrush = $bc.ConvertFromString("#3D4A42")
+        $card.Background = $bc.ConvertFromString("#141B16")
+        $card.BorderBrush = $bc.ConvertFromString("#252B28")
         $card.BorderThickness = New-Object System.Windows.Thickness(1)
         $card.CornerRadius = New-Object System.Windows.CornerRadius(6)
         $card.Padding = New-Object System.Windows.Thickness(12, 8, 12, 8)
@@ -2752,13 +2841,13 @@ function global:Render-HistorialUI {
         $spMid = New-Object System.Windows.Controls.StackPanel
         $spMid.VerticalAlignment = "Center"
         $tTop = New-Object System.Windows.Controls.TextBlock
-        $tTop.Text = "$($r['AuditedAt'])  |  $($r['Hostname'])"
+        $tTop.Text = "$($r.AuditedAt)  |  $($r.Hostname)"
         $tTop.Foreground = $bc.ConvertFromString("#DEE4DE")
         $tTop.FontWeight = "Bold"; $tTop.FontSize = 11; $tTop.TextTrimming = "CharacterEllipsis"
         [void]$spMid.Children.Add($tTop)
 
         $tSub = New-Object System.Windows.Controls.TextBlock
-        $tSub.Text = "$($r['OS'])  |  RAM: $($r['RamGB']) GB  |  Disco C: $($r['DiskFreeGB']) / $($r['DiskTotalGB']) GB"
+        $tSub.Text = "$($r.OS)  |  RAM: $($r.RamGB) GB  |  Disco C: $($r.DiskFreeGB) / $($r.DiskTotalGB) GB"
         $tSub.Foreground = $bc.ConvertFromString("#BCCAC0")
         $tSub.FontSize = 10; $tSub.TextTrimming = "CharacterEllipsis"
         [void]$spMid.Children.Add($tSub)
@@ -2766,8 +2855,8 @@ function global:Render-HistorialUI {
         [void]$g.Children.Add($spMid)
 
         $tSmart = New-Object System.Windows.Controls.TextBlock
-        $tSmart.Text = "$($r['DiskHealth'])"
-        $tSmart.Foreground = if ($r['DiskHealth'] -match "OK") { $bc.ConvertFromString("#68DBA9") } else { $bc.ConvertFromString("#FFB77D") }
+        $tSmart.Text = "$($r.DiskHealth)"
+        $tSmart.Foreground = if ($r.DiskHealth -match "OK") { $bc.ConvertFromString("#68DBA9") } else { $bc.ConvertFromString("#FFB77D") }
         $tSmart.FontWeight = "Bold"; $tSmart.FontSize = 10.5; $tSmart.VerticalAlignment = "Center"
         [System.Windows.Controls.Grid]::SetColumn($tSmart, 2)
         [void]$g.Children.Add($tSmart)
@@ -2850,7 +2939,8 @@ $btnAgregarCola.Add_Click({
 
 $script:RenderQueueUI = {
     $panelColaPlaybook.Children.Clear()
-    $txtQueueStepCount.Text = "$($script:Queue.Count) edictos en espera"
+    $txtQueueStepCount.Text = "$($script:Queue.Count) modulos en espera"
+    if ($txtTabPlaybookTitle) { $txtTabPlaybookTitle.Text = "Cola de Ejecucion ($($script:Queue.Count))" }
 
     if ($script:Queue.Count -eq 0) {
         $bc = [System.Windows.Media.BrushConverter]::new()
@@ -2994,18 +3084,23 @@ $btnGuardarPreset.Add_Click({
         return
     }
 
+    $bc = [System.Windows.Media.BrushConverter]::new()
     $dlg = New-Object System.Windows.Window
     $dlg.Title = "Guardar Preset Personalizado"
     $dlg.Width = 400
     $dlg.Height = 195
     $dlg.WindowStartupLocation = "CenterOwner"
     $dlg.Owner = $window
-    $dlg.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#171D19")
-    $dlg.WindowStyle = [System.Windows.WindowStyle]::ToolWindow
+    $dlg.Background = $bc.ConvertFromString("#171D19")
+    $dlg.WindowStyle = [System.Windows.WindowStyle]::None
     $dlg.ResizeMode = [System.Windows.ResizeMode]::NoResize
 
+    $outerB = New-Object System.Windows.Controls.Border
+    $outerB.BorderBrush = $bc.ConvertFromString("#3D4A42")
+    $outerB.BorderThickness = New-Object System.Windows.Thickness(1)
+    $outerB.Padding = New-Object System.Windows.Thickness(18)
+
     $stk = New-Object System.Windows.Controls.StackPanel
-    $stk.Margin = New-Object System.Windows.Thickness(18)
 
     $lbl = New-Object System.Windows.Controls.TextBlock
     $lbl.Text = "Nombre del Preset Personalizado ($($script:Queue.Count) tareas):"
@@ -3026,13 +3121,28 @@ $btnGuardarPreset.Add_Click({
     $txtInp.Margin = New-Object System.Windows.Thickness(0,0,0,14)
     [void]$stk.Children.Add($txtInp)
 
+    $btnRow = New-Object System.Windows.Controls.StackPanel
+    $btnRow.Orientation = "Horizontal"
+    $btnRow.HorizontalAlignment = "Right"
+
+    $btnCancel = New-Object System.Windows.Controls.Button
+    $btnCancel.Content = "Cancelar"
+    $btnCancel.Background = $bc.ConvertFromString("#252B28")
+    $btnCancel.Foreground = $bc.ConvertFromString("#BCCAC0")
+    $btnCancel.BorderBrush = $bc.ConvertFromString("#3D4A42")
+    $btnCancel.Padding = New-Object System.Windows.Thickness(12,6,12,6)
+    $btnCancel.Margin = New-Object System.Windows.Thickness(0,0,8,0)
+    $btnCancel.Cursor = [System.Windows.Input.Cursors]::Hand
+    $btnCancel.Add_Click({ $dlg.Close() })
+    [void]$btnRow.Children.Add($btnCancel)
+
     $btnOk = New-Object System.Windows.Controls.Button
     $btnOk.Content = "Guardar Preset"
-    $btnOk.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#25A475")
-    $btnOk.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#002114")
-    $btnOk.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
-    $btnOk.FontWeight = "Black"
-    $btnOk.Padding = New-Object System.Windows.Thickness(12,7,12,7)
+    $btnOk.Background = $bc.ConvertFromString("#68DBA9")
+    $btnOk.Foreground = $bc.ConvertFromString("#002114")
+    $btnOk.BorderBrush = $bc.ConvertFromString("#68DBA9")
+    $btnOk.FontWeight = "Bold"
+    $btnOk.Padding = New-Object System.Windows.Thickness(12,6,12,6)
     $btnOk.Cursor = [System.Windows.Input.Cursors]::Hand
     $btnOk.Add_Click({
         $nom = $txtInp.Text.Trim()
@@ -3042,13 +3152,15 @@ $btnGuardarPreset.Add_Click({
             Save-CustomPresets
             Play-Sound "Asterisk"
             $global:TxtEstado.Text = (f "Preset '$nom' guardado exitosamente ($($ids.Count) tareas).")
-            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
             $dlg.Close()
         }
     })
-    [void]$stk.Children.Add($btnOk)
+    [void]$btnRow.Children.Add($btnOk)
+    [void]$stk.Children.Add($btnRow)
 
-    $dlg.Content = $stk
+    $outerB.Child = $stk
+    $dlg.Content = $outerB
     $null = $dlg.ShowDialog()
 })
 
@@ -3256,13 +3368,15 @@ $script:RefrescarEstiloSeleccion = {
     $bc = [System.Windows.Media.BrushConverter]::new()
     foreach ($child in $script:FilasEdictos) {
         $sel = ($child.Tag.Id -eq $selectedId)
-        if ($sel) {
-            $child.Background = $bc.ConvertFromString("#162C21")
-            $child.BorderBrush = $bc.ConvertFromString("#28513E")
-        } else {
-            $child.Background = [System.Windows.Media.Brushes]::Transparent
-            $child.BorderBrush = $bc.ConvertFromString("#1E2621")
-        }
+    if ($sel) {
+        $child.Background = $bc.ConvertFromString("#252B28")
+        $child.BorderBrush = $bc.ConvertFromString("#68DBA9")
+        $child.BorderThickness = New-Object System.Windows.Thickness(2, 0, 0, 1)
+    } else {
+        $child.Background = [System.Windows.Media.Brushes]::Transparent
+        $child.BorderBrush = $bc.ConvertFromString("#1E2621")
+        $child.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
+    }
         $gr = $child.Child
         $badgeStack = $gr.Children[3]
         foreach ($bChild in $badgeStack.Children) {
@@ -3298,14 +3412,14 @@ foreach ($item in $tools) {
     [void]$gridRow.ColumnDefinitions.Add($colTxt)
     [void]$gridRow.ColumnDefinitions.Add($colBdg)
 
-    # Estrella Favorito (Vector/Simbolo con contraste #87948B y Handled=$true)
     $txtStar = New-Object System.Windows.Controls.TextBlock
     $isFav = $script:Favorites.Contains($item.Id)
     $txtStar.Text = "$([char]::ConvertFromUtf32(0x2B50))"
-    $txtStar.FontSize = 11.5
-    $txtStar.Margin = New-Object System.Windows.Thickness(2, 0, 7, 0)
+    $txtStar.FontSize = 10.5
+    $txtStar.Margin = New-Object System.Windows.Thickness(0, 0, 6, 0)
     $txtStar.VerticalAlignment = "Center"
-    $txtStar.Foreground = if ($isFav) { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB77D") } else { [System.Windows.Media.BrushConverter]::new().ConvertFromString("#87948B") }
+    $txtStar.Visibility = if ($isFav) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+    $txtStar.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB77D")
     $txtStar.Tag = $item.Id
     $txtStar.Cursor = [System.Windows.Input.Cursors]::Hand
     
@@ -3614,18 +3728,18 @@ $script:RenderLista = {
     }
 }
 
-# Logica de Pestanas del Sidebar (Stitch Dark Forest)
+# Logica de Pestanas del Sidebar (Stitch Solid Mint Active)
 $resaltarPestana = {
     param($btnActivo)
     $bc = [System.Windows.Media.BrushConverter]::new()
     $tabs = @($btnCatTodos, $btnCatFavs, $btnCatPlaybook, $btnCatRecent, $btnCatExpres, $btnCatDiag, $btnCatRep, $btnCatLimp, $btnCatHerr)
     foreach ($t in $tabs) {
-        $t.Background = $bc.ConvertFromString("#1B211D")
+        $t.Background = $bc.ConvertFromString("#171D19")
         $t.Foreground = $bc.ConvertFromString("#BCCAC0")
-        $t.BorderBrush = $bc.ConvertFromString("#3D4A42")
+        $t.BorderBrush = $bc.ConvertFromString("#2B352F")
     }
-    $btnActivo.Background = $bc.ConvertFromString("#28513E")
-    $btnActivo.Foreground = $bc.ConvertFromString("#68DBA9")
+    $btnActivo.Background = $bc.ConvertFromString("#68DBA9")
+    $btnActivo.Foreground = $bc.ConvertFromString("#003825")
     $btnActivo.BorderBrush = $bc.ConvertFromString("#68DBA9")
 }
 
@@ -4040,6 +4154,13 @@ $window.Add_ContentRendered({
 
 # Optimizacion de Memoria RAM en Reposo (Working Set Trimming)
 $window.Add_StateChanged({
+    if ($window.Content) {
+        $window.Content.Margin = if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) {
+            New-Object System.Windows.Thickness(6)
+        } else {
+            New-Object System.Windows.Thickness(0)
+        }
+    }
     if ($window.WindowState -eq [System.Windows.WindowState]::Minimized) {
         [System.GC]::Collect()
         [System.GC]::WaitForPendingFinalizers()
