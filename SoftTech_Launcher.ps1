@@ -1492,22 +1492,53 @@ function global:New-WpfVectorIcon {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.2.0 PRO // KERNEL ORCHESTRATOR [LA PLAGA EDITION]" 
-        Height="850" Width="1260" MinHeight="540" MinWidth="380"
+        Title="SOFTTECH SOVEREIGN v4.2.0 PRO // KERNEL ORCHESTRATOR" 
+        Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
         FontFamily="Segoe UI, Inter, Sans-Serif">
     
     <Window.Resources>
-        <!-- Estilo Pildoras de Categoria (Stitch Dark Forest) -->
+        <!-- ScrollBar Oscuro Fino (Stitch Dark Forest) -->
+        <Style TargetType="{x:Type ScrollBar}">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="MinWidth" Value="6"/>
+            <Setter Property="Background" Value="#0F1511"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ScrollBar}">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="{x:Type Thumb}">
+                                                <Border x:Name="ThumbBd" Background="#2B352F" CornerRadius="3" Margin="1"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ThumbBd" Property="Background" Value="#3D4A42"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Estilo Pildoras de Categoria -->
         <Style x:Key="ScourgePillBtn" TargetType="Button">
-            <Setter Property="Background" Value="#1B211D"/>
+            <Setter Property="Background" Value="#171D19"/>
             <Setter Property="Foreground" Value="#BCCAC0"/>
             <Setter Property="FontSize" Value="10.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="Padding" Value="10,4"/>
             <Setter Property="Margin" Value="0,0,4,4"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#3D4A42"/>
+            <Setter Property="BorderBrush" Value="#2B352F"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -1515,7 +1546,7 @@ $xaml = @'
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
+                                CornerRadius="4"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -1533,15 +1564,15 @@ $xaml = @'
             </Setter>
         </Style>
 
-        <!-- Boton de Invocacion Grande del Inspector -->
-        <Style x:Key="InspectorInvokeBtn" TargetType="Button">
-            <Setter Property="Background" Value="#25A475"/>
-            <Setter Property="Foreground" Value="#002114"/>
-            <Setter Property="FontWeight" Value="Black"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Padding" Value="18,10"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#68DBA9"/>
+        <!-- Estilo Pestanas Underline del Inspector -->
+        <Style x:Key="UnderlineTabBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#87948B"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="BorderThickness" Value="0,0,0,2"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -1549,16 +1580,12 @@ $xaml = @'
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#68DBA9"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#141B16"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1566,16 +1593,15 @@ $xaml = @'
             </Setter>
         </Style>
 
-        <!-- Botones de Accion de Terminal -->
-        <Style x:Key="TerminalActionBtn" TargetType="Button">
-            <Setter Property="Background" Value="#252B28"/>
-            <Setter Property="Foreground" Value="#DEE4DE"/>
-            <Setter Property="FontSize" Value="10"/>
+        <!-- Boton Primario Menta Stitch -->
+        <Style x:Key="InspectorInvokeBtn" TargetType="Button">
+            <Setter Property="Background" Value="#68DBA9"/>
+            <Setter Property="Foreground" Value="#002114"/>
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Padding" Value="8,4"/>
-            <Setter Property="Margin" Value="4,0,0,0"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#3D4A42"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderBrush" Value="#68DBA9"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -1589,8 +1615,42 @@ $xaml = @'
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#7CE8B8"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Botones Secundarios Planos -->
+        <Style x:Key="TerminalActionBtn" TargetType="Button">
+            <Setter Property="Background" Value="#171D19"/>
+            <Setter Property="Foreground" Value="#DEE4DE"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#2B352F"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#68DBA9"/>
-                                <Setter TargetName="Bd" Property="Background" Value="#303632"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#252B28"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.82"/>
@@ -1602,178 +1662,100 @@ $xaml = @'
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <Grid Background="#0F1511">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/> <!-- 0. Encabezado Tactico -->
-            <RowDefinition Height="Auto"/> <!-- 1. Telemetria Matrix en Vivo -->
-            <RowDefinition Height="*"/>    <!-- 2. Consola Split -->
-            <RowDefinition Height="Auto"/> <!-- 3. Barra de Estado Forense -->
+            <RowDefinition Height="Auto"/> <!-- 0. Encabezado -->
+            <RowDefinition Height="Auto"/> <!-- 1. Telemetria 1 Linea -->
+            <RowDefinition Height="*"/>    <!-- 2. Consola Split Plana -->
+            <RowDefinition Height="Auto"/> <!-- 3. Barra de Estado -->
         </Grid.RowDefinitions>
 
-        <!-- 0. ENCABEZADO TACTICO & COMANDOS -->
-        <Border Grid.Row="0" Background="#171D19" Padding="14,9" BorderBrush="#3D4A42" BorderThickness="0,0,0,1">
+        <!-- 0. ENCABEZADO COMPACTO (1 LINEA STITCH) -->
+        <Border Grid.Row="0" Background="#121814" Padding="14,8" BorderBrush="#252B28" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Identidad SoftTech Sovereign + Logo SVG Stitch -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                    <Border Background="#28513E" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="7" Width="32" Height="32" Margin="0,0,10,0" Padding="5">
+                    <Border Background="#28513E" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="5" Width="26" Height="26" Margin="0,0,9,0" Padding="4">
                         <Canvas Width="24" Height="24">
-                            <Path Data="M5,6 L11,12 L5,18" Stroke="#97C2AA" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                            <Path Data="M12,18 H19" Stroke="#68DBA9" StrokeThickness="2.5" StrokeStartLineCap="Round"/>
+                            <Path Data="M4,5 L10,11 L4,17" Stroke="#97C2AA" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            <Path Data="M11,17 H18" Stroke="#68DBA9" StrokeThickness="2.5" StrokeStartLineCap="Round"/>
                         </Canvas>
                     </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="SOFTTECH SOVEREIGN" Foreground="#DEE4DE" FontSize="14.5" FontWeight="Black"/>
-                            <Border Background="#28513E" BorderBrush="#68DBA9" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v4.2.0 PRO" Foreground="#68DBA9" FontSize="9.5" FontWeight="ExtraBold"/>
-                            </Border>
-                        </StackPanel>
-                        <TextBlock Text="WORKSTATION FORENSE // KERNEL ORCHESTRATOR &amp; SQLITE TELEMETRY" Foreground="#87948B" FontSize="9.5" Margin="0,2,0,0"/>
-                    </StackPanel>
+                    <TextBlock Text="SoftTech Sovereign" Foreground="#DEE4DE" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock Text="v4.2 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
+                    <Border Name="BorderUac" Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
+                        <TextBlock Name="TxtUacBadge" Text="ROOT ADMIN" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
+                    </Border>
+                    <Button Name="BtnElevarUac" Background="#93000A" BorderBrush="#FFB4AB" BorderThickness="1" Foreground="#FFDAD6" FontWeight="Bold" FontSize="9.5" Padding="7,2" Margin="6,0,0,0" Cursor="Hand" Visibility="Collapsed">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock Text="ELEVAR UAC"/>
+                    </Button>
                 </StackPanel>
 
-                <!-- Comandos Milagrosos y Herramientas UX -->
+                <!-- Botones Cabecera -->
                 <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <!-- Estado UAC -->
-                    <Border Name="BorderUac" Background="#28513E" BorderBrush="#68DBA9" BorderThickness="1" CornerRadius="5" Padding="7,3" Margin="0,0,5,2" VerticalAlignment="Center">
-                        <TextBlock Name="TxtUacBadge" Text="[USER]" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
-                    </Border>
-                    
-                    <Button Name="BtnElevarUac" Background="#93000A" BorderBrush="#FFB4AB" BorderThickness="1" Foreground="#FFDAD6" FontWeight="Bold" FontSize="9.5" Padding="7,3" Margin="0,0,6,2" Cursor="Hand" Visibility="Collapsed">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnQuickFicha" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z M12,8 V12 M12,15.5 A0.5,0.5 0 1 1 11.99,15.5 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#FFDAD6" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="ELEVAR UAC" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <!-- Boton Ficha -->
-                    <Button Name="BtnQuickFicha" Background="#28513E" BorderBrush="#68DBA9" BorderThickness="1" Foreground="#68DBA9" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20 M16,13 H8 M16,17 H8 M10,9 H8" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <Path Data="M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20 M16,13 H8 M16,17 H8 M10,9 H8" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Ficha" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Acta HTML -->
-                    <Button Name="BtnQuickActa" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#DEE4DE" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnQuickActa" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M5,4 H19 A2,2 0 0 1 21,6 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 V6 A2,2 0 0 1 5,4 Z M7,9 H17 M7,13 H17 M7,17 H12" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <Path Data="M5,4 H19 A2,2 0 0 1 21,6 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 V6 A2,2 0 0 1 5,4 Z M7,9 H17 M7,13 H17 M7,17 H12" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Acta HTML" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Drivers -->
-                    <Button Name="BtnBackupDrivers" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#DEE4DE" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnBackupDrivers" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M7,6 H17 A1,1 0 0 1 18,7 V17 A1,1 0 0 1 17,18 H7 A1,1 0 0 1 6,17 V7 A1,1 0 0 1 7,6 Z M9,9 H15 V15 H9 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <Path Data="M7,6 H17 A1,1 0 0 1 18,7 V17 A1,1 0 0 1 17,18 H7 A1,1 0 0 1 6,17 V7 A1,1 0 0 1 7,6 Z M9,9 H15 V15 H9 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Drivers" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Blindaje -->
-                    <Button Name="BtnToggleBlindaje" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#BCCAC0" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnToggleBlindaje" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Name="IconBlindaje" Data="M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <Path Name="IconBlindaje" Data="M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Name="TxtToggleBlindaje" Text="Blindaje: OFF" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Sonido ON/MUTE -->
-                    <Button Name="BtnToggleSound" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#DEE4DE" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnToggleSound" Style="{StaticResource TerminalActionBtn}" ToolTip="Sonido / Silencio" Margin="0,0,4,0" Padding="7,5">
                         <StackPanel Orientation="Horizontal">
-                            <Path Name="IconSound" Data="M11,5 L6,9 H2 V15 H6 L11,19 Z M15.54,8.46 A5,5 0 0 1 15.54,15.53 M19.07,4.93 A10,10 0 0 1 19.07,19.07" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                            <TextBlock Name="TxtToggleSound" Text="Sonido" VerticalAlignment="Center"/>
+                            <Path Name="IconSound" Data="M11,5 L6,9 H2 V15 H6 L11,19 Z M15.54,8.46 A5,5 0 0 1 15.54,15.53 M19.07,4.93 A10,10 0 0 1 19.07,19.07" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" VerticalAlignment="Center"/>
+                            <TextBlock Name="TxtToggleSound" Text="" Visibility="Collapsed"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Always-on-Top -->
-                    <Button Name="BtnAlwaysOnTop" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#DEE4DE" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnAlwaysOnTop" Style="{StaticResource TerminalActionBtn}" ToolTip="Fijar siempre en primer plano" Margin="0,0,4,0" Padding="7,5">
                         <StackPanel Orientation="Horizontal">
-                            <Path Name="IconPin" Data="M12,17 V22 M9,10.76 A2,2 0 0 1 7.89,12.55 L6.11,13.45 A2,2 0 0 0 5,15.24 V16 A1,1 0 0 0 6,17 H18 A1,1 0 0 0 19,16 V15.24 A2,2 0 0 0 17.89,13.45 L16.11,12.55 A2,2 0 0 1 15,10.76 V7 A1,1 0 0 1 16,6 A2,2 0 0 0 16,2 H8 A2,2 0 0 0 8,6 A1,1 0 0 1 9,7 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                            <TextBlock Name="TxtAlwaysOnTop" Text="Fijar" VerticalAlignment="Center"/>
+                            <Path Name="IconPin" Data="M12,17 V22 M9,10.76 A2,2 0 0 1 7.89,12.55 L6.11,13.45 A2,2 0 0 0 5,15.24 V16 A1,1 0 0 0 6,17 H18 A1,1 0 0 0 19,16 V15.24 A2,2 0 0 0 17.89,13.45 L16.11,12.55 A2,2 0 0 1 15,10.76 V7 A1,1 0 0 1 16,6 A2,2 0 0 0 16,2 H8 A2,2 0 0 0 8,6 A1,1 0 0 1 9,7 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" VerticalAlignment="Center"/>
+                            <TextBlock Name="TxtAlwaysOnTop" Text="" Visibility="Collapsed"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Mini-HUD -->
-                    <Button Name="BtnToggleMiniHud" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#68DBA9" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,4,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnToggleMiniHud" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Name="IconHud" Data="M4,3 H20 A2,2 0 0 1 22,5 V15 A2,2 0 0 1 20,17 H4 A2,2 0 0 1 2,15 V5 A2,2 0 0 1 4,3 Z M8,21 H16 M12,17 V21 M6,10 H9 L11,7 L13,13 L15,10 H18" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <Path Name="IconHud" Data="M4,3 H20 A2,2 0 0 1 22,5 V15 A2,2 0 0 1 20,17 H4 A2,2 0 0 1 2,15 V5 A2,2 0 0 1 4,3 Z M8,21 H16 M12,17 V21 M6,10 H9 L11,7 L13,13 L15,10 H18" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Name="TxtToggleMiniHud" Text="HUD" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <!-- Boton Updates -->
-                    <Button Name="BtnQuickUpdate" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" Foreground="#DEE4DE" FontWeight="Bold" FontSize="10" Padding="8,4" Margin="0,0,0,2" Cursor="Hand">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Button.Template>
+                    <Button Name="BtnQuickUpdate" Style="{StaticResource TerminalActionBtn}" Margin="0">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M21,15 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V15 M7,10 L12,15 L17,10 M12,15 V3" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <Path Data="M21,15 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V15 M7,10 L12,15 L17,10 M12,15 V3" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Updates" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -1781,70 +1763,37 @@ $xaml = @'
             </Grid>
         </Border>
 
-        <!-- 1. BARRA DE TELEMETRIA MATRIX (Vector Icons + Runspace Live Data) -->
-        <Border Grid.Row="1" Background="#0A0F0C" Padding="14,6" BorderBrush="#3D4A42" BorderThickness="0,0,0,1">
+        <!-- 1. BARRA DE TELEMETRIA PLANA (1 LINEA CON SEPARADORES |) -->
+        <Border Grid.Row="1" Background="#0C110E" Padding="14,5" BorderBrush="#252B28" BorderThickness="0,0,0,1">
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M6,2 H18 V22 H6 Z M9,6 H15 M9,10 H15 M12,17 A1,1 0 1 1 11.99,17 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleHost" Text="HOST: ..." Foreground="#DEE4DE" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M6,6 H18 V18 H6 Z M9,9 H15 V15 H9 Z M9,2 V4 M15,2 V4 M9,20 V22 M15,20 V22 M2,9 H4 M2,15 H4 M20,9 H22 M20,15 H22" Width="11" Height="11" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleCpu" Text="SILICON: ..." Foreground="#68DBA9" FontSize="10" FontWeight="Bold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M2,7 H22 V17 H2 Z M8,12 A2,2 0 1 1 4,12 A2,2 0 1 1 8,12 Z M16,12 A2,2 0 1 1 12,12 A2,2 0 1 1 16,12 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#FFB77D" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleGPU" Text="GPU: ..." Foreground="#FFB77D" FontSize="10" FontWeight="Bold" MaxWidth="210" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M2,7 H22 V15 H2 Z M6,15 V18 M10,15 V18 M14,15 V18 M18,15 V18 M6,10 V12 M10,10 V12 M14,10 V12 M18,10 V12" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleRam" Text="RAM: ..." Foreground="#A4D0B8" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M2,12 H22 M5.45,5.11 L2,12 V18 A2,2 0 0 0 4,20 H20 A2,2 0 0 0 22,18 V12 L18.55,5.11 A2,2 0 0 0 16.76,4 H7.24 A2,2 0 0 0 5.45,5.11 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleDisco" Text="STORAGE C: ..." Foreground="#68DBA9" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M3,3 H21 V21 H3 Z M3,9 H21 M9,9 V21" Width="11" Height="11" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleSO" Text="KERNEL: ..." Foreground="#BCCAC0" FontSize="10" FontWeight="Bold" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,6,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M2,7 H18 V17 H2 Z M22,11 V13 M11,10 L9,12 H13 L11,14" Width="11" Height="11" Stretch="Uniform" Stroke="#DEE4DE" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleBateria" Text="ENERGIA: ..." Foreground="#DEE4DE" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="4" Padding="8,3" Margin="0,2,0,2">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z M2,12 H22 M12,2 C14.5,4.7 16,8.2 16,12 C16,15.8 14.5,19.3 12,22 C9.5,19.3 8,15.8 8,12 C8,8.2 9.5,4.7 12,2 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtTeleNet" Text="RED: ..." Foreground="#68DBA9" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
+                <TextBlock x:Name="TxtTeleHost" Text="HOST ..." Foreground="#DEE4DE" FontSize="10" FontWeight="SemiBold" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleCpu" Text="CPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="230" TextTrimming="CharacterEllipsis" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleGPU" Text="GPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="200" TextTrimming="CharacterEllipsis" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleRam" Text="RAM ..." Foreground="#DEE4DE" FontSize="10" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleDisco" Text="DISCO C: ..." Foreground="#68DBA9" FontSize="10" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleSO" Text="SO ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="210" TextTrimming="CharacterEllipsis" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleBateria" Text="ENERGIA ..." Foreground="#BCCAC0" FontSize="10" Margin="0,1,0,1" VerticalAlignment="Center"/>
+                <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtTeleNet" Text="RED ..." Foreground="#68DBA9" FontSize="10" FontWeight="SemiBold" Margin="0,1,0,1" VerticalAlignment="Center"/>
             </WrapPanel>
         </Border>
 
-        <!-- 2. CONSOLA SPLIT: SIDEBAR IZQUIERDO + INSPECTOR MAESTRO DERECHO -->
-        <Grid Grid.Row="2" Margin="10,8,10,6">
+        <!-- 2. CONSOLA SPLIT PLANA (DIVIDIDA POR LINEAS DE 1PX) -->
+        <Grid Grid.Row="2" Margin="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Name="ColSidebar" Width="410" MinWidth="320" MaxWidth="540"/>
-                <ColumnDefinition Name="ColSplitter" Width="6"/>
+                <ColumnDefinition Name="ColSidebar" Width="390" MinWidth="310" MaxWidth="520"/>
+                <ColumnDefinition Name="ColSplitter" Width="1"/>
                 <ColumnDefinition Name="ColInspector" Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- PANEL IZQUIERDO: SIDEBAR TACTICO -->
-            <Border Grid.Column="0" Background="#171D19" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="8">
+            <!-- PANEL IZQUIERDO: SIDEBAR PLANO -->
+            <Border Grid.Column="0" Background="#0F1511" BorderThickness="0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -1852,100 +1801,93 @@ $xaml = @'
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Buscador y Pestanas de Filtro -->
-                    <StackPanel Grid.Row="0" Margin="10,10,10,6">
-                        <Border Background="#0A0F0C" CornerRadius="6" BorderBrush="#3D4A42" BorderThickness="1" Height="34" Padding="8,2" Margin="0,0,0,8">
+                    <!-- Buscador y Pildoras -->
+                    <StackPanel Grid.Row="0" Margin="12,10,12,8">
+                        <Border Background="#171D19" CornerRadius="4" BorderBrush="#2B352F" BorderThickness="1" Height="32" Padding="8,2" Margin="0,0,0,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Path Grid.Column="0" Data="M19,11 A8,8 0 1 1 3,11 A8,8 0 1 1 19,11 Z M21,21 L16.65,16.65" Width="13" Height="13" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="2" Margin="2,0,7,0" VerticalAlignment="Center"/>
+                                <Path Grid.Column="0" Data="M19,11 A8,8 0 1 1 3,11 A8,8 0 1 1 19,11 Z M21,21 L16.65,16.65" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="2" Margin="2,0,7,0" VerticalAlignment="Center"/>
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtWatermark" Text="Buscar edicto... (Ctrl+F)" Foreground="#87948B" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtWatermark" Text="Buscar edicto... (Ctrl+F)" Foreground="#6D7A72" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
                                     <TextBox Name="TxtBusqueda" Background="Transparent" Foreground="#DEE4DE" BorderThickness="0" FontSize="11" VerticalContentAlignment="Center" CaretBrush="#68DBA9"/>
                                 </Grid>
                             </Grid>
                         </Border>
 
-                        <!-- Pildoras de Categorias -->
                         <WrapPanel Orientation="Horizontal">
                             <Button Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (44)"/>
                             <Button Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="Favoritos"/>
-                            <Button Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Playbook"/>
+                            <Button Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Cola"/>
                             <Button Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes"/>
                             <Button Name="BtnCatExpres"   Style="{StaticResource ScourgePillBtn}" Content="Auto"/>
                             <Button Name="BtnCatDiag"     Style="{StaticResource ScourgePillBtn}" Content="Diag"/>
                             <Button Name="BtnCatRep"      Style="{StaticResource ScourgePillBtn}" Content="Kernel"/>
-                            <Button Name="BtnCatLimp"     Style="{StaticResource ScourgePillBtn}" Content="Limp"/>
-                            <Button Name="BtnCatHerr"     Style="{StaticResource ScourgePillBtn}" Content="Soft"/>
+                            <Button Name="BtnCatLimp"     Style="{StaticResource ScourgePillBtn}" Content="Limpieza"/>
+                            <Button Name="BtnCatHerr"     Style="{StaticResource ScourgePillBtn}" Content="Software"/>
                         </WrapPanel>
                     </StackPanel>
 
-                    <!-- Lista de Edictos -->
-                    <ScrollViewer Grid.Row="1" Name="ListScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8,2,8,6">
+                    <!-- Lista de Edictos Plana -->
+                    <ScrollViewer Grid.Row="1" Name="ListScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0">
                         <StackPanel Name="PanelListaEdictos" Orientation="Vertical"/>
                     </ScrollViewer>
 
                     <!-- Pie del Sidebar -->
-                    <Border Grid.Row="2" Background="#0A0F0C" Padding="12,7" BorderBrush="#3D4A42" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7">
+                    <Border Grid.Row="2" Background="#0F1511" Padding="14,7" BorderBrush="#252B28" BorderThickness="0,1,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="44 EDICTOS EN CRIPTA" Foreground="#87948B" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="[DOBLE CLIC: DISPARO]" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="44 modulos visibles" Foreground="#87948B" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="Doble clic: ejecutar" Foreground="#87948B" FontSize="10" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                 </Grid>
             </Border>
 
-            <!-- SPLITTER DIVISOR -->
-            <GridSplitter Name="SplitterMain" Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="#1B211D" Cursor="SizeWE"/>
+            <!-- DIVISOR VERTICAL DE 1PX -->
+            <GridSplitter Name="SplitterMain" Grid.Column="1" Width="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#252B28" Cursor="SizeWE"/>
 
-            <!-- PANEL DERECHO: INSPECTOR MAESTRO (3 PESTANAS) -->
-            <Border Name="BorderInspector" Grid.Column="2" Background="#171D19" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="8" Padding="18,14">
+            <!-- PANEL DERECHO: INSPECTOR PLANO -->
+            <Border Name="BorderInspector" Grid.Column="2" Background="#0F1511" BorderThickness="0" Padding="20,10,20,12">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/> <!-- 0. Underline Tabs -->
+                        <RowDefinition Height="Auto"/> <!-- 1. Cabecera Edicto -->
+                        <RowDefinition Height="*"/>    <!-- 2. Contenido -->
+                        <RowDefinition Height="Auto"/> <!-- 3. Pie Fuente PS1 -->
                     </Grid.RowDefinitions>
 
-                    <!-- 0. SELECTOR DE PESTANAS (3 COLUMNAS) -->
-                    <Border Grid.Row="0" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="3" Margin="0,0,0,10">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <Button Grid.Column="0" Name="BtnTabDetalles" Style="{StaticResource ScourgePillBtn}" Margin="0,0,2,0">
+                    <!-- 0. PESTANAS UNDERLINE (STITCH) -->
+                    <Border Grid.Row="0" BorderBrush="#252B28" BorderThickness="0,0,0,1" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Name="BtnTabDetalles" Style="{StaticResource UnderlineTabBtn}" Margin="0,0,14,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Name="IconTabDetalles" Data="M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="FICHA TECNICA" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Ficha Tecnica" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button Grid.Column="1" Name="BtnTabPlaybook" Style="{StaticResource ScourgePillBtn}" Margin="2,0,2,0">
+                            <Button Name="BtnTabPlaybook" Style="{StaticResource UnderlineTabBtn}" Margin="0,0,14,0">
                                 <StackPanel Orientation="Horizontal">
-                                    <Path Name="IconTabPlaybook" Data="M3,6 H15 M3,12 H15 M3,18 H11 M16,14 L21,17 L16,20 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="COLA PLAYBOOK" VerticalAlignment="Center"/>
+                                    <Path Name="IconTabPlaybook" Data="M3,6 H15 M3,12 H15 M3,18 H11 M16,14 L21,17 L16,20 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Cola de Ejecucion" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button Grid.Column="2" Name="BtnTabHistorial" Style="{StaticResource ScourgePillBtn}" Margin="2,0,0,0">
+                            <Button Name="BtnTabHistorial" Style="{StaticResource UnderlineTabBtn}">
                                 <StackPanel Orientation="Horizontal">
-                                    <Path Name="IconTabHistorial" Data="M21,5 A9,3 0 1 1 3,5 A9,3 0 1 1 21,5 Z M21,12 C21,13.66 17,15 12,15 C7,15 3,13.66 3,12 M3,5 V19 C3,20.66 7,22 12,22 C17,22 21,20.66 21,19 V5" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="HISTORIAL SQLITE" VerticalAlignment="Center"/>
+                                    <Path Name="IconTabHistorial" Data="M21,5 A9,3 0 1 1 3,5 A9,3 0 1 1 21,5 Z M21,12 C21,13.66 17,15 12,15 C7,15 3,13.66 3,12 M3,5 V19 C3,20.66 7,22 12,22 C17,22 21,20.66 21,19 V5" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Historial SQLite" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                        </Grid>
+                        </StackPanel>
                     </Border>
 
                     <!-- 1. CABECERA DEL EDICTO SELECCIONADO -->
-                    <Border Name="BorderInspHeader" Grid.Row="1" BorderBrush="#3D4A42" BorderThickness="0,0,0,1" Padding="0,0,0,10" Margin="0,0,0,10">
+                    <Border Name="BorderInspHeader" Grid.Row="1" BorderThickness="0" Padding="0,0,0,12" Margin="0,0,0,4">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1953,89 +1895,82 @@ $xaml = @'
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <Border Name="BorderInspBreadcrumb" Background="#1B211D" BorderBrush="#68DBA9" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Border Name="BorderInspBreadcrumb" Background="#172820" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,0,6,0">
                                         <TextBlock Name="TxtInspBreadcrumb" Text="CATEGORIA // MODULO" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                                     </Border>
-                                    <Border Name="BorderInspAdmin" Background="#93000A" BorderBrush="#FFB4AB" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                                        <TextBlock Name="TxtInspAdmin" Text="ADMINISTRADOR REQUERIDO" Foreground="#FFDAD6" FontSize="9.5" FontWeight="Bold"/>
+                                    <Border Name="BorderInspAdmin" Background="#D97707" BorderBrush="#FFB77D" BorderThickness="0" CornerRadius="4" Padding="7,2" Margin="0,0,6,0">
+                                        <TextBlock Name="TxtInspAdmin" Text="ADMIN REQUERIDO" Foreground="#2F1500" FontSize="9.5" FontWeight="Bold"/>
+                                    </Border>
+                                    <Border Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2">
+                                        <TextBlock Name="TxtInspRiesgoBadge" Text="NO DESTRUCTIVO" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                                     </Border>
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtInspIcon" Text="&#x26A1;" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#DEE4DE" FontSize="18" FontWeight="Black" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtInspIcon" Text="" Visibility="Collapsed"/>
+                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#DEE4DE" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
 
-                            <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Name="BtnAgregarCola" Style="{StaticResource TerminalActionBtn}" Margin="0,0,6,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="M12,5 V19 M5,12 H19" Width="10" Height="10" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="2.2" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="Anadir a Cola" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-                                    <Border Background="#28513E" BorderBrush="#68DBA9" BorderThickness="1" CornerRadius="5" Padding="8,4">
-                                        <TextBlock Name="TxtInspRiesgoBadge" Text="100% INOCUO" Foreground="#68DBA9" FontSize="10.5" FontWeight="Bold"/>
-                                    </Border>
-                                </StackPanel>
-                                <TextBlock Name="TxtInspLastExec" Text="Sin ejecuciones previas" Foreground="#87948B" FontSize="10" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Name="TxtInspLastExec" Text="Sin ejecuciones previas" Foreground="#87948B" FontSize="10" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <Button Name="BtnAgregarCola" Style="{StaticResource TerminalActionBtn}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="M12,5 V19 M5,12 H19" Width="10" Height="10" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="2" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Anadir a cola" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <!-- 2. CONTENIDO CONMUTADO SEGUN PESTANA -->
+                    <!-- 2. CONTENIDO CONMUTADO -->
                     <Grid Grid.Row="2">
-                        <!-- VISTA 1: FICHA TECNICA Y DETALLES -->
-                        <ScrollViewer Name="ViewDetalles" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                        <!-- VISTA 1: FICHA TECNICA -->
+                        <ScrollViewer Name="ViewDetalles" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
                             <StackPanel Orientation="Vertical">
-                                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                <Border Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                                             <Path Data="M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="PROPOSITO &amp; SINTOMA EN LA PC DEL CLIENTE:" Foreground="#68DBA9" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="PROPOSITO &amp; SINTOMA EN LA PC DEL CLIENTE" Foreground="#68DBA9" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <TextBlock Name="TxtInspSintoma" Text="Descripcion del sintoma aqui..." Foreground="#DEE4DE" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
-                                        
-                                        <Border Height="1" Background="#3D4A42" Margin="0,8,0,8"/>
-                                        
-                                        <TextBlock Text="DESCRIPCION DEL EDICTO:" Foreground="#87948B" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,2"/>
+                                        <TextBlock Name="TxtInspSintoma" Text="Descripcion del sintoma..." Foreground="#DEE4DE" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
+                                        <Border Height="1" Background="#252B28" Margin="0,10,0,10"/>
+                                        <TextBlock Text="DESCRIPCION DEL EDICTO" Foreground="#87948B" FontSize="10" FontWeight="Bold" Margin="0,0,0,3"/>
                                         <TextBlock Name="TxtInspDesc" Text="Explicacion tecnica..." Foreground="#BCCAC0" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                <Border Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <Path Data="M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2 V4 M12,20 V22 M4.93,4.93 L6.34,6.34 M17.66,17.66 L19.07,19.07 M2,12 H4 M20,12 H22 M4.93,19.07 L6.34,17.66 M17.66,6.34 L19.07,4.93" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="CIRUGIA DEL KERNEL &amp; MODIFICACIONES INTERNAS:" Foreground="#A4D0B8" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                            <Path Data="M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2 V4 M12,20 V22 M4.93,4.93 L6.34,6.34 M17.66,17.66 L19.07,19.07 M2,12 H4 M20,12 H22" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="CIRUGIA DEL KERNEL &amp; MODIFICACIONES INTERNAS" Foreground="#A4D0B8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <TextBlock Name="TxtInspOperaciones" Text="Comandos, llaves de registro y servicios..." Foreground="#BCCAC0" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+                                <Border Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,0,0,10">
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                             <Path Data="M9,11 L12,14 L22,4 M21,12 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H16" Width="12" Height="12" Stretch="Uniform" Stroke="#FFB77D" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="PRE-CHEQUEO DE TELEMETRIA EN VIVO DEL SISTEMA:" Foreground="#FFB77D" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="PRE-CHEQUEO DE TELEMETRIA EN VIVO" Foreground="#FFB77D" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-
-                                            <Border Grid.Column="0" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="0,0,6,0">
+                                            <Border Grid.Column="0" Background="#0F1511" BorderBrush="#252B28" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="0,0,5,0">
                                                 <StackPanel>
                                                     <TextBlock Name="TxtInspMetric1Label" Text="DISCO C: LIBRE" Foreground="#87948B" FontSize="10" FontWeight="Bold"/>
                                                     <TextBlock Name="TxtInspMetric1Val" Text="..." Foreground="#68DBA9" FontSize="14" FontWeight="Bold" Margin="0,2,0,0"/>
                                                 </StackPanel>
                                             </Border>
-
-                                            <Border Grid.Column="1" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="5" Padding="10,6" Margin="6,0,0,0">
+                                            <Border Grid.Column="1" Background="#0F1511" BorderBrush="#252B28" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="5,0,0,0">
                                                 <StackPanel>
                                                     <TextBlock Name="TxtInspMetric2Label" Text="ESTADO FORENSE" Foreground="#87948B" FontSize="10" FontWeight="Bold"/>
                                                     <TextBlock Name="TxtInspMetric2Val" Text="..." Foreground="#A4D0B8" FontSize="14" FontWeight="Bold" Margin="0,2,0,0"/>
@@ -2047,7 +1982,7 @@ $xaml = @'
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- VISTA 2: COLA PLAYBOOK -->
+                        <!-- VISTA 2: COLA PLAYBOOK (STITCH) -->
                         <Grid Name="ViewPlaybook" Visibility="Collapsed">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -2055,29 +1990,62 @@ $xaml = @'
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <Border Grid.Row="0" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,8">
+                            <!-- Barra de Presets con Iconos SVG -->
+                            <Border Grid.Row="0" Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,10">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="PRESETS: " Foreground="#87948B" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                                        <Button Name="BtnPresetExpres" Style="{StaticResource TerminalActionBtn}" Content="Puesta a Punto"/>
-                                        <Button Name="BtnPresetForense" Style="{StaticResource TerminalActionBtn}" Content="Cirugia Rescate"/>
-                                        <Button Name="BtnPresetGamer" Style="{StaticResource TerminalActionBtn}" Content="Modo Gamer"/>
-                                        <Button Name="BtnGuardarPreset" Style="{StaticResource TerminalActionBtn}" Content="Guardar..." Background="#28513E" BorderBrush="#68DBA9" Foreground="#68DBA9"/>
-                                        <Button Name="BtnCargarPreset" Style="{StaticResource TerminalActionBtn}" Content="Mis Presets" Background="#28513E" BorderBrush="#68DBA9" Foreground="#68DBA9"/>
+                                        <TextBlock Text="PRESETS:" Foreground="#87948B" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <Button Name="BtnPresetExpres" Style="{StaticResource TerminalActionBtn}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M13,2 L3,14 H12 L11,22 L21,10 H12 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Puesta a Punto" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Name="BtnPresetForense" Style="{StaticResource TerminalActionBtn}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M3,7 H21 V20 H3 Z M8,7 V5 A2,2 0 0 1 10,3 H14 A2,2 0 0 1 16,5 V7 M12,11 V16 M9.5,13.5 H14.5" Width="11" Height="11" Stretch="Uniform" Stroke="#FFB77D" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Rescate del Sistema" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Name="BtnPresetGamer" Style="{StaticResource TerminalActionBtn}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M6,6 H18 A4,4 0 0 1 22,10 V14 A4,4 0 0 1 18,18 H6 A4,4 0 0 1 2,14 V10 A4,4 0 0 1 6,6 Z M6,12 H10 M8,10 V14" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Modo Gamer" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Name="BtnGuardarPreset" Style="{StaticResource TerminalActionBtn}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H16 L21,8 V19 A2,2 0 0 1 19,21 Z M17,21 V13 H7 V21 M7,3 V8 H15" Width="11" Height="11" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Guardar..." VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Name="BtnCargarPreset" Style="{StaticResource TerminalActionBtn}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M22,19 A2,2 0 0 1 20,21 H4 A2,2 0 0 1 2,19 V5 A2,2 0 0 1 4,3 H9 L11,6 H20 A2,2 0 0 1 22,8 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Mis Presets" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
                                     </WrapPanel>
-                                    <Button Grid.Column="1" Name="BtnLimpiarCola" Style="{StaticResource TerminalActionBtn}" Content="Vaciar Cola"/>
+                                    <Button Grid.Column="1" Name="BtnLimpiarCola" Style="{StaticResource TerminalActionBtn}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="M3,6 H21 M19,6 V20 A2,2 0 0 1 17,22 H7 A2,2 0 0 1 5,20 V6 M8,6 V4 A2,2 0 0 1 10,2 H14 A2,2 0 0 1 16,4 V6" Width="11" Height="11" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Vaciar cola" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
                             </Border>
 
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                            <!-- Lista / Estado Vacio de Cola -->
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
                                 <StackPanel Name="PanelColaPlaybook" Orientation="Vertical"/>
                             </ScrollViewer>
 
-                            <Border Grid.Row="2" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
+                            <!-- Caja de Ejecucion de Cola -->
+                            <Border Grid.Row="2" Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="6" Padding="14,12" Margin="0,10,0,0">
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
@@ -2085,28 +2053,31 @@ $xaml = @'
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
 
-                                    <Grid Grid.Row="0" Margin="0,0,0,6">
+                                    <Grid Grid.Row="0" Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola lista para iniciar..." Foreground="#BCCAC0" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="0" Name="TxtQueueStatus" Text="Cola vacia." Foreground="#BCCAC0" FontSize="11" VerticalAlignment="Center"/>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Name="BtnPlaybookPostAction" Style="{StaticResource TerminalActionBtn}" Content="Mantener Encendida" Margin="0,0,8,0"/>
-                                            <TextBlock Name="TxtQueueStepCount" Text="0 edictos en espera" Foreground="#68DBA9" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <Button Name="BtnPlaybookPostAction" Style="{StaticResource TerminalActionBtn}" Content="Mantener encendida" Margin="0,0,10,0"/>
+                                            <TextBlock Name="TxtQueueStepCount" Text="0 modulos en espera" Foreground="#68DBA9" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Grid>
 
-                                    <ProgressBar Grid.Row="1" Name="ProgressQueue" Height="6" Background="#1B211D" Foreground="#68DBA9" Margin="0,0,0,10" Value="0" Maximum="100"/>
+                                    <ProgressBar Grid.Row="1" Name="ProgressQueue" Height="4" Background="#252B28" Foreground="#68DBA9" BorderThickness="0" Margin="0,0,0,12" Value="0" Maximum="100"/>
 
-                                    <Button Grid.Row="2" Name="BtnEjecutarCola" Style="{StaticResource InspectorInvokeBtn}" Background="#25A475" BorderBrush="#68DBA9" Height="42">
-                                        <TextBlock Name="TxtBtnEjecutarCola" Text="INICIAR MANTENIMIENTO AUTOMATIZADO" Foreground="#002114" FontSize="12.5" FontWeight="Black"/>
+                                    <Button Grid.Row="2" Name="BtnEjecutarCola" Style="{StaticResource InspectorInvokeBtn}" Height="40">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Data="M6,4 L20,12 L6,20 Z" Width="11" Height="11" Stretch="Uniform" Stroke="#002114" StrokeThickness="2" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                            <TextBlock Name="TxtBtnEjecutarCola" Text="Iniciar mantenimiento automatizado" Foreground="#002114" FontSize="12.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </Button>
                                 </Grid>
                             </Border>
                         </Grid>
 
-                        <!-- VISTA 3: HISTORIAL SQLITE & COMPARATIVA DE HARDWARE (v4.2.0) -->
+                        <!-- VISTA 3: HISTORIAL SQLITE -->
                         <Grid Name="ViewHistorial" Visibility="Collapsed">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -2114,8 +2085,7 @@ $xaml = @'
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Cabecera Serial Placa Madre -->
-                            <Border Grid.Row="0" Background="#1B211D" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
+                            <Border Grid.Row="0" Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -2126,7 +2096,7 @@ $xaml = @'
                                         <TextBlock Name="TxtHistSerial" Text="Serial Placa Madre: Detectando..." Foreground="#68DBA9" FontSize="12.5" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Background="#28513E" BorderBrush="#68DBA9" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="0,0,6,0">
+                                        <Border Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="0,0,6,0">
                                             <TextBlock Name="TxtHistCount" Text="0 visitas" Foreground="#68DBA9" FontSize="10.5" FontWeight="Bold"/>
                                         </Border>
                                         <Button Name="BtnRefreshHistorial" Style="{StaticResource TerminalActionBtn}" Content="Actualizar"/>
@@ -2134,26 +2104,25 @@ $xaml = @'
                                 </Grid>
                             </Border>
 
-                            <!-- Tarjetas de Comparativa -->
                             <Grid Grid.Row="1" Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="0,0,4,0">
+                                <Border Grid.Column="0" Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="0,0,4,0">
                                     <StackPanel>
                                         <TextBlock Text="DELTA DISCO C:" Foreground="#87948B" FontSize="9.5" FontWeight="Bold"/>
                                         <TextBlock Name="TxtHistDiskDelta" Text="--" Foreground="#68DBA9" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Border>
-                                <Border Grid.Column="1" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="2,0,2,0">
+                                <Border Grid.Column="1" Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="2,0,2,0">
                                     <StackPanel>
                                         <TextBlock Text="MEMORIA RAM" Foreground="#87948B" FontSize="9.5" FontWeight="Bold"/>
                                         <TextBlock Name="TxtHistRamStatus" Text="--" Foreground="#A4D0B8" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
                                     </StackPanel>
                                 </Border>
-                                <Border Grid.Column="2" Background="#0A0F0C" BorderBrush="#3D4A42" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="4,0,0,0">
+                                <Border Grid.Column="2" Background="#141B16" BorderBrush="#252B28" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="4,0,0,0">
                                     <StackPanel>
                                         <TextBlock Text="SALUD SMART" Foreground="#87948B" FontSize="9.5" FontWeight="Bold"/>
                                         <TextBlock Name="TxtHistSmartStatus" Text="--" Foreground="#FFB77D" FontSize="13" FontWeight="Bold" Margin="0,2,0,0"/>
@@ -2161,15 +2130,14 @@ $xaml = @'
                                 </Border>
                             </Grid>
 
-                            <!-- Lista de Auditorias Guardadas -->
-                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
+                            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
                                 <StackPanel Name="PanelHistorialRows" Orientation="Vertical"/>
                             </ScrollViewer>
                         </Grid>
                     </Grid>
 
-                    <!-- 3. PIE DEL INSPECTOR: ARCHIVO + BOTON DE INVOCACION GRANDE -->
-                    <Border Name="BorderInspFooter" Grid.Row="3" BorderBrush="#3D4A42" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,6,0,0">
+                    <!-- 3. PIE DEL INSPECTOR: ARCHIVO FUENTE + BOTON EJECUTAR DISCRETO -->
+                    <Border Name="BorderInspFooter" Grid.Row="3" BorderBrush="#252B28" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,10,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -2177,12 +2145,15 @@ $xaml = @'
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="ARCHIVO DEL ARSENAL PS1:" Foreground="#87948B" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock Name="TxtInspFile" Text="Script.ps1" Foreground="#68DBA9" FontSize="11.5" FontWeight="SemiBold" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="ARCHIVO FUENTE PS1" Foreground="#87948B" FontSize="9.5" FontWeight="Bold"/>
+                                <TextBlock Name="TxtInspFile" Text="Script.ps1" Foreground="#DEE4DE" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
 
-                            <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource InspectorInvokeBtn}" Height="44" Padding="20,6">
-                                <TextBlock Name="TxtBtnInvocar" Text="INVOCAR EDICTO AHORA" Foreground="#002114" FontSize="12.5" FontWeight="Black"/>
+                            <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource TerminalActionBtn}" Background="#1A3A2B" BorderBrush="#2E5C45" Foreground="#68DBA9" Padding="14,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M6,4 L20,12 L6,20 Z" Width="10" Height="10" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="2" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtBtnInvocar" Text="Ejecutar modulo" Foreground="#68DBA9" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                </StackPanel>
                             </Button>
                         </Grid>
                     </Border>
@@ -2190,17 +2161,17 @@ $xaml = @'
             </Border>
         </Grid>
 
-        <!-- 3. BARRA DE ESTADO FORENSE TICKER -->
-        <Border Grid.Row="3" Background="#0A0F0C" Padding="14,6" BorderBrush="#3D4A42" BorderThickness="0,1,0,0">
+        <!-- 3. BARRA DE ESTADO INFERIOR -->
+        <Border Grid.Row="3" Background="#0C110E" Padding="14,6" BorderBrush="#252B28" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Name="TxtEstado" Text="SISTEMA LISTO // SELECCIONA UN EDICTO PARA DESPLEGAR SU PODER." 
-                           Foreground="#68DBA9" FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="SOFTTECH SOVEREIGN v4.2.0 PRO // WORKSTATION" 
-                           Foreground="#87948B" FontSize="9.5" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <TextBlock Grid.Column="0" Name="TxtEstado" Text="Sistema listo. Selecciona un modulo para iniciar." 
+                           Foreground="#87948B" FontSize="10" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="SoftTech Sovereign Engine · 2026" 
+                           Foreground="#6D7A72" FontSize="10" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </Grid>
         </Border>
     </Grid>
@@ -2813,9 +2784,9 @@ $script:SwitchInspectorTab = {
     $tabs = @($btnTabDetalles, $btnTabPlaybook, $btnTabHistorial)
     foreach ($t in $tabs) {
         if ($t) {
-            $t.Background = $bc.ConvertFromString("#1B211D")
-            $t.Foreground = $bc.ConvertFromString("#BCCAC0")
-            $t.BorderBrush = $bc.ConvertFromString("#3D4A42")
+            $t.Background = [System.Windows.Media.Brushes]::Transparent
+            $t.Foreground = $bc.ConvertFromString("#87948B")
+            $t.BorderBrush = [System.Windows.Media.Brushes]::Transparent
         }
     }
     foreach ($ico in @($iconTabDetalles, $iconTabPlaybook, $iconTabHistorial)) {
@@ -2828,17 +2799,15 @@ $script:SwitchInspectorTab = {
 
     switch ($tabName) {
         "Playbook" {
-            $btnTabPlaybook.Background = $bc.ConvertFromString("#28513E")
             $btnTabPlaybook.Foreground = $bc.ConvertFromString("#68DBA9")
             $btnTabPlaybook.BorderBrush = $bc.ConvertFromString("#68DBA9")
             if ($iconTabPlaybook) { $iconTabPlaybook.Stroke = $bc.ConvertFromString("#68DBA9") }
             if ($borderInspHeader) { $borderInspHeader.Visibility = [System.Windows.Visibility]::Visible }
-            if ($borderInspFooter) { $borderInspFooter.Visibility = [System.Windows.Visibility]::Collapsed }
+            if ($borderInspFooter) { $borderInspFooter.Visibility = [System.Windows.Visibility]::Visible }
             $viewPlaybook.Visibility = [System.Windows.Visibility]::Visible
             & $script:RenderQueueUI
         }
         "Historial" {
-            $btnTabHistorial.Background = $bc.ConvertFromString("#28513E")
             $btnTabHistorial.Foreground = $bc.ConvertFromString("#68DBA9")
             $btnTabHistorial.BorderBrush = $bc.ConvertFromString("#68DBA9")
             if ($iconTabHistorial) { $iconTabHistorial.Stroke = $bc.ConvertFromString("#68DBA9") }
@@ -2848,7 +2817,6 @@ $script:SwitchInspectorTab = {
             Render-HistorialUI
         }
         default {
-            $btnTabDetalles.Background = $bc.ConvertFromString("#28513E")
             $btnTabDetalles.Foreground = $bc.ConvertFromString("#68DBA9")
             $btnTabDetalles.BorderBrush = $bc.ConvertFromString("#68DBA9")
             if ($iconTabDetalles) { $iconTabDetalles.Stroke = $bc.ConvertFromString("#68DBA9") }
@@ -2885,14 +2853,46 @@ $script:RenderQueueUI = {
     $txtQueueStepCount.Text = "$($script:Queue.Count) edictos en espera"
 
     if ($script:Queue.Count -eq 0) {
-        $emptyTxt = New-Object System.Windows.Controls.TextBlock
-        $emptyTxt.Text = "La cola esta vacia. Anade edictos o presiona un Preset arriba."
-        $emptyTxt.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#87948B")
-        $emptyTxt.FontSize = 11
-        $emptyTxt.Margin = New-Object System.Windows.Thickness(10, 20, 10, 10)
-        $emptyTxt.HorizontalAlignment = "Center"
-        [void]$panelColaPlaybook.Children.Add($emptyTxt)
-        $txtQueueStatus.Text = "Cola vacia."
+        $bc = [System.Windows.Media.BrushConverter]::new()
+        $emptyCard = New-Object System.Windows.Controls.Border
+        $emptyCard.Background = $bc.ConvertFromString("#121814")
+        $emptyCard.BorderBrush = $bc.ConvertFromString("#252B28")
+        $emptyCard.BorderThickness = New-Object System.Windows.Thickness(1)
+        $emptyCard.CornerRadius = New-Object System.Windows.CornerRadius(6)
+        $emptyCard.Padding = New-Object System.Windows.Thickness(24, 54, 24, 54)
+        $emptyCard.Margin = New-Object System.Windows.Thickness(0, 4, 0, 4)
+
+        $spEmpty = New-Object System.Windows.Controls.StackPanel
+        $spEmpty.HorizontalAlignment = "Center"
+        $spEmpty.VerticalAlignment = "Center"
+
+        $icoEmpty = New-WpfVectorIcon -PathData "M3,6 H15 M3,12 H15 M3,18 H11 M18,14 V20 M15,17 H21" -StrokeHex "#87948B" -Size 26
+        $icoEmpty.HorizontalAlignment = "Center"
+        $icoEmpty.Margin = New-Object System.Windows.Thickness(0, 0, 0, 10)
+        [void]$spEmpty.Children.Add($icoEmpty)
+
+        $emptyTitle = New-Object System.Windows.Controls.TextBlock
+        $emptyTitle.Text = (f "La cola est~a vac~ia.")
+        $emptyTitle.Foreground = $bc.ConvertFromString("#DEE4DE")
+        $emptyTitle.FontSize = 13
+        $emptyTitle.FontWeight = "SemiBold"
+        $emptyTitle.HorizontalAlignment = "Center"
+        $emptyTitle.Margin = New-Object System.Windows.Thickness(0, 0, 0, 4)
+        [void]$spEmpty.Children.Add($emptyTitle)
+
+        $emptySub = New-Object System.Windows.Controls.TextBlock
+        $emptySub.Text = (f "A~nade m~odulos desde el cat~alogo lateral o selecciona un preset arriba para iniciar una secuencia desatendida.")
+        $emptySub.Foreground = $bc.ConvertFromString("#87948B")
+        $emptySub.FontSize = 11
+        $emptySub.TextWrapping = "Wrap"
+        $emptySub.TextAlignment = "Center"
+        $emptySub.MaxWidth = 380
+        $emptySub.HorizontalAlignment = "Center"
+        [void]$spEmpty.Children.Add($emptySub)
+
+        $emptyCard.Child = $spEmpty
+        [void]$panelColaPlaybook.Children.Add($emptyCard)
+        $txtQueueStatus.Text = (f "Cola vac~ia.")
         $progressQueue.Value = 0
         return
     }
@@ -3230,11 +3230,11 @@ $script:ActualizarInspector = {
         $script:TxtInspMetric2Val.Foreground = if ($isAdmin) { $bc.ConvertFromString("#68DBA9") } else { $bc.ConvertFromString("#FFB4AB") }
     }
 
-    # Boton Invocador (Stitch Dark Forest #25A475 / #002114 para maximo contraste)
-    $script:TxtBtnInvocar.Text = "INVOCAR EDICTO: $($item.Nombre)"
+    # Boton Invocador (Stitch Workstation discreto en footer)
+    $script:TxtBtnInvocar.Text = "Ejecutar: $($item.Nombre)"
     $script:BtnInvocarEdicto.Tag = $item
-    $script:BtnInvocarEdicto.Background = $bc.ConvertFromString("#25A475")
-    $script:BtnInvocarEdicto.BorderBrush = $bc.ConvertFromString("#68DBA9")
+    $script:BtnInvocarEdicto.Background = $bc.ConvertFromString("#1A3A2B")
+    $script:BtnInvocarEdicto.BorderBrush = $bc.ConvertFromString("#2E5C45")
 }
 
 $script:BtnInvocarEdicto.Add_Click({
@@ -3257,11 +3257,11 @@ $script:RefrescarEstiloSeleccion = {
     foreach ($child in $script:FilasEdictos) {
         $sel = ($child.Tag.Id -eq $selectedId)
         if ($sel) {
-            $child.Background = $bc.ConvertFromString("#28513E")
-            $child.BorderBrush = $bc.ConvertFromString("#68DBA9")
+            $child.Background = $bc.ConvertFromString("#162C21")
+            $child.BorderBrush = $bc.ConvertFromString("#28513E")
         } else {
-            $child.Background = $bc.ConvertFromString("#1B211D")
-            $child.BorderBrush = $bc.ConvertFromString("#3D4A42")
+            $child.Background = [System.Windows.Media.Brushes]::Transparent
+            $child.BorderBrush = $bc.ConvertFromString("#1E2621")
         }
         $gr = $child.Child
         $badgeStack = $gr.Children[3]
@@ -3274,18 +3274,18 @@ $script:RefrescarEstiloSeleccion = {
 }
 
 foreach ($item in $tools) {
-    # Fila Compacta del Edicto (Border)
+    # Fila Plana Estilo Workstation Stitch (divisor inferior de 1px, sin caja redondeada)
     $row = New-Object System.Windows.Controls.Border
-    $row.Height = 46
-    $row.CornerRadius = New-Object System.Windows.CornerRadius(6)
-    $row.Margin = New-Object System.Windows.Thickness(0, 0, 0, 3)
-    $row.Padding = New-Object System.Windows.Thickness(8, 4, 8, 4)
+    $row.Height = 48
+    $row.CornerRadius = New-Object System.Windows.CornerRadius(0)
+    $row.Margin = New-Object System.Windows.Thickness(0)
+    $row.Padding = New-Object System.Windows.Thickness(12, 5, 12, 5)
     $row.Cursor = [System.Windows.Input.Cursors]::Hand
     $row.Tag = $item
 
-    $row.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1B211D")
-    $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#3D4A42")
-    $row.BorderThickness = New-Object System.Windows.Thickness(1)
+    $row.Background = [System.Windows.Media.Brushes]::Transparent
+    $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1E2621")
+    $row.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
 
     # Grid interno de la fila (Star + Icono + Texto + QuickPlay + Badges)
     $gridRow = New-Object System.Windows.Controls.Grid
@@ -3328,12 +3328,10 @@ foreach ($item in $tools) {
     [System.Windows.Controls.Grid]::SetColumn($txtStar, 0)
     [void]$gridRow.Children.Add($txtStar)
 
-    # Icono del Edicto
+    # Icono oculto (Stitch usa filas limpias sin emojis oscuros)
     $txtIco = New-Object System.Windows.Controls.TextBlock
-    $txtIco.Text = $item.Icono
-    $txtIco.FontSize = 14
-    $txtIco.Margin = New-Object System.Windows.Thickness(0, 0, 8, 0)
-    $txtIco.VerticalAlignment = "Center"
+    $txtIco.Text = ""
+    $txtIco.Visibility = [System.Windows.Visibility]::Collapsed
     [System.Windows.Controls.Grid]::SetColumn($txtIco, 1)
     [void]$gridRow.Children.Add($txtIco)
 
@@ -3408,18 +3406,17 @@ foreach ($item in $tools) {
 
     if ($item.RequiereAdmin) {
         $bdgAdm = New-Object System.Windows.Controls.Border
-        $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#93000A")
-        $bdgAdm.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB4AB")
-        $bdgAdm.BorderThickness = New-Object System.Windows.Thickness(1)
+        $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#D97707")
+        $bdgAdm.BorderThickness = New-Object System.Windows.Thickness(0)
         $bdgAdm.CornerRadius = New-Object System.Windows.CornerRadius(3)
-        $bdgAdm.Padding = New-Object System.Windows.Thickness(5, 1, 5, 1)
+        $bdgAdm.Padding = New-Object System.Windows.Thickness(6, 2, 6, 2)
         $bdgAdm.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
         
         $txtA = New-Object System.Windows.Controls.TextBlock
         $txtA.Text = "ADMIN"
         $txtA.FontSize = 9
         $txtA.FontWeight = "Bold"
-        $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFDAD6")
+        $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2F1500")
         $bdgAdm.Child = $txtA
         [void]$spBdg.Children.Add($bdgAdm)
     }
@@ -3499,16 +3496,14 @@ foreach ($item in $tools) {
     # Hover
     $row.Add_MouseEnter({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#252B28")
-            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
+            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#141B16")
         }
         $bRun = $this.Child.Children[3].Children[1]
         if ($bRun) { $bRun.Visibility = [System.Windows.Visibility]::Visible }
     })
     $row.Add_MouseLeave({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1B211D")
-            $this.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#3D4A42")
+            $this.Background = [System.Windows.Media.Brushes]::Transparent
         }
         $bRun = $this.Child.Children[3].Children[1]
         if ($bRun) { $bRun.Visibility = [System.Windows.Visibility]::Collapsed }
@@ -3982,15 +3977,15 @@ function global:Start-TelemetryProbe {
                         $script:CurrentMbSerial      = $res.MbSerial
 
                         $bc = [System.Windows.Media.BrushConverter]::new()
-                        if ($script:TxtTeleHost)    { $script:TxtTeleHost.Text    = "HOST: $($res.HostStr)" }
-                        if ($script:TxtTeleCpu)     { $script:TxtTeleCpu.Text     = "SILICON: $($res.CpuStr)" }
-                        if ($script:TxtTeleGPU)     { $script:TxtTeleGPU.Text     = "GPU: $($res.GpuName)" }
-                        if ($script:TxtTeleRam)     { $script:TxtTeleRam.Text     = "RAM: $($res.RamFreeGB) / $($res.RamGB) GB" }
-                        if ($script:TxtTeleDisco)   { $script:TxtTeleDisco.Text   = "C: $($res.DiscoGB) GB LIBRES [$($res.DiskHealth)]" }
-                        if ($script:TxtTeleSO)      { $script:TxtTeleSO.Text      = "KERNEL: $($res.SoStr)" }
-                        if ($script:TxtTeleBateria) { $script:TxtTeleBateria.Text = "ENERGIA: $($res.BatStr)" }
+                        if ($script:TxtTeleHost)    { $script:TxtTeleHost.Text    = "HOST $($res.HostStr)" }
+                        if ($script:TxtTeleCpu)     { $script:TxtTeleCpu.Text     = "CPU $($res.CpuStr)" }
+                        if ($script:TxtTeleGPU)     { $script:TxtTeleGPU.Text     = "GPU $($res.GpuName)" }
+                        if ($script:TxtTeleRam)     { $script:TxtTeleRam.Text     = "RAM $($res.RamFreeGB) / $($res.RamGB) GB" }
+                        if ($script:TxtTeleDisco)   { $script:TxtTeleDisco.Text   = "DISCO C: $($res.DiscoGB) GB libres [$($res.DiskHealth)]" }
+                        if ($script:TxtTeleSO)      { $script:TxtTeleSO.Text      = "SO $($res.SoStr)" }
+                        if ($script:TxtTeleBateria) { $script:TxtTeleBateria.Text = "ENERGIA $($res.BatStr)" }
                         if ($script:TxtTeleNet) {
-                            $script:TxtTeleNet.Text = "RED: $($res.NetStatus)"
+                            $script:TxtTeleNet.Text = "RED $($res.NetStatus)"
                             $script:TxtTeleNet.Foreground = $bc.ConvertFromString($res.NetCol)
                         }
 
