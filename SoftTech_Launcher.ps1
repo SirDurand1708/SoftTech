@@ -1727,8 +1727,8 @@ $xaml = @'
                             <Path Data="M11,17 H18" Stroke="#68DBA9" StrokeThickness="2.5" StrokeStartLineCap="Round"/>
                         </Canvas>
                     </Border>
-                    <TextBlock Text="SoftTech Sovereign" Foreground="#DEE4DE" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock Text="v4.2 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Name="TxtAppTitle" Text="SoftTech Sovereign" Foreground="#DEE4DE" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock Name="TxtAppVersion" Text="v4.2 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
                     <Border Name="BorderUac" Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
                         <TextBlock Name="TxtUacBadge" Text="ROOT ADMIN" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                     </Border>
@@ -1804,7 +1804,7 @@ $xaml = @'
                 </WrapPanel>
 
                 <!-- Controles de Ventana Personalizados (Siempre visibles incluso en Mini-HUD) -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                <StackPanel Name="PanelWinControls" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Name="BtnWinMin" Background="Transparent" BorderThickness="0" Width="28" Height="26" Margin="0,0,2,0" Cursor="Hand" ToolTip="Minimizar">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
@@ -1907,7 +1907,7 @@ $xaml = @'
                             </Grid>
                         </Border>
 
-                        <Grid Margin="0,0,0,4">
+                        <Grid Name="GridSidebarCatRow1" Margin="0,0,0,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
@@ -1920,6 +1920,7 @@ $xaml = @'
                             <Button Grid.Column="3" Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes" Margin="1,0,0,0"/>
                         </Grid>
                         <WrapPanel Orientation="Horizontal">
+                            <Button Name="BtnMiniTodos"   Style="{StaticResource ScourgePillBtn}" Content="Todos" Visibility="Collapsed"/>
                             <Button Name="BtnCatExpres"   Style="{StaticResource ScourgePillBtn}" Content="Auto"/>
                             <Button Name="BtnCatDiag"     Style="{StaticResource ScourgePillBtn}" Content="Diag"/>
                             <Button Name="BtnCatRep"      Style="{StaticResource ScourgePillBtn}" Content="Kernel"/>
@@ -1934,7 +1935,7 @@ $xaml = @'
                     </ScrollViewer>
 
                     <!-- Pie del Sidebar -->
-                    <Border Grid.Row="2" Background="#0F1511" Padding="14,7" BorderBrush="#252B28" BorderThickness="0,1,0,0">
+                    <Border Name="BorderSidebarFooter" Grid.Row="2" Background="#0F1511" Padding="14,7" BorderBrush="#252B28" BorderThickness="0,1,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -2260,7 +2261,7 @@ $xaml = @'
         </Grid>
 
         <!-- 3. BARRA DE ESTADO INFERIOR -->
-        <Border Grid.Row="3" Background="#0C110E" Padding="14,6" BorderBrush="#252B28" BorderThickness="0,1,0,0">
+        <Border Name="BorderStatusBar" Grid.Row="3" Background="#0C110E" Padding="14,6" BorderBrush="#252B28" BorderThickness="0,1,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -2282,6 +2283,7 @@ $xmlReader = [System.Xml.XmlReader]::Create($stringReader)
 $window = [System.Windows.Markup.XamlReader]::Load($xmlReader)
 
 # Vinculacion de Componentes WPF
+$btnMiniTodos        = $window.FindName("BtnMiniTodos")
 $btnCatTodos         = $window.FindName("BtnCatTodos")
 $btnCatFavs          = $window.FindName("BtnCatFavs")
 $btnCatPlaybook      = $window.FindName("BtnCatPlaybook")
@@ -2306,6 +2308,12 @@ $borderInspector    = $window.FindName("BorderInspector")
 $splitterMain       = $window.FindName("SplitterMain")
 
 # Botones de Cabecera
+$txtAppTitle          = $window.FindName("TxtAppTitle")
+$txtAppVersion        = $window.FindName("TxtAppVersion")
+$panelWinControls     = $window.FindName("PanelWinControls")
+$gridSidebarCatRow1   = $window.FindName("GridSidebarCatRow1")
+$borderSidebarFooter  = $window.FindName("BorderSidebarFooter")
+$borderStatusBar      = $window.FindName("BorderStatusBar")
 $btnQuickFicha        = $window.FindName("BtnQuickFicha")
 $btnQuickActa         = $window.FindName("BtnQuickActa")
 $btnBackupDrivers     = $window.FindName("BtnBackupDrivers")
@@ -2759,8 +2767,11 @@ $btnAlwaysOnTop.Add_Click({
 $script:IsMiniHud = $false
 $btnToggleMiniHud.Add_Click({
     $script:IsMiniHud = -not $script:IsMiniHud
-    $hudHide = @($btnQuickFicha, $btnQuickActa, $btnBackupDrivers, $btnToggleBlindaje, $btnQuickUpdate, $borderTelemetryBar)
+    $hudHide = @($btnQuickFicha, $btnQuickActa, $btnBackupDrivers, $btnToggleBlindaje, $btnToggleSound, $btnQuickUpdate, $panelWinControls, $borderTelemetryBar, $gridSidebarCatRow1, $borderSidebarFooter, $borderStatusBar)
     if ($script:IsMiniHud) {
+        if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) {
+            $window.WindowState = [System.Windows.WindowState]::Normal
+        }
         $window.Width = 400
         $window.Height = 760
         $colSidebar.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
@@ -2769,9 +2780,22 @@ $btnToggleMiniHud.Add_Click({
         $borderInspector.Visibility = [System.Windows.Visibility]::Collapsed
         $splitterMain.Visibility = [System.Windows.Visibility]::Collapsed
         foreach ($el in $hudHide) { if ($el) { $el.Visibility = [System.Windows.Visibility]::Collapsed } }
-        if ($iconHud) { $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Expand"]) }
-        $txtToggleMiniHud.Text = "Cabina"
-        $global:TxtEstado.Text = (f "Modo Mini-HUD activado: ideal para sesiones AnyDesk/TeamViewer.")
+        if ($btnMiniTodos) { $btnMiniTodos.Visibility = [System.Windows.Visibility]::Visible }
+        if ($btnCatLimp) { $btnCatLimp.Content = "Limp" }
+        if ($btnCatHerr) { $btnCatHerr.Content = "Soft" }
+        if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech HUD" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2" }
+        if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT" } else { "USER" } }
+        if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar herramienta... (Ctrl+F)" }
+        if ($iconHud) {
+            $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Expand"])
+            $iconHud.Margin = New-Object System.Windows.Thickness(0)
+        }
+        if ($txtToggleMiniHud) { $txtToggleMiniHud.Visibility = [System.Windows.Visibility]::Collapsed }
+        $btnToggleMiniHud.Padding = New-Object System.Windows.Thickness(7, 5, 7, 5)
+        $btnToggleMiniHud.ToolTip = "Restaurar Cabina completa"
+        if ($script:CategoriaActiva -eq "Todos" -and $btnMiniTodos) { & $resaltarPestana $btnMiniTodos }
+        if ($script:EdictoSeleccionado) { & $script:RefrescarEstiloSeleccion $script:EdictoSeleccionado.Id }
     } else {
         $window.Width = 1260
         $window.Height = 840
@@ -2781,8 +2805,25 @@ $btnToggleMiniHud.Add_Click({
         $borderInspector.Visibility = [System.Windows.Visibility]::Visible
         $splitterMain.Visibility = [System.Windows.Visibility]::Visible
         foreach ($el in $hudHide) { if ($el) { $el.Visibility = [System.Windows.Visibility]::Visible } }
-        if ($iconHud) { $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Hud"]) }
-        $txtToggleMiniHud.Text = "HUD"
+        if ($btnMiniTodos) { $btnMiniTodos.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($btnCatLimp) { $btnCatLimp.Content = "Limpieza" }
+        if ($btnCatHerr) { $btnCatHerr.Content = "Software" }
+        if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech Sovereign" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2 Pro" }
+        if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT ADMIN" } else { "USER LIMITADO" } }
+        if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar edicto... (Ctrl+F)" }
+        if ($iconHud) {
+            $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Hud"])
+            $iconHud.Margin = New-Object System.Windows.Thickness(0, 0, 5, 0)
+        }
+        if ($txtToggleMiniHud) {
+            $txtToggleMiniHud.Text = "HUD"
+            $txtToggleMiniHud.Visibility = [System.Windows.Visibility]::Visible
+        }
+        $btnToggleMiniHud.Padding = New-Object System.Windows.Thickness(9, 5, 9, 5)
+        $btnToggleMiniHud.ToolTip = "Modo Mini-HUD Compacto"
+        if ($script:CategoriaActiva -eq "Todos" -and $btnCatTodos) { & $resaltarPestana $btnCatTodos }
+        if ($script:EdictoSeleccionado) { & $script:RefrescarEstiloSeleccion $script:EdictoSeleccionado.Id }
         $global:TxtEstado.Text = "Modo Cabina completa restaurado."
     }
 })
@@ -3392,20 +3433,60 @@ $script:RefrescarEstiloSeleccion = {
     $bc = [System.Windows.Media.BrushConverter]::new()
     foreach ($child in $script:FilasEdictos) {
         $sel = ($child.Tag.Id -eq $selectedId)
-    if ($sel) {
-        $child.Background = $bc.ConvertFromString("#252B28")
-        $child.BorderBrush = $bc.ConvertFromString("#68DBA9")
-        $child.BorderThickness = New-Object System.Windows.Thickness(2, 0, 0, 1)
-    } else {
-        $child.Background = [System.Windows.Media.Brushes]::Transparent
-        $child.BorderBrush = $bc.ConvertFromString("#1E2621")
-        $child.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
-    }
+        if ($sel) {
+            $child.Background = $bc.ConvertFromString("#252B28")
+            $child.BorderBrush = $bc.ConvertFromString("#68DBA9")
+            $child.BorderThickness = New-Object System.Windows.Thickness(2, 0, 0, 1)
+        } else {
+            $child.Background = [System.Windows.Media.Brushes]::Transparent
+            $child.BorderBrush = $bc.ConvertFromString("#1E2621")
+            $child.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
+        }
         $gr = $child.Child
+        $starCtrl = $gr.Children[0]
+        $isFav = $script:Favorites.Contains($child.Tag.Id)
+        if ($starCtrl -is [System.Windows.Controls.TextBlock]) {
+            if ($script:IsMiniHud) {
+                $starCtrl.Visibility = [System.Windows.Visibility]::Visible
+                if ($isFav) {
+                    $starCtrl.Text = "$([char]::ConvertFromUtf32(0x2B50))"
+                    $starCtrl.Foreground = $bc.ConvertFromString("#FFB77D")
+                } else {
+                    $starCtrl.Text = "$([char]::ConvertFromUtf32(0x2606))"
+                    $starCtrl.Foreground = $bc.ConvertFromString("#6C7A71")
+                }
+            } else {
+                $starCtrl.Text = "$([char]::ConvertFromUtf32(0x2B50))"
+                $starCtrl.Foreground = $bc.ConvertFromString("#FFB77D")
+                $starCtrl.Visibility = if ($isFav) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
+        }
         $badgeStack = $gr.Children[3]
+        $runBdgRef = if ($script:DictBadgesRunning.ContainsKey($child.Tag.Id)) { $script:DictBadgesRunning[$child.Tag.Id] } else { $null }
         foreach ($bChild in $badgeStack.Children) {
             if ($bChild -is [System.Windows.Controls.TextBlock]) {
-                $bChild.Visibility = if ($sel) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+                $bChild.Visibility = if ($sel -and -not $script:IsMiniHud) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            } elseif ($bChild -is [System.Windows.Controls.Button]) {
+                if ($script:IsMiniHud) {
+                    $bChild.Visibility = [System.Windows.Visibility]::Visible
+                    $bChild.Width = 30
+                    $bChild.Height = 30
+                    $bChild.Padding = New-Object System.Windows.Thickness(0)
+                    $bChild.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0)
+                    if ($sel) {
+                        $bChild.Background = $bc.ConvertFromString("#68DBA9")
+                        $bChild.Foreground = $bc.ConvertFromString("#003825")
+                        $bChild.BorderBrush = $bc.ConvertFromString("#68DBA9")
+                    } else {
+                        $bChild.Background = $bc.ConvertFromString("#1B231E")
+                        $bChild.Foreground = $bc.ConvertFromString("#68DBA9")
+                        $bChild.BorderBrush = $bc.ConvertFromString("#2E3B33")
+                    }
+                } else {
+                    $bChild.Visibility = [System.Windows.Visibility]::Collapsed
+                }
+            } elseif ($bChild -is [System.Windows.Controls.Border] -and $bChild -ne $runBdgRef) {
+                $bChild.Visibility = if ($script:IsMiniHud) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
             }
         }
     }
@@ -3459,6 +3540,8 @@ foreach ($item in $tools) {
             Play-Sound "Asterisk"
         }
         Save-Preferences
+        $selId = if ($script:EdictoSeleccionado) { $script:EdictoSeleccionado.Id } else { "" }
+        & $script:RefrescarEstiloSeleccion $selId
         if ($script:CategoriaActiva -eq "Favoritos") {
             & $script:RenderLista
         }
@@ -3637,14 +3720,14 @@ foreach ($item in $tools) {
             $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#141B16")
         }
         $bRun = $this.Child.Children[3].Children[1]
-        if ($bRun) { $bRun.Visibility = [System.Windows.Visibility]::Visible }
+        if ($bRun -and -not $script:IsMiniHud) { $bRun.Visibility = [System.Windows.Visibility]::Visible }
     })
     $row.Add_MouseLeave({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
             $this.Background = [System.Windows.Media.Brushes]::Transparent
         }
         $bRun = $this.Child.Children[3].Children[1]
-        if ($bRun) { $bRun.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($bRun -and -not $script:IsMiniHud) { $bRun.Visibility = [System.Windows.Visibility]::Collapsed }
     })
 
     $script:FilasEdictos += $row
@@ -3756,8 +3839,9 @@ $script:RenderLista = {
 $resaltarPestana = {
     param($btnActivo)
     $bc = [System.Windows.Media.BrushConverter]::new()
-    $tabs = @($btnCatTodos, $btnCatFavs, $btnCatPlaybook, $btnCatRecent, $btnCatExpres, $btnCatDiag, $btnCatRep, $btnCatLimp, $btnCatHerr)
+    $tabs = @($btnCatTodos, $btnMiniTodos, $btnCatFavs, $btnCatPlaybook, $btnCatRecent, $btnCatExpres, $btnCatDiag, $btnCatRep, $btnCatLimp, $btnCatHerr)
     foreach ($t in $tabs) {
+        if (-not $t) { continue }
         $t.Background = $bc.ConvertFromString("#171D19")
         $t.Foreground = $bc.ConvertFromString("#BCCAC0")
         $t.BorderBrush = $bc.ConvertFromString("#2B352F")
@@ -3765,6 +3849,14 @@ $resaltarPestana = {
     $btnActivo.Background = $bc.ConvertFromString("#68DBA9")
     $btnActivo.Foreground = $bc.ConvertFromString("#003825")
     $btnActivo.BorderBrush = $bc.ConvertFromString("#68DBA9")
+}
+
+if ($btnMiniTodos) {
+    $btnMiniTodos.Add_Click({
+        $script:CategoriaActiva = "Todos"
+        & $resaltarPestana $btnMiniTodos
+        & $script:RenderLista
+    })
 }
 
 $btnCatTodos.Add_Click({
@@ -3780,16 +3872,8 @@ $btnCatFavs.Add_Click({
 })
 
 $btnCatPlaybook.Add_Click({
-    if ($script:IsMiniHud) {
-        $script:IsMiniHud = $false
-        $window.Width = 1260; $window.Height = 850
-        $colSidebar.Width = New-Object System.Windows.GridLength(410)
-        $colSplitter.Width = New-Object System.Windows.GridLength(6)
-        $colInspector.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
-        $borderInspector.Visibility = [System.Windows.Visibility]::Visible
-        $splitterMain.Visibility = [System.Windows.Visibility]::Visible
-        if ($iconHud) { $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Hud"]) }
-        $txtToggleMiniHud.Text = "HUD"
+    if ($script:IsMiniHud -and $btnToggleMiniHud) {
+        $btnToggleMiniHud.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
     }
     & $script:SwitchInspectorTab "Playbook"
 })
@@ -3866,7 +3950,8 @@ $window.Add_KeyDown({
             $script:TxtBusqueda.Text = ""
         } elseif ($script:CategoriaActiva -ne "Todos") {
             $script:CategoriaActiva = "Todos"
-            & $resaltarPestana $btnCatTodos
+            $targetAllBtn = if ($script:IsMiniHud -and $btnMiniTodos) { $btnMiniTodos } else { $btnCatTodos }
+            & $resaltarPestana $targetAllBtn
             & $script:RenderLista
         }
     }
