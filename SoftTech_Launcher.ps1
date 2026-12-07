@@ -1529,7 +1529,7 @@ function global:New-WpfVectorIcon {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.2.0 PRO // KERNEL ORCHESTRATOR" 
+        Title="SOFTTECH SOVEREIGN v4.2.1 PRO // KERNEL ORCHESTRATOR" 
         Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
         WindowStyle="None" ResizeMode="CanResize"

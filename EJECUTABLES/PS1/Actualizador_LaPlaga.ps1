@@ -20,7 +20,7 @@ try {
     }
 } catch {}
 
-$currentVersion = "v4.1.1"
+$currentVersion = "v4.2.1"
 $repoOwner = "SirDurand1708"
 $repoName = "SoftTech"
 $apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases/latest"

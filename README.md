@@ -1,4 +1,4 @@
-# SOFTTECH SOVEREIGN v4.2.0 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.2.1 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
