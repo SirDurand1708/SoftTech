@@ -1,6 +1,29 @@
-﻿# ==============================================================================
+﻿param(
+    [switch]$DeElevated
+)
+
+# ==============================================================================
 # INVOCADOR DE SPICETIFY CLI - PERSONALIZACION AVANZADA SPOTIFY - LA PLAGA
 # ==============================================================================
+
+$esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($esAdmin -and -not $DeElevated) {
+    try {
+        $scriptSelf = $MyInvocation.MyCommand.Path
+        if ($scriptSelf) {
+            $pInfo = New-Object System.Diagnostics.ProcessStartInfo
+            $pInfo.FileName = "runas.exe"
+            $pInfo.Arguments = "/trustlevel:0x20000 `"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \`"$scriptSelf\`" -DeElevated`""
+            $pInfo.WorkingDirectory = (Split-Path -Parent $scriptSelf)
+            $pInfo.UseShellExecute = $true
+            $pInfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Normal
+            [void][System.Diagnostics.Process]::Start($pInfo)
+            exit 0
+        }
+    } catch {
+        Write-Host "[!] Aviso: No se pudo relanzar sin privilegios de Administrador ($($_.Exception.Message))." -ForegroundColor Yellow
+    }
+}
 
 try {
     if ([System.Console]::Title) {
