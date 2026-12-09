@@ -799,7 +799,7 @@ $tools = @(
         CatNombre   = "LIC"
         ColorTema   = "#f59e0b"
         Icono       = [char]::ConvertFromUtf32(0x1F4CB)
-        Descripcion = (f "Inspecci~on de licencias de Windows/Office, conflicto de drivers en bus PnP e instalaci~on desatendida de programas faltantes v~ia Winget.")
+        Descripcion = (f "Inspecci~on de licencias de Windows/Office, conflicto de drivers en bus PnP, instalaci~on aut~onoma de Winget sin Store, Visual C++, DirectX 9 y software esencial.")
         RequiereAdmin = $false
     },
     [PSCustomObject]@{
@@ -1529,7 +1529,7 @@ function global:New-WpfVectorIcon {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.2.1 PRO // KERNEL ORCHESTRATOR" 
+        Title="SOFTTECH SOVEREIGN v4.2.2 PRO // KERNEL ORCHESTRATOR" 
         Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
         WindowStyle="None" ResizeMode="CanResize"

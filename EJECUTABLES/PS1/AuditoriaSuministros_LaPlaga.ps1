@@ -180,8 +180,161 @@ if ($discoC) {
 }
 Write-Host ""
 
-# 8. AUDITORIA DE SOFTWARE BASICO
-Write-Host "[8/8] AUDITANDO HERRAMIENTAS BASICAS" -ForegroundColor Yellow
+# 8. AUDITORIA DE SOFTWARE Y DEPENDENCIAS BASICAS
+Write-Host "[8/8] AUDITANDO MOTOR WINGET, DEPENDENCIAS Y SOFTWARE BASICO" -ForegroundColor Yellow
+
+function Get-HostArchTag {
+    if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { return "arm64" }
+    if ([Environment]::Is64BitOperatingSystem) { return "x64" }
+    return "x86"
+}
+
+function Find-WingetExecutable {
+    $candidates = @()
+    $cmd = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if (-not $cmd) { $cmd = Get-Command winget -ErrorAction SilentlyContinue }
+    if ($cmd -and $cmd.Source) { $candidates += $cmd.Source }
+
+    $archTag = Get-HostArchTag
+    $winAppsRoot = Join-Path $env:ProgramFiles "WindowsApps"
+    $appxMatches = Resolve-Path "$winAppsRoot\Microsoft.DesktopAppInstaller_*_${archTag}__8wekyb3d8bbwe\winget.exe" -ErrorAction SilentlyContinue | Sort-Object Path -Descending
+    foreach ($m in $appxMatches) {
+        if ($m.Path) { $candidates += $m.Path }
+    }
+    $aliasPath = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\winget.exe"
+    if (Test-Path -LiteralPath $aliasPath) { $candidates += $aliasPath }
+
+    foreach ($cand in ($candidates | Select-Object -Unique)) {
+        try {
+            $verOut = & $cand --version 2>$null
+            if ($LASTEXITCODE -eq 0 -and $verOut) {
+                return [PSCustomObject]@{ Path = $cand; Version = ($verOut | Select-Object -First 1).ToString().Trim() }
+            }
+        } catch {}
+    }
+    return $null
+}
+
+function Install-WingetWithoutStore {
+    Write-Host "`n[*] Descargando e instalando Winget de forma autonoma (sin Microsoft Store)..." -ForegroundColor Cyan
+    $wgTemp = Join-Path $env:TEMP ("SoftTech_Winget_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    try {
+        New-Item -ItemType Directory -Path $wgTemp -Force -ErrorAction Stop | Out-Null
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $headers = @{ "User-Agent" = "SoftTech-Sovereign" }
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -Headers $headers -TimeoutSec 25 -ErrorAction Stop
+        $archTag = Get-HostArchTag
+
+        # 1. Dependencias (VCLibs primero, luego UI.Xaml / WindowsAppRuntime) desde DesktopAppInstaller_Dependencies.zip
+        $depPaths = @()
+        $depAsset = $release.assets | Where-Object { $_.name -eq "DesktopAppInstaller_Dependencies.zip" } | Select-Object -First 1
+        if ($depAsset) {
+            $depZip = Join-Path $wgTemp "deps.zip"
+            $depDir = Join-Path $wgTemp "deps"
+            Write-Host "  -> Descargando dependencias oficiales ($archTag)..." -ForegroundColor Gray
+            Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+            Expand-Archive -Path $depZip -DestinationPath $depDir -Force
+            $depPkgs = Get-ChildItem -Path $depDir -Recurse -Include *.appx, *.msix -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match "\\$archTag\\" -or $_.Name -match "_${archTag}_" } |
+                Sort-Object { if ($_.Name -match "VCLibs") { 0 } elseif ($_.Name -match "UI\.Xaml") { 1 } else { 2 } }, Name
+            foreach ($dp in $depPkgs) {
+                $depPaths += $dp.FullName
+                try {
+                    Add-AppxPackage -Path $dp.FullName -ErrorAction Stop
+                } catch {
+                    Write-Host "  [INFO] Dependencia $($dp.Name): $($_.Exception.Message)" -ForegroundColor DarkGray
+                }
+            }
+        } else {
+            # Fallback minimo de VCLibs Desktop si no viene el ZIP
+            $vcLibsUrl = "https://aka.ms/Microsoft.VCLibs.${archTag}.14.00.Desktop.appx"
+            $vcLibsPath = Join-Path $wgTemp "VCLibs.appx"
+            try {
+                Invoke-WebRequest -Uri $vcLibsUrl -OutFile $vcLibsPath -UseBasicParsing -TimeoutSec 45 -ErrorAction Stop
+                $depPaths += $vcLibsPath
+                Add-AppxPackage -Path $vcLibsPath -ErrorAction SilentlyContinue
+            } catch {
+                Write-Host "  [AVISO] Fallback VCLibs no disponible: $($_.Exception.Message)" -ForegroundColor DarkYellow
+            }
+        }
+
+        # 2. Paquete principal Microsoft.DesktopAppInstaller (.msixbundle) + Licencia XML
+        $bundleAsset = $release.assets | Where-Object { $_.name -like "Microsoft.DesktopAppInstaller_*.msixbundle" } | Select-Object -First 1
+        if (-not $bundleAsset) {
+            throw "No se encontro el paquete .msixbundle en el ultimo release de winget-cli."
+        }
+        $bundlePath = Join-Path $wgTemp $bundleAsset.name
+        Write-Host "  -> Descargando $($bundleAsset.name) ($($release.tag_name))..." -ForegroundColor Gray
+        Invoke-WebRequest -Uri $bundleAsset.browser_download_url -OutFile $bundlePath -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
+
+        $licenseAsset = $release.assets | Where-Object { $_.name -like "*License*.xml" } | Select-Object -First 1
+        $licensePath = $null
+        if ($licenseAsset) {
+            $licensePath = Join-Path $wgTemp $licenseAsset.name
+            try { Invoke-WebRequest -Uri $licenseAsset.browser_download_url -OutFile $licensePath -UseBasicParsing -TimeoutSec 25 -ErrorAction Stop } catch { $licensePath = $null }
+        }
+
+        Write-Host "  -> Registrando Microsoft.DesktopAppInstaller en Windows..." -ForegroundColor Yellow
+        $installedOk = $false
+        try {
+            if ($depPaths.Count -gt 0) {
+                Add-AppxPackage -Path $bundlePath -DependencyPath $depPaths -ErrorAction Stop
+            } else {
+                Add-AppxPackage -Path $bundlePath -ErrorAction Stop
+            }
+            $installedOk = $true
+        } catch {
+            Write-Host "  [INFO] Add-AppxPackage retorno: $($_.Exception.Message)" -ForegroundColor DarkGray
+            if ($isAdmin) {
+                try {
+                    $provParams = @{ Online = $true; PackagePath = $bundlePath; ErrorAction = "Stop" }
+                    if ($depPaths.Count -gt 0) { $provParams["DependencyPackagePath"] = $depPaths }
+                    if ($licensePath -and (Test-Path $licensePath)) {
+                        $provParams["LicensePath"] = $licensePath
+                    } else {
+                        $provParams["SkipLicense"] = $true
+                    }
+                    Add-AppxProvisionedPackage @provParams | Out-Null
+                    $installedOk = $true
+                } catch {
+                    Write-Host "  [AVISO] Add-AppxProvisionedPackage fallo: $($_.Exception.Message)" -ForegroundColor DarkYellow
+                }
+            }
+        }
+
+        Start-Sleep -Milliseconds 900
+        $verified = Find-WingetExecutable
+        if ($verified) {
+            Write-Host "  [OK] Motor Winget instalado y operativo ($($verified.Version))." -ForegroundColor Green
+            try { & $verified.Path source update --disable-interactivity 2>$null | Out-Null } catch {}
+            return $verified.Path
+        } elseif ($installedOk) {
+            Write-Host "  [AVISO] Paquete registrado, pero winget.exe aun no responde en PATH." -ForegroundColor DarkYellow
+        } else {
+            Write-Host "  [ERROR] No se pudo registrar Microsoft.DesktopAppInstaller." -ForegroundColor Red
+        }
+    } catch {
+        Write-Host "  [ERROR] Fallo la instalacion autonoma de Winget: $($_.Exception.Message)" -ForegroundColor Red
+    } finally {
+        Remove-Item -Path $wgTemp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    return $null
+}
+
+$wingetInfo = Find-WingetExecutable
+$wingetPath = if ($wingetInfo) { $wingetInfo.Path } else { $null }
+if ($wingetInfo) {
+    Write-Host "  [OK] Motor Winget operativo ($($wingetInfo.Version))." -ForegroundColor Green
+} else {
+    Write-Host "  [FALTA] Motor Winget NO detectado (o sin Microsoft Store)." -ForegroundColor Red
+}
+
+if (Test-Path "$env:WINDIR\System32\d3d12.dll") {
+    Write-Host "  [OK] DirectX 12 del sistema operativo detectado." -ForegroundColor Green
+} else {
+    Write-Host "  [AVISO] DirectX 12 (d3d12.dll) no detectado en System32." -ForegroundColor DarkYellow
+}
+
 $regPaths = @(
     "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*",
     "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*",
@@ -193,7 +346,9 @@ Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName } |
 Select-Object -ExpandProperty DisplayName
 
 $Catalogo = @(
-    @{ Nombre = "Visual C++ Runtimes"; Pattern = "Visual C\+\+"; WingetId = "Microsoft.VCRedist.2015+.x64" },
+    @{ Nombre = "Visual C++ Runtimes (x64)"; Pattern = "Visual C\+\+.*(2015|2017|2019|2022).*x64"; WingetId = "Microsoft.VCRedist.2015+.x64"; DirectUrl = "https://aka.ms/vs/17/release/vc_redist.x64.exe"; DirectArgs = "/install /quiet /norestart" },
+    @{ Nombre = "Visual C++ Runtimes (x86)"; Pattern = "Visual C\+\+.*(2015|2017|2019|2022).*x86"; WingetId = "Microsoft.VCRedist.2015+.x86"; DirectUrl = "https://aka.ms/vs/17/release/vc_redist.x86.exe"; DirectArgs = "/install /quiet /norestart" },
+    @{ Nombre = "DirectX / DirectX 9.0c (D3DX9/XInput)"; Pattern = ""; WingetId = "Microsoft.DirectX"; DirectUrl = "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe"; DirectArgs = "/Q"; CheckScript = { if ([Environment]::Is64BitOperatingSystem) { (Test-Path "$env:WINDIR\System32\d3dx9_43.dll") -and (Test-Path "$env:WINDIR\SysWOW64\d3dx9_43.dll") } else { Test-Path "$env:WINDIR\System32\d3dx9_43.dll" } } },
     @{ Nombre = "Descompresor (7-Zip)"; Pattern = "7-Zip|WinRAR"; WingetId = "7zip.7zip" },
     @{ Nombre = "Lector PDF (SumatraPDF)"; Pattern = "Acrobat|SumatraPDF|PDF24"; WingetId = "SumatraPDF.SumatraPDF" },
     @{ Nombre = "Navegador Web (Google Chrome)"; Pattern = "Google Chrome|Firefox|Brave|Vivaldi|Opera"; WingetId = "Google.Chrome" },
@@ -204,7 +359,12 @@ $Catalogo = @(
 $Faltantes = @()
 
 foreach ($item in $Catalogo) {
-    if ($apps -match $item.Pattern) {
+    $present = if ($item.ContainsKey("CheckScript") -and $item.CheckScript) {
+        & $item.CheckScript
+    } else {
+        [bool]($apps -match $item.Pattern)
+    }
+    if ($present) {
         Write-Host "  [OK] $($item.Nombre) detectado." -ForegroundColor Green
     }
     else {
@@ -256,55 +416,93 @@ if ($badDevs -and $badDevs.Count -gt 0 -and $pingWeb) {
     }
 }
 
-# INTERVENCION 2: INSTALACION DE PROGRAMAS VIA WINGET
-if ($Faltantes.Count -gt 0) {
+function Install-DirectDependencyFallback ($paquete) {
+    if (-not $paquete.ContainsKey("DirectUrl") -or -not $paquete.DirectUrl) { return $false }
+    $dlTemp = Join-Path $env:TEMP ("SoftTech_Dep_" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".exe")
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Write-Host "  -> Descargando instalador oficial directo para $($paquete.Nombre)..." -ForegroundColor Gray
+        Invoke-WebRequest -Uri $paquete.DirectUrl -OutFile $dlTemp -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
+        $startParams = @{ FilePath = $dlTemp; Wait = $true; PassThru = $true }
+        if ($paquete.ContainsKey("DirectArgs") -and $paquete.DirectArgs) { $startParams["ArgumentList"] = $paquete.DirectArgs }
+        if ($isAdmin) {
+            $startParams["NoNewWindow"] = $true
+        } else {
+            $startParams["Verb"] = "RunAs"
+        }
+        $pDirect = Start-Process @startParams
+        if ($pDirect.ExitCode -eq 3010) {
+            Write-Host "  [AVISO]: $($paquete.Nombre) instalado; requiere reinicio para completar cambios." -ForegroundColor DarkYellow
+        }
+        return ($pDirect.ExitCode -eq 0 -or $pDirect.ExitCode -eq 3010)
+    } catch {
+        Write-Host "  [ERROR] Fallo descarga directa de $($paquete.Nombre): $($_.Exception.Message)" -ForegroundColor Red
+        return $false
+    } finally {
+        Remove-Item -LiteralPath $dlTemp -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# INTERVENCION 2: FORJA DE WINGET (SIN STORE), DEPENDENCIAS BASICAS Y SOFTWARE
+if ($Faltantes.Count -gt 0 -or -not $wingetPath) {
     Write-Host "==============================================================================" -ForegroundColor DarkYellow
-    Write-Host "  ⚠️  SE DETECTARON $($Faltantes.Count) HERRAMIENTAS ESENCIALES AUSENTES" -ForegroundColor Yellow
+    if (-not $wingetPath -and $Faltantes.Count -gt 0) {
+        Write-Host "  ⚠️  MOTOR WINGET AUSENTE + $($Faltantes.Count) DEPENDENCIAS/HERRAMIENTAS FALTANTES" -ForegroundColor Yellow
+    } elseif (-not $wingetPath) {
+        Write-Host "  ⚠️  MOTOR WINGET NO DETECTADO EN EL SISTEMA" -ForegroundColor Yellow
+    } else {
+        Write-Host "  ⚠️  SE DETECTARON $($Faltantes.Count) DEPENDENCIAS/HERRAMIENTAS AUSENTES" -ForegroundColor Yellow
+    }
     Write-Host "==============================================================================" -ForegroundColor DarkYellow
     
     if (-not $pingWeb) {
-        Write-Host "💀 Sin conexion a Internet. Imposible forjar suministros." -ForegroundColor Red
+        Write-Host "💀 Sin conexion a Internet. Imposible instalar Winget o forjar suministros." -ForegroundColor Red
     }
     else {
-        $eleccion = Read-Host "¿Deseas instalar los programas faltantes via Winget? (S/N)"
+        $promptMsg = if (-not $wingetPath) {
+            "¿Deseas instalar primero Winget (sin Microsoft Store) y las dependencias/programas faltantes? (S/N)"
+        } else {
+            "¿Deseas instalar las dependencias y programas faltantes via Winget? (S/N)"
+        }
+        $eleccion = Read-Host $promptMsg
         if ($eleccion -match "^[sS]") {
-            Write-Host "`n⚡ Localizando motor Winget..." -ForegroundColor Cyan
-            
-            # Localizador de Winget robusto para sesiones elevadas
-            $wingetPath = $null
-            $wingetCmd = Get-Command winget -ErrorAction SilentlyContinue
-            if ($wingetCmd) {
-                $wingetPath = $wingetCmd.Source
-            } else {
-                $appxPath = Resolve-Path "C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe" -ErrorAction SilentlyContinue | Select-Object -Last 1
-                if ($appxPath -and (Test-Path $appxPath.Path)) {
-                    $wingetPath = $appxPath.Path
-                } elseif (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe") {
-                    $wingetPath = "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"
-                }
+            if (-not $wingetPath) {
+                $wingetPath = Install-WingetWithoutStore
             }
 
-            if (-not $wingetPath) {
-                Write-Host "❌ [ERROR]: Winget no esta instalado ni disponible en el sistema." -ForegroundColor Red
-            }
-            else {
+            if ($Faltantes.Count -gt 0) {
                 foreach ($paquete in $Faltantes) {
-                    Write-Host "📦 Forjando: $($paquete.Nombre) [$($paquete.WingetId)]..." -ForegroundColor Yellow
-                    $argString = "install --id $($paquete.WingetId) -e --silent --accept-package-agreements --accept-source-agreements"
-                    $pInst = Start-Process -FilePath $wingetPath -ArgumentList $argString -Wait -PassThru -NoNewWindow
-                    if ($pInst.ExitCode -eq 0) {
-                        Write-Host "  [INSTALADO]: $($paquete.Nombre) anadido al arsenal." -ForegroundColor Green
-                    } else {
-                        Write-Host "  [AVISO]: Fallo la instalacion de $($paquete.Nombre) (Codigo: $($pInst.ExitCode))." -ForegroundColor DarkYellow
+                    $installed = $false
+                    if ($wingetPath) {
+                        Write-Host "📦 Forjando: $($paquete.Nombre) [$($paquete.WingetId)]..." -ForegroundColor Yellow
+                        $argString = "install --id $($paquete.WingetId) -e --silent --accept-package-agreements --accept-source-agreements"
+                        $pInst = Start-Process -FilePath $wingetPath -ArgumentList $argString -Wait -PassThru -NoNewWindow
+                        if ($pInst.ExitCode -eq 0 -or $pInst.ExitCode -eq 3010) {
+                            $installed = $true
+                            Write-Host "  [INSTALADO]: $($paquete.Nombre) anadido al arsenal." -ForegroundColor Green
+                        } else {
+                            Write-Host "  [AVISO]: Winget retorno codigo $($pInst.ExitCode) para $($paquete.Nombre)." -ForegroundColor DarkYellow
+                        }
+                    }
+
+                    if (-not $installed -and $paquete.ContainsKey("DirectUrl")) {
+                        if (Install-DirectDependencyFallback -paquete $paquete) {
+                            $installed = $true
+                            Write-Host "  [INSTALADO VIA DIRECTA]: $($paquete.Nombre) instalado correctamente." -ForegroundColor Green
+                        }
+                    }
+
+                    if (-not $installed -and -not $wingetPath -and -not $paquete.ContainsKey("DirectUrl")) {
+                        Write-Host "  [OMITIDO]: $($paquete.Nombre) requiere Winget operativo." -ForegroundColor DarkYellow
                     }
                 }
-                Write-Host "`n❄️ Procedimiento de suministros completado." -ForegroundColor Cyan
             }
+            Write-Host "`n❄️ Procedimiento de suministros y dependencias completado." -ForegroundColor Cyan
         }
     }
 }
 else {
-    Write-Host "✨ La maquina cuenta con todo el software de supervivencia esencial." -ForegroundColor Green
+    Write-Host "✨ La maquina cuenta con Winget, Visual C++, DirectX 9 y todo el software esencial." -ForegroundColor Green
 }
 
 Write-Host ""
