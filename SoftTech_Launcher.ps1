@@ -45,50 +45,7 @@ if (-not (Test-Path -LiteralPath $script:UserDataRoot)) {
 
 $localPs1      = Join-Path $scriptDir "EJECUTABLES\PS1"
 $installedPs1  = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
-$localAppPs1   = Join-Path $script:UserDataRoot "EJECUTABLES\PS1"
 $tempPs1       = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
-
-# Asegurar espejo resiliente en LocalApplicationData para evitar pérdidas si TEMP es purgado
-if (-not (Test-Path -LiteralPath $localAppPs1)) {
-    New-Item -ItemType Directory -Path $localAppPs1 -Force -ErrorAction SilentlyContinue | Out-Null
-}
-
-function global:Copy-FileResilient {
-    param(
-        [Parameter(Mandatory = $true)][string]$Source,
-        [Parameter(Mandatory = $true)][string]$Destination,
-        [int]$MaxRetries = 5,
-        [int]$DelayMs = 100
-    )
-    if (-not (Test-Path -LiteralPath $Source)) { return $null }
-
-    for ($attempt = 1; $attempt -le $MaxRetries; $attempt++) {
-        try {
-            Copy-Item -LiteralPath $Source -Destination $Destination -Force -ErrorAction Stop
-            return $Destination
-        } catch {
-            if ($attempt -lt $MaxRetries) {
-                Start-Sleep -Milliseconds $DelayMs
-            }
-        }
-    }
-
-    # Si el destino sigue bloqueado por otro proceso activo, devolver el existente o crear copia temporal segura
-    if (Test-Path -LiteralPath $Destination) {
-        return $Destination
-    }
-
-    try {
-        $dir = Split-Path -Parent $Destination
-        $base = [System.IO.Path]::GetFileNameWithoutExtension($Destination)
-        $ext = [System.IO.Path]::GetExtension($Destination)
-        $safeAlt = Join-Path $dir "$base.$([System.Guid]::NewGuid().ToString('N').Substring(0,6))$ext"
-        Copy-Item -LiteralPath $Source -Destination $safeAlt -Force -ErrorAction Stop
-        return $safeAlt
-    } catch {
-        return $null
-    }
-}
 
 # Resolucion limpia: en modo instalado ($env:ProgramFiles) o desarrollo usa $localPs1; en modo portable (.exe) usa $tempPs1 sin espejar scripts en LocalAppData
 $ps1Candidates = @($localPs1, $tempPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
@@ -1249,6 +1206,7 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
             [System.Windows.MessageBoxButton]::OK, 
             [System.Windows.MessageBoxImage]::Warning
         )
+        if ($IsQueueStep -and $script:IsQueueRunning) { & $script:AdvanceQueueStep }
         return
     }
 
@@ -1260,9 +1218,10 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
         Write-SoftTechCrashLog -Context "AntiTampering.SHA256 ($($item.Archivo))" -ErrorRecord $alertMsg
         if ($global:TxtEstado) {
             $global:TxtEstado.Text = "[ALERTA CRITICA] Integridad SHA-256 comprometida en $($item.Archivo). Ejecucion abortada."
-            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB4AB")
+            $global:TxtEstado.Foreground = $script:Bc.ConvertFromString("#FFB4AB")
         }
         Show-Sha256AlertModal -FileName $item.Archivo -Reason $integrity.Reason -Expected $integrity.Expected -Actual $integrity.Actual
+        if ($IsQueueStep -and $script:IsQueueRunning) { & $script:AdvanceQueueStep }
         return
     } elseif ($integrity.DevBypass) {
         Write-SoftTechCrashLog -Context "DevMode.SHA256.Bypass ($($item.Archivo))" -ErrorRecord "Hash recalculado dinamicamente en modo desarrollo ($($integrity.Reason)): $($integrity.Actual)"
@@ -1344,9 +1303,9 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
             $pInfo.FileName = "powershell.exe"
             $pInfo.Arguments = $psArgs
             $pInfo.WorkingDirectory = (Split-Path -Parent $archivoCompleto)
+            $pInfo.UseShellExecute = $true
             if ($verb -eq "RunAs") {
                 $pInfo.Verb = "RunAs"
-                $pInfo.UseShellExecute = $true
             }
         }
         $proc = [System.Diagnostics.Process]::Start($pInfo)
@@ -2678,21 +2637,19 @@ $btnToggleSound.Add_Click({
 
 # Modo Always-On-Top
 $btnAlwaysOnTop.Add_Click({
-    $bc = [System.Windows.Media.BrushConverter]::new()
+    $bc = $script:Bc
     $window.Topmost = -not $window.Topmost
     if ($window.Topmost) {
         $btnAlwaysOnTop.Background = $bc.ConvertFromString("#28513E")
         $btnAlwaysOnTop.BorderBrush = $bc.ConvertFromString("#68DBA9")
         $btnAlwaysOnTop.Foreground = $bc.ConvertFromString("#68DBA9")
         if ($iconPin) { $iconPin.Stroke = $bc.ConvertFromString("#68DBA9") }
-        $txtAlwaysOnTop.Text = "Fijado"
         $global:TxtEstado.Text = "Ventana fijada siempre en primer plano (Always-On-Top activo)."
     } else {
         $btnAlwaysOnTop.Background = $bc.ConvertFromString("#1B211D")
         $btnAlwaysOnTop.BorderBrush = $bc.ConvertFromString("#3D4A42")
         $btnAlwaysOnTop.Foreground = $bc.ConvertFromString("#DEE4DE")
         if ($iconPin) { $iconPin.Stroke = $bc.ConvertFromString("#BCCAC0") }
-        $txtAlwaysOnTop.Text = "Fijar"
         $global:TxtEstado.Text = "Modo normal restaurado (Always-On-Top desactivado)."
     }
 })
@@ -4122,7 +4079,6 @@ function global:Start-TelemetryProbe {
                         if ($script:TxtTeleRam)     { $script:TxtTeleRam.Text     = "RAM $($res.RamFreeGB) / $($res.RamGB) GB" }
                         if ($script:TxtTeleDisco)   { $script:TxtTeleDisco.Text   = "DISCO C: $($res.DiscoGB) GB libres [$($res.DiskHealth)]" }
                         if ($script:TxtTeleSO)      { $script:TxtTeleSO.Text      = "SO $($res.SoStr)" }
-                        if ($script:TxtTeleBateria) { $script:TxtTeleBateria.Text = "ENERGIA $($res.BatStr)" }
                         if ($script:TxtTeleNet) {
                             $script:TxtTeleNet.Text = "RED $($res.NetStatus)"
                             $script:TxtTeleNet.Foreground = $bc.ConvertFromString($res.NetCol)

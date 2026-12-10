@@ -24,7 +24,7 @@
 
 > [!IMPORTANT]
 > **Edición Recomendada para Asistencia Remota (AnyDesk / TeamViewer / USB):**
-> Utiliza `SoftTech_Suite.exe`. Es un único binario 100% autónomo. Al cerrar la ventana, se auto-purgan los residuos temporales de la máquina cliente sin dejar huellas.
+> Utiliza `SoftTech_Suite.exe`. Es un único binario autónomo. Al cerrar la ventana, se purgan los scripts temporales en `%TEMP%\SoftTech` (solo se conservan preferencias, logs y base SQLite local en `%LOCALAPPDATA%\SoftTech`).
 
 | Paquete | Archivo | Tamaño | Arquitectura | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- | :--- |
@@ -40,16 +40,14 @@
 3. **Instalador & Desinstalador UAC Limpio:** `Instalar_SoftTech.ps1` y `Desinstalar_SoftTech.ps1` con auto-elevación UAC, detención previa de procesos bloqueantes y preservación opcional de `softtech_telemetry.db`.
 4. **Higiene y Rendimiento del Launcher:** `BrushConverter` centralizado, referencias `UiRefs` sin indexación frágil, `IsQueueStep` en cola Playbook y estado `TxtInspLastExec` dinámico.
 
-### Mejoras Heredadas de v4.2.1 – v4.2.2
+### Mejoras Heredadas de v4.2.0 – v4.2.2
 
-1. **Instalación Autónoma de Winget sin Microsoft Store (`AuditoriaSuministros_LaPlaga.ps1`):** Detecta si `winget.exe` responde realmente (evitando el stub roto de `WindowsApps`) y, si falta, descarga e instala `DesktopAppInstaller_Dependencies.zip` (`VCLibs`, `UI.Xaml`) + `.msixbundle` desde `microsoft/winget-cli` con fallback `Add-AppxProvisionedPackage`.
-2. **Dependencias Básicas (Visual C++ x64/x86, DirectX 12 & DirectX 9.0c):** Auditoría precisa por arquitectura (`d3dx9_43.dll` en `System32`/`SysWOW64` + `Microsoft.DirectX` + `VCRedist 2015+ x64/x86`), con instaladores directos oficiales (`vc_redist`, `dxwebsetup.exe /Q`) como respaldo automático.
-
-1. **Rediseño Completo Stitch Dark Forest + Icono Oficial (`SoftTech_Icon.ico`):** Cabecera plana sin barra blanca nativa (`WindowStyle="None"` + `WindowChrome` con `WM_GETMINMAXINFO`), barra de telemetría en 1 línea, pestañas underline, scrollbar fino y nuevo icono multi-resolución.
-2. **Modo Mini-HUD Compacto (`400x760`):** Cabecera `SoftTech HUD v4.2`, botones Fijar/Expandir, 6 píldoras en 1 fila, estrella de favoritos y botón Play `30x30` por fila ideal para sesiones remotas.
-3. **Historial SQLite (`winsqlite3.dll`) & Spicetify sin Admin:** Corrección de lectura `[PSCustomObject]` en `Get-HardwareAuditHistory`, autocierre de consola tras pulsar Enter y des-elevación automática (`runas /trustlevel:0x20000`) para `InvocadorSpicetify_LaPlaga.ps1`.
-4. **Integridad Criptográfica SHA-256 (`SoftTech_Manifest.json`):** Validación previa a la ejecución de cada edicto con bloqueo en producción y bypass dinámico con recálculo en modo desarrollo (`Test-SoftTechDevMode`).
-5. **Telemetría WPF en Tiempo Real vía RunspacePool:** Recolección asíncrona de CPU, GPU, RAM, disco, SMART y red WAN con `Hashtable.Synchronized`, `$window.Dispatcher.Invoke` y fallbacks seguros ante fallos CIM/WMI.
+* **Instalación Autónoma de Winget sin Microsoft Store (`AuditoriaSuministros_LaPlaga.ps1`):** Detecta si `winget.exe` responde realmente y descarga `DesktopAppInstaller_Dependencies.zip` + `.msixbundle` desde `microsoft/winget-cli`, además de auditar e instalar Visual C++ x64/x86 y DirectX 9.0c (`Microsoft.DirectX` / `dxwebsetup.exe`).
+* **Rediseño Stitch Dark Forest + Icono Oficial (`SoftTech_Icon.ico`):** Cabecera plana sin barra blanca nativa (`WindowStyle="None"` + `WindowChrome` con `WM_GETMINMAXINFO`), barra de telemetría en 1 línea, pestañas underline, scrollbar fino y nuevo icono multi-resolución.
+* **Modo Mini-HUD Compacto (`400x760`):** Cabecera `SoftTech HUD v4.2.3`, botones Fijar/Expandir, 6 píldoras en 1 fila, estrella de favoritos y botón Play `30x30` por fila ideal para sesiones remotas.
+* **Historial SQLite (`winsqlite3.dll`) & Spicetify sin Admin:** Corrección de lectura `[PSCustomObject]` en `Get-HardwareAuditHistory`, autocierre de consola tras pulsar Enter y des-elevación automática (`runas /trustlevel:0x20000`) para `InvocadorSpicetify_LaPlaga.ps1`.
+* **Integridad Criptográfica SHA-256 (`SoftTech_Manifest.json`):** Validación previa a la ejecución de cada edicto con bloqueo en producción y bypass restringido a entorno de desarrollo `.git`.
+* **Telemetría WPF en Tiempo Real vía RunspacePool:** Recolección asíncrona de CPU, GPU, RAM, disco, SMART y red WAN con `Hashtable.Synchronized`, `$window.Dispatcher.Invoke` y fallbacks seguros.
 
 ---
 
@@ -92,7 +90,7 @@ flowchart LR
 
 ---
 
-## 🌟 Arsenal Táctico v4.1 PRO: 12 Grandes Capacidades
+## 🌟 Arsenal Táctico v4.2.3 PRO: 12 Capacidades Clave
 
 ### 🩺 1. Telemetría de Hardware Enriquecida & HUD de Salud SMART
 * **Auditoría Forense Automática**: Detección instantánea de Marca y Modelo exacto del equipo (Lenovo, ASUS, Dell, HP, MSI, etc.), procesador, tarjeta gráfica dedicada o integrada (NVIDIA GeForce, AMD Radeon, Intel Iris), memoria RAM instalada y estado de batería (desgaste, porcentaje y modo de carga).

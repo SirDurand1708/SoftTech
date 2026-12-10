@@ -40,7 +40,9 @@ if ($opcInst -eq "2") {
                 Write-Host "Descargando instalador en Escritorio: $dest..." -ForegroundColor Cyan
                 (New-Object System.Net.WebClient).DownloadFile($setupAsset.browser_download_url, $dest)
                 $sigSetup = Get-AuthenticodeSignature -FilePath $dest -ErrorAction SilentlyContinue
-                if (-not $sigSetup -or $sigSetup.Status -eq "HashMismatch" -or -not $sigSetup.SignerCertificate -or ($sigSetup.SignerCertificate.Subject -notmatch "SoftTech Sovereign")) {
+                $validStates = @("Valid", "UnknownError")
+                $expectedThumb = "E13C760131EA3DE19F7182AF5582148ABCA3211E"
+                if (-not $sigSetup -or ($validStates -notcontains $sigSetup.Status) -or -not $sigSetup.SignerCertificate -or ($sigSetup.SignerCertificate.Thumbprint -ne $expectedThumb)) {
                     Write-Host "  [ALERTA]: El instalador descargado no supera la firma Authenticode ($($sigSetup.Status)). Abortando." -ForegroundColor Red
                     Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
                 } else {

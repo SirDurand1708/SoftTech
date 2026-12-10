@@ -103,7 +103,6 @@ $fechaServicio = (Get-Date).ToString("dd/MM/yyyy HH:mm")
 $folio = (Get-Random -Minimum 100000 -Maximum 999999)
 
 # 3. Construcción del HTML (con codificación HTML segura)
-Add-Type -AssemblyName System.Web -ErrorAction SilentlyContinue
 function ConvertTo-SafeHtml ([string]$val) {
     if ([string]::IsNullOrEmpty($val)) { return "" }
     return [System.Net.WebUtility]::HtmlEncode($val)
@@ -111,7 +110,8 @@ function ConvertTo-SafeHtml ([string]$val) {
 
 Write-Host "`n [*] Generando certificado de servicio técnico..." -ForegroundColor Cyan
 
-$cliente       = ConvertTo-SafeHtml $cliente
+$cleanClienteName = $cliente -replace '[^\w\-]', '_'
+$cliente          = ConvertTo-SafeHtml $cliente
 $tipoServicio  = ConvertTo-SafeHtml $tipoServicio
 $observaciones = ConvertTo-SafeHtml $observaciones
 $tecnico       = ConvertTo-SafeHtml $tecnico
@@ -279,7 +279,6 @@ $html = @"
 "@
 
 $desktop = [Environment]::GetFolderPath("Desktop")
-$cleanClienteName = $cliente -replace '[^\w\-]', '_'
 $timestamp = (Get-Date).ToString("yyyyMMdd_HHmm")
 $htmlPath = Join-Path $desktop "Certificado_Servicio_${cleanClienteName}_${timestamp}.html"
 

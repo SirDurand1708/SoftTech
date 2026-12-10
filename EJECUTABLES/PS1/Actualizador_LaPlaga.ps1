@@ -129,7 +129,9 @@ function Download-Asset {
         Write-Host "`n [OK] Descarga completada con éxito ($sizeMB MB)." -ForegroundColor Green
 
         $sig = Get-AuthenticodeSignature -FilePath $destPath -ErrorAction SilentlyContinue
-        if (-not $sig -or $sig.Status -eq "HashMismatch" -or -not $sig.SignerCertificate -or ($sig.SignerCertificate.Subject -notmatch "SoftTech Sovereign")) {
+        $validStates = @("Valid", "UnknownError")
+        $expectedThumb = "E13C760131EA3DE19F7182AF5582148ABCA3211E"
+        if (-not $sig -or ($validStates -notcontains $sig.Status) -or -not $sig.SignerCertificate -or ($sig.SignerCertificate.Thumbprint -ne $expectedThumb)) {
             Write-Host " [ALERTA DE SEGURIDAD]: El binario descargado no supera la verificacion Authenticode ($($sig.Status)). Ejecucion abortada." -ForegroundColor Red
             Remove-Item -LiteralPath $destPath -Force -ErrorAction SilentlyContinue
             return

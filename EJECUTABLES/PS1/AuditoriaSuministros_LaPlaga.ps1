@@ -268,8 +268,8 @@ function Install-WingetWithoutStore {
         Invoke-WebRequest -Uri $bundleAsset.browser_download_url -OutFile $bundlePath -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
 
         $sigBundle = Get-AuthenticodeSignature -FilePath $bundlePath -ErrorAction SilentlyContinue
-        if ($sigBundle -and ($sigBundle.Status -eq "HashMismatch" -or ($sigBundle.SignerCertificate -and $sigBundle.SignerCertificate.Subject -notmatch "Microsoft"))) {
-            throw "Firma digital invalida o alterada en $($bundleAsset.name) ($($sigBundle.Status))."
+        if (-not $sigBundle -or $sigBundle.Status -ne "Valid" -or -not $sigBundle.SignerCertificate -or ($sigBundle.SignerCertificate.Subject -notmatch "Microsoft")) {
+            throw "Firma digital invalida o no confiable en $($bundleAsset.name) ($($sigBundle.Status))."
         }
 
         $licenseAsset = $release.assets | Where-Object { $_.name -like "*License*.xml" } | Select-Object -First 1

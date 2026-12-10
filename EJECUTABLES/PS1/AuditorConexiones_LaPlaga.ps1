@@ -107,7 +107,7 @@ do {
         "3" {
             Mostrar-Banner
             Write-Host "  [*] Filtrando conexiones de terceros (posible telemetria o sospechosos)..." -ForegroundColor Magenta
-            $conns = Obtener-ConexionesCompletas -FiltroEstado "Established" | Where-Object { $_.Sospechoso -eq $true }
+            $conns = @(Obtener-ConexionesCompletas -FiltroEstado "Established" | Where-Object { $_.Sospechoso -eq $true })
             
             if ($conns.Count -eq 0) {
                 Write-Host "`n  [OK] No se detectaron conexiones de procesos desconocidos en este momento." -ForegroundColor Green
