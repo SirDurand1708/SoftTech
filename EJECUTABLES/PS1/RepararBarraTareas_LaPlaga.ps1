@@ -1,179 +1,90 @@
-﻿<#
-================================================================================
-  PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
-  HERRAMIENTA: RepararBarraTareas_LaPlaga.ps1
-  PROPÓSITO: Reparación profunda de Barra de Tareas congelada, Menú Inicio roto,
-             Buscador de Windows y Centro de Notificaciones.
-  AUTOR: La Plaga / SoftTech Solutions
-================================================================================
-#>
+﻿# ==============================================================================
+# REPARACION DE INTERFAZ, BARRA DE TAREAS, STORE Y MENU CLASICO - LA PLAGA
+# (Fusiona: RepararBarraTareas + RepararTiendaAppX + MenuContextualClasico)
+# ==============================================================================
 
-# Forzar consola UTF-8
 try {
-    $OutputEncoding = [System.Text.Encoding]::UTF8
     if ([System.Console]::Title) {
-        try {
-            if ([System.Console]::Title) {
-                [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-            }
-        } catch {}
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        $OutputEncoding = [System.Text.Encoding]::UTF8
     }
 } catch {}
 
-# Verificación de privilegios de Administrador
+$Host.UI.RawUI.WindowTitle = "REPARADOR DE INTERFAZ, STORE Y SHELL - SOFTTECH"
+
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
-    Write-Host " [!] Elevando privilegios de nigromante a Administrador..." -ForegroundColor Yellow
-    Start-Process powershell.exe -ArgumentList ("-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"") -Verb RunAs
+    $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`"" -Verb RunAs
     exit
 }
 
-Clear-Host
-Write-Host ""
-Write-Host " ====================================================================" -ForegroundColor Cyan
-Write-Host "      🛡️ LA PLAGA: RESTAURADOR DE BARRA DE TAREAS Y MENÚ INICIO 🛡️  " -ForegroundColor White
-Write-Host " ====================================================================" -ForegroundColor Cyan
-Write-Host "   Resuelve problemas de clics trabados, barra invisible o congelada," -ForegroundColor DarkGray
-Write-Host "   búsqueda que no responde y fallos de Configuración en Win 10/11.   " -ForegroundColor DarkGray
-Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
-
-Write-Host "`n [!] Se reiniciará el entorno visual (Explorer) temporalmente." -ForegroundColor Yellow
-Write-Host "     Las ventanas abiertas se mantendrán, pero la barra parpadeará unos segundos.`n" -ForegroundColor DarkGray
-
-# 1. Detener procesos de la Shell de Windows
-Write-Host " [1/5] 🛑 Deteniendo procesos de Shell y Brokers de Windows..." -ForegroundColor Cyan
-$shellProcs = @(
-    "explorer",
-    "ShellExperienceHost",
-    "StartMenuExperienceHost",
-    "SearchApp",
-    "SearchHost",
-    "TextInputHost",
-    "RuntimeBroker"
-)
-
-foreach ($procName in $shellProcs) {
-    $running = Get-Process -Name $procName -ErrorAction SilentlyContinue
-    if ($running) {
-        Write-Host "   -> Deteniendo $procName..." -ForegroundColor DarkGray
-        Stop-Process -Name $procName -Force -ErrorAction SilentlyContinue
+function Restart-ExplorerClean {
+    Stop-Process -Name "explorer" -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    if (-not (Get-Process -Name "explorer" -ErrorAction SilentlyContinue)) {
+        Start-Process "explorer.exe"
     }
 }
-Start-Sleep -Seconds 1
-Write-Host "   [OK] Procesos de interfaz detenidos." -ForegroundColor Green
 
-# 2. Re-registro de paquetes AppX de la Interfaz (Menú Inicio, Búsqueda, Shell)
-Write-Host "`n [2/5] ⚡ Re-registrando paquetes de ShellExperience y Menú Inicio..." -ForegroundColor Cyan
-
-$appxPackages = @(
-    "*ShellExperienceHost*",
-    "*StartMenuExperienceHost*",
-    "*Microsoft.Windows.Search*",
-    "*windows.immersivecontrolpanel*",
-    "*Windows.Cortana*",
-    "*SecondaryTileExperience*"
-)
-
-foreach ($pkgPattern in $appxPackages) {
-    try {
-        $pkgs = Get-AppxPackage -AllUsers $pkgPattern -ErrorAction SilentlyContinue
-        if ($pkgs) {
-            foreach ($pkg in $pkgs) {
-                $manifestPath = Join-Path $pkg.InstallLocation "AppXManifest.xml"
-                if (Test-Path -LiteralPath $manifestPath) {
-                    Write-Host "   -> Registrando $($pkg.Name)..." -ForegroundColor DarkGray
-                    Add-AppxPackage -DisableDevelopmentMode -Register $manifestPath -ErrorAction SilentlyContinue
-                }
-            }
-        }
-    } catch {
-        # Continuar con el siguiente paquete
+function Invoke-TaskbarRepair {
+    Write-Host "`n[*] Reconstruyendo cache de iconos, Menu Inicio y Barra de Tareas..." -ForegroundColor Cyan
+    Stop-Process -Name "StartMenuExperienceHost", "ShellExperienceHost", "SearchHost", "explorer" -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+    Remove-Item "$env:LOCALAPPDATA\IconCache.db" -Force -ErrorAction SilentlyContinue
+    Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Explorer\iconcache*.db" -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-AppxPackage Microsoft.Windows.ShellExperienceHost -ErrorAction SilentlyContinue | ForEach-Object {
+        Add-AppxPackage -DisableDevelopmentMode -Register "$($_.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue
     }
+    Restart-ExplorerClean
+    Write-Host "  [OK] Barra de Tareas y Shell reinicializados." -ForegroundColor Green
 }
-Write-Host "   [OK] Componentes centrales de la shell re-vinculados." -ForegroundColor Green
 
-# 3. Reparación y Reindexado del Servicio de Búsqueda (Windows Search)
-Write-Host "`n [3/5] 🔍 Reajustando servicio de Búsqueda e Indexador..." -ForegroundColor Cyan
-try {
-    $searchSvc = Get-Service -Name "wsearch" -ErrorAction SilentlyContinue
-    if ($searchSvc) {
-        if ($searchSvc.Status -eq "Running") {
-            Stop-Service -Name "wsearch" -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 800
-        }
-        
-        # Corregir clave de registro de reinicio de búsqueda en Windows 10/11
-        $searchRegPath = "HKLM:\SOFTWARE\Microsoft\Windows Search"
-        if (Test-Path $searchRegPath) {
-            Set-ItemProperty -Path $searchRegPath -Name "SetupCompletedSuccessfully" -Value 0 -ErrorAction SilentlyContinue
-        }
-        
-        Set-Service -Name "wsearch" -StartupType Automatic -ErrorAction SilentlyContinue
-        Start-Service -Name "wsearch" -ErrorAction SilentlyContinue
-        Write-Host "   [OK] Servicio Windows Search regenerado correctamente." -ForegroundColor Green
+function Invoke-StoreAppXRepair {
+    Write-Host "`n[*] Reparando Microsoft Store y re-registrando paquetes AppX..." -ForegroundColor Cyan
+    Start-Process wsreset.exe -NoNewWindow -Wait -ErrorAction SilentlyContinue
+    Get-AppxPackage -AllUsers Microsoft.WindowsStore -ErrorAction SilentlyContinue | ForEach-Object {
+        Add-AppxPackage -DisableDevelopmentMode -Register "$($_.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue
+    }
+    foreach ($svc in @("InstallService", "AppXSvc", "ClipSVC")) {
+        Set-Service -Name $svc -StartupType Manual -ErrorAction SilentlyContinue
+        Start-Service -Name $svc -ErrorAction SilentlyContinue
+    }
+    Write-Host "  [OK] Microsoft Store y servicios AppX reparados." -ForegroundColor Green
+}
+
+function Invoke-ContextMenuToggle {
+    $clsid = "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32"
+    if (Test-Path $clsid) {
+        Write-Host "`n[*] Menu Contextual Clasico DETECTADO. Restaurando menu moderno de Windows 11..." -ForegroundColor Yellow
+        Remove-Item "HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}" -Recurse -Force -ErrorAction SilentlyContinue
     } else {
-        Write-Host "   [!] Servicio de búsqueda no instalado o deshabilitado por política." -ForegroundColor DarkYellow
+        Write-Host "`n[*] Activando Menu Contextual Clasico completo (estilo Windows 10 en Win11)..." -ForegroundColor Green
+        New-Item -Path $clsid -Force | Out-Null
+        Set-ItemProperty -Path $clsid -Name "(default)" -Value "" -Force
     }
-} catch {
-    Write-Host "   [!] Advertencia en servicio de búsqueda: $($_.Exception.Message)" -ForegroundColor DarkYellow
+    Restart-ExplorerClean
+    Write-Host "  [OK] Menu contextual actualizado." -ForegroundColor Green
 }
 
-# 4. Purgado y Reconstrucción de la Caché de Íconos y Miniaturas
-Write-Host "`n [4/5] 🧹 Purgando bases de datos de IconCache y TrayNotify..." -ForegroundColor Cyan
-try {
-    # Eliminar IconCache.db del perfil
-    $iconDb = Join-Path $env:LOCALAPPDATA "IconCache.db"
-    if (Test-Path -LiteralPath $iconDb) {
-        Remove-Item -LiteralPath $iconDb -Force -ErrorAction SilentlyContinue
-        Write-Host "   -> IconCache.db eliminado para regeneración." -ForegroundColor DarkGray
+do {
+    Clear-Host
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "       REPARACION DE INTERFAZ, STORE Y SHELL WINDOWS - SOFTTECH               " -ForegroundColor Cyan
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "  [1] Reparar Barra de Tareas, Menu Inicio y Cache de Iconos" -ForegroundColor Green
+    Write-Host "  [2] Reparar Microsoft Store y Aplicaciones UWP (wsreset + AppX)" -ForegroundColor Cyan
+    Write-Host "  [3] Alternar Menu Contextual Clasico en Windows 11" -ForegroundColor Yellow
+    Write-Host "  [4] Reparacion Completa de Shell + Store (1 + 2)" -ForegroundColor Magenta
+    Write-Host "  [0] Salir" -ForegroundColor DarkGray
+    Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
+    $op = Read-Host "Elige una opcion"
+    switch ($op) {
+        "1" { Invoke-TaskbarRepair; Read-Host "`nPresiona Enter..." }
+        "2" { Invoke-StoreAppXRepair; Read-Host "`nPresiona Enter..." }
+        "3" { Invoke-ContextMenuToggle; Read-Host "`nPresiona Enter..." }
+        "4" { Invoke-TaskbarRepair; Invoke-StoreAppXRepair; Read-Host "`nPresiona Enter..." }
+        "0" { break }
+        default { if ([string]::IsNullOrEmpty($op)) { break } }
     }
-
-    # Eliminar thumbcache e iconcache en Explorer folder
-    $explorerCaches = Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Explorer"
-    if (Test-Path -LiteralPath $explorerCaches) {
-        Get-ChildItem -Path $explorerCaches -Filter "*cache*.db" -ErrorAction SilentlyContinue | ForEach-Object {
-            Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
-        }
-        Write-Host "   -> Cachés de miniaturas (thumbcache) eliminadas." -ForegroundColor DarkGray
-    }
-
-    # Limpiar streams corruptos de iconos de la bandeja del sistema (Systray)
-    $trayRegPath = "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\TrayNotify"
-    if (Test-Path $trayRegPath) {
-        Remove-ItemProperty -Path $trayRegPath -Name "IconStreams" -ErrorAction SilentlyContinue
-        Remove-ItemProperty -Path $trayRegPath -Name "PastIconsStream" -ErrorAction SilentlyContinue
-        Write-Host "   -> Registro de iconos de bandeja de sistema (Systray) reseteado." -ForegroundColor DarkGray
-    }
-    
-    Write-Host "   [OK] Cachés visuales y de iconos purgadas con éxito." -ForegroundColor Green
-} catch {
-    Write-Host "   [!] Error parcial en caché: $($_.Exception.Message)" -ForegroundColor DarkYellow
-}
-
-# 5. Relanzamiento Seguro de Windows Explorer
-Write-Host "`n [5/5] 🚀 Restaurando Windows Explorer..." -ForegroundColor Cyan
-Start-Sleep -Seconds 1
-
-$explorerPath = Join-Path $env:windir "explorer.exe"
-Start-Process -FilePath $explorerPath
-
-Start-Sleep -Seconds 2
-$checkExplorer = Get-Process -Name "explorer" -ErrorAction SilentlyContinue
-if ($checkExplorer) {
-    Write-Host "   [OK] Entorno gráfico de Windows restaurado con éxito." -ForegroundColor Green
-} else {
-    Write-Host "   [!] Iniciando explorer por canal secundario..." -ForegroundColor Yellow
-    & cmd.exe /c start explorer.exe
-}
-
-Write-Host "`n ====================================================================" -ForegroundColor Green
-Write-Host "       ✅ BARRA DE TAREAS Y MENÚ INICIO REPARADOS CON ÉXITO          " -ForegroundColor White
-Write-Host " ====================================================================" -ForegroundColor Green
-Write-Host " Comprobaciones recomendadas para el técnico:" -ForegroundColor Cyan
-Write-Host "  1. Presione la tecla Windows o haga clic en el botón de Inicio." -ForegroundColor White
-Write-Host "  2. Pruebe teclear en la barra de búsqueda para verificar la respuesta." -ForegroundColor White
-Write-Host "  3. Compruebe los iconos de la bandeja del sistema (reloj, volumen, red)." -ForegroundColor White
-Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
-
-Write-Host "`n Presiona cualquier tecla para finalizar..." -ForegroundColor Gray
-$null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+} while ($op -ne "0" -and -not [string]::IsNullOrEmpty($op))

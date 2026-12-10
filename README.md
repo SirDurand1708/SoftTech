@@ -1,10 +1,10 @@
-# SOFTTECH SOVEREIGN v4.2.3 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.3.0 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
 ![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-10b981?style=for-the-badge&logo=powershell)
 ![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-6366f1?style=for-the-badge)
-![Edicts](https://img.shields.io/badge/Edicts-44%20Tactical%20Tools-ec4899?style=for-the-badge)
+![Edicts](https://img.shields.io/badge/Edicts-28%20Unified%20Modules-ec4899?style=for-the-badge)
 ![Distribution](https://img.shields.io/badge/Editions-Portable%20%2B%20Setup%20Installer-eab308?style=for-the-badge)
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20External-10b981?style=for-the-badge)
 
@@ -12,7 +12,7 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.2.3** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), reúne **44 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
+**SoftTech Sovereign v4.3.0** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), consolida **28 módulos unificados** (antes 44 scripts dispersos) en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
 
 Ofrece dos modalidades oficiales de distribución:
 1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~765 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta temporalmente y al cerrarse auto-elimina los archivos temporales de `%TEMP%\SoftTech`.
@@ -26,7 +26,7 @@ La interfaz abandona el mosaico disperso de tarjetas para adoptar un diseño de 
 
 - **Panel Maestro Izquierdo (`390px`)**:
   - Buscador reactivo en tiempo real con atajo `Ctrl + F`.
-  - Píldoras de filtrado por estado y categoría (`Todos (44)`, `Favoritos`, `Cola`, `Recientes` + `Auto`, `Diag`, `Kernel`, `Limpieza`, `Software`).
+  - Píldoras de filtrado por estado y categoría (`Todos (28)`, `Favoritos`, `Cola`, `Recientes` + `Auto`, `Diag`, `Kernel`, `Limpieza`, `Software`).
   - Listado compacto plano de alta densidad con nombre, archivo fuente `.ps1` y badge `ADMIN` cuando aplica.
   - Navegación fluida por teclado (flechas `Arriba` / `Abajo`, `Enter` para ejecutar, `Esc` para limpiar búsqueda).
 
@@ -59,7 +59,7 @@ SoftTech/
 │
 ├── EJECUTABLES/
 │   ├── Purificador_Descargas.exe    # Binario centinela de organización en segundo plano
-│   └── PS1/                         # Cripta de los 44 scripts tácticos de la suite
+│   └── PS1/                         # Cripta de los 28 módulos unificados de la suite
 │       ├── AnalizadorBSOD_LaPlaga.ps1
 │       ├── AuditorConexiones_LaPlaga.ps1
 │       ├── AuditoriaBateria_LaPlaga.ps1

@@ -28,8 +28,12 @@ Write-Host "====================================================================
 Write-Host "Desgarrando las capas del sistema operativo hasta el silicio puro..." -ForegroundColor DarkGray
 Write-Host ""
 
-# 1. PLACA BASE, BIOS Y SEGURIDAD CRIPTOGRAFICA (CIM Selectivo de Alta Velocidad)
-Write-Host "[1/8] PLACA BASE, FIRMWARE Y TPM" -ForegroundColor Yellow
+# 1. MODELO DE EQUIPO (DMI), PLACA BASE, BIOS Y SEGURIDAD CRIPTOGRAFICA
+Write-Host "[1/8] IDENTIDAD DMI, PLACA BASE, FIRMWARE Y TPM" -ForegroundColor Yellow
+$csDmi = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemSKUNumber -ErrorAction SilentlyContinue
+if ($csDmi) {
+    Write-Host "  Equipo/Modelo  : $($csDmi.Manufacturer) $($csDmi.Model) (SKU: $($csDmi.SystemSKUNumber))" -ForegroundColor White
+}
 $board = Get-CimInstance Win32_BaseBoard -Property Manufacturer, Product, SerialNumber -ErrorAction SilentlyContinue
 $bios = Get-CimInstance Win32_BIOS -Property SMBIOSBIOSVersion, ReleaseDate -ErrorAction SilentlyContinue
 
@@ -298,11 +302,42 @@ if ($batLive) {
         Write-Host "  Capacidad Diseno : $($batStatic.DesignedCapacity) mWh" -ForegroundColor Gray
         Write-Host "  Carga Max Actual : $($batFull.FullChargedCapacity) mWh" -ForegroundColor Gray
         Write-Host "  Salud Real Celdas: $saludReal% (Desgaste: $desgaste%)" -ForegroundColor $colorBat
+    } else {
+        $batRep = Join-Path $env:TEMP "softtech_bat_rep.html"
+        $null = powercfg /batteryreport /output $batRep /duration 1 2>&1
+        if (Test-Path -LiteralPath $batRep) {
+            $bHtml = Get-Content -LiteralPath $batRep -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+            $dCap = if ($bHtml -match '(?:DESIGN CAPACITY|Capacidad de dise.o).*?(\d[\d\s,\.]*)\s*mWh') { [int]($matches[1] -replace '[^\d]', '') } else { 0 }
+            $fCap = if ($bHtml -match '(?:FULL CHARGE CAPACITY|Capacidad de carga completa).*?(\d[\d\s,\.]*)\s*mWh') { [int]($matches[1] -replace '[^\d]', '') } else { 0 }
+            $cyc  = if ($bHtml -match '(?:CYCLE COUNT|Recuento de ciclos).*?(\d+)') { $matches[1] } else { "N/A" }
+            if ($dCap -gt 0 -and $fCap -gt 0) {
+                $sPct = [math]::Round(($fCap / $dCap) * 100, 1)
+                Write-Host "  Capacidad Diseno : $dCap mWh | Carga Max: $fCap mWh | Ciclos: $cyc | Salud: $sPct%" -ForegroundColor Cyan
+            }
+            Remove-Item -LiteralPath $batRep -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 else {
     Write-Host "  Dispositivo      : Sistema de Escritorio / Sin Bateria de ion de litio" -ForegroundColor Gray
 }
+Write-Host ""
+
+# 7B. SEMAFORO SMART FISICO DE DISCOS
+Write-Host "[SMART] VEREDICTO FISICO DE UNIDADES" -ForegroundColor Yellow
+try {
+    $smartPredict = @{}
+    Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictStatus -ErrorAction SilentlyContinue | ForEach-Object {
+        $smartPredict[$_.InstanceName] = $_.PredictFailure
+    }
+    $pDisks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
+    foreach ($pd in $pDisks) {
+        $fail = ($smartPredict.Values -contains $true) -and ($pDisks.Count -eq 1)
+        $salud = $pd.HealthStatus
+        $col = if ($fail -or $salud -eq "Unhealthy") { "Red" } elseif ($salud -eq "Warning") { "Yellow" } else { "Green" }
+        Write-Host "  * $($pd.FriendlyName) [$([math]::Round($pd.Size/1GB,1)) GB] -> Estado SMART: $salud $(if ($fail) { '(FALLO PREDICHO)' })" -ForegroundColor $col
+    }
+} catch {}
 Write-Host ""
 
 # 8. LA REALIDAD DE LA FUENTE DE PODER (PSU)

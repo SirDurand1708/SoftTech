@@ -1,5 +1,6 @@
 ﻿# ==============================================================================
-# ❄️ PURIFICACIÓN Y RESTAURACIÓN TOTAL DE RED - REINO DE LA PLAGA ❄️
+# CENTRO FORENSE Y REPARACION INTEGRAL DE RED - REINO DE LA PLAGA
+# (Fusiona: RepararConexion + ConmutadorDNS + PurificadorHosts + AuditorConexiones)
 # ==============================================================================
 
 try {
@@ -9,97 +10,144 @@ try {
     }
 } catch {}
 
-$Host.UI.RawUI.WindowTitle = "❄️ EXORCISMO Y RESTAURACIÓN DE RED - EL REY EXÁNIME ❄️"
-Clear-Host
+$Host.UI.RawUI.WindowTitle = "CENTRO DE RED FORENSE - SOFTTECH SOVEREIGN"
 
-# 1. Validación de corona (Privilegios de Administrador requeridos para reescribir TCP/IP)
-$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
-$isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
-    Write-Host "⚔️ [ELEVACIÓN] Los privilegios son insuficientes para manipular el kernel de red." -ForegroundColor Yellow
-    Write-Host "   Invocando la autoridad suprema del Administrador..." -ForegroundColor DarkYellow
     $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
-    $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
-    Start-Process powershell.exe -ArgumentList $elevArgs -Verb RunAs
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`"" -Verb RunAs
     exit
 }
 
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "       👑 PURGA DE SOCKETS Y RECONSTRUCCIÓN DE PILA TCP/IP - ARTHAS ❄️" -ForegroundColor Cyan
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host ""
+function Invoke-NetworkRepair {
+    Write-Host "`n[1/5] Purgando caches DNS, ARP y NetBIOS..." -ForegroundColor Yellow
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
+    arp -d * > $null 2>&1
+    nbtstat -R > $null 2>&1
+    nbtstat -RR > $null 2>&1
 
-# 2. PURGA DE CACHÉS Y TABLAS OBSOLETAS
-Write-Host "⚡ [1/5] Erradicando cachés de DNS, tablas ARP y resolución NetBIOS..." -ForegroundColor Yellow
-Clear-DnsClientCache
-arp -d * > $null 2>&1
-nbtstat -R > $null 2>&1
-nbtstat -RR > $null 2>&1
-Write-Host "  [OK] Registros de resolución purificados." -ForegroundColor Green
-Write-Host ""
+    Write-Host "[2/5] Renovando concesiones DHCP..." -ForegroundColor Yellow
+    ipconfig /release > $null 2>&1
+    Start-Sleep -Seconds 1
+    ipconfig /renew > $null 2>&1
 
-# 3. LIBERACIÓN Y NEGOCIACIÓN DE IDENTIDAD IP
-Write-Host "🌐 [2/5] Despojando concesiones viejas y solicitando aliento al DHCP..." -ForegroundColor Yellow
-ipconfig /release > $null 2>&1
-Start-Sleep -Seconds 1
-ipconfig /renew > $null 2>&1
-Write-Host "  [OK] Interfaces reinvocadas ante el portal de red." -ForegroundColor Green
-Write-Host ""
+    Write-Host "[3/5] Reconstruyendo catalogo Winsock y pila TCP/IP..." -ForegroundColor Yellow
+    netsh winsock reset > $null 2>&1
+    netsh int ip reset "$env:TEMP\resetlog-plaga.txt" > $null 2>&1
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
+    try { Restart-Service -Name "Dnscache" -Force -ErrorAction Stop } catch {}
 
-# 4. RECONSTRUCCIÓN DE WINSOCK Y CATÁLOGO DE SOCKETS
-Write-Host "🔧 [3/5] Demoliendo y reconstruyendo el catálogo Winsock..." -ForegroundColor Yellow
-netsh winsock reset > $null 2>&1
-Write-Host "  [OK] Catálogo de sockets restaurado a su génesis." -ForegroundColor Green
-Write-Host ""
-
-# 5. REAJUSTE DE LA PILA DEL PROTOCOLO TCP/IP
-Write-Host "📜 [4/5] Reescribiendo el núcleo del protocolo TCP/IP..." -ForegroundColor Yellow
-$logPath = "$env:TEMP\resetlog-plaga.txt"
-netsh int ip reset $logPath > $null 2>&1
-Write-Host "  [OK] Protocolo de Internet reestablecido con éxito." -ForegroundColor Green
-Write-Host ""
-
-# 6. REINICIO DE SERVICIOS LOCALES DE RED
-Write-Host "🔄 [5/5] Reanimando subsistemas locales de red..." -ForegroundColor Yellow
-Clear-DnsClientCache
-# Intento controlado de reinicio de servicio Dnscache (bloqueado por diseño en W10/11)
-try {
-    Restart-Service -Name "Dnscache" -Force -ErrorAction Stop
-} catch {
-    # Dnscache está protegido por el kernel en Windows moderno; Clear-DnsClientCache ya limpió la tabla
+    $pingTest = $false
+    try {
+        $tcp = New-Object System.Net.Sockets.TcpClient
+        $iar = $tcp.BeginConnect("1.1.1.1", 53, $null, $null)
+        $pingTest = $iar.AsyncWaitHandle.WaitOne(400, $false) -and $tcp.Connected
+        if ($pingTest) { $tcp.EndConnect($iar) }
+        $tcp.Close()
+    } catch {}
+    if ($pingTest) {
+        Write-Host "  [OK] Red reparada y conectividad WAN operativa." -ForegroundColor Green
+    } else {
+        Write-Host "  [AVISO] Sockets reparados. Reinicia el equipo si persiste sin red." -ForegroundColor Yellow
+    }
 }
-Write-Host "  [OK] Tablas de nombres reiniciadas y listas." -ForegroundColor Green
-Write-Host ""
 
-# 7. SENTENCIA FINAL Y PRUEBA DE FUEGO
-Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
-Write-Host "🔍 Verificando eco hacia el mundo exterior (Ping a Cloudflare 1.1.1.1)..." -ForegroundColor Yellow
-
-# Sonda ultrarrápida no bloqueante a DNS Cloudflare (1.1.1.1:53)
-$pingTest = $false
-try {
-    $tcpProbe = New-Object System.Net.Sockets.TcpClient
-    $iarProbe = $tcpProbe.BeginConnect("1.1.1.1", 53, $null, $null)
-    $pingTest = $iarProbe.AsyncWaitHandle.WaitOne(400, $false) -and $tcpProbe.Connected
-    if ($pingTest) { $tcpProbe.EndConnect($iarProbe) }
-    $tcpProbe.Close()
-} catch { $pingTest = $false }
-
-if ($pingTest) {
-    Write-Host "  [TRIUNFO] La máquina respira y tiene comunicación con el exterior." -ForegroundColor Green
-} else {
-    Write-Host "  [ALERTA] No hay eco exterior aún. Se exige un REINICIO para aplicar los sockets." -ForegroundColor Red
+function Invoke-DnsSwitch {
+    $adaptadores = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" })
+    if ($adaptadores.Count -eq 0) {
+        Write-Host "`n  [-] No hay adaptadores de red activos." -ForegroundColor Red
+        return
+    }
+    Write-Host "`nAdaptadores activos:" -ForegroundColor Yellow
+    for ($i = 0; $i -lt $adaptadores.Count; $i++) {
+        $ad = $adaptadores[$i]
+        $dnsAct = (Get-DnsClientServerAddress -InterfaceAlias $ad.Name -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses -join ", "
+        if (-not $dnsAct) { $dnsAct = "DHCP" }
+        Write-Host "  [$($i + 1)] $($ad.Name) ($dnsAct)" -ForegroundColor Cyan
+    }
+    $adIndex = 0
+    if ($adaptadores.Count -gt 1) {
+        $selAd = Read-Host "Numero de adaptador (Default: 1)"
+        if ($selAd -match '^\d+$') {
+            $tmp = [int]$selAd - 1
+            if ($tmp -ge 0 -and $tmp -lt $adaptadores.Count) { $adIndex = $tmp }
+        }
+    }
+    $target = $adaptadores[$adIndex].Name
+    Write-Host "`nPerfiles DNS para '$target':" -ForegroundColor Yellow
+    Write-Host "  [1] AdGuard DNS Anti-Anuncios (94.140.14.14 / 94.140.15.15)" -ForegroundColor Green
+    Write-Host "  [2] Cloudflare 1.1.1.1 (1.1.1.1 / 1.0.0.1)" -ForegroundColor Cyan
+    Write-Host "  [3] Google DNS (8.8.8.8 / 8.8.4.4)" -ForegroundColor White
+    Write-Host "  [4] Automatico DHCP (Restaurar)" -ForegroundColor DarkYellow
+    $dnsOp = Read-Host "Elige perfil (1-4)"
+    switch ($dnsOp) {
+        "1" { Set-DnsClientServerAddress -InterfaceAlias $target -ServerAddresses @("94.140.14.14","94.140.15.15") }
+        "2" { Set-DnsClientServerAddress -InterfaceAlias $target -ServerAddresses @("1.1.1.1","1.0.0.1") }
+        "3" { Set-DnsClientServerAddress -InterfaceAlias $target -ServerAddresses @("8.8.8.8","8.8.4.4") }
+        "4" { Set-DnsClientServerAddress -InterfaceAlias $target -ResetServerAddresses }
+        default { return }
+    }
+    Clear-DnsClientCache -ErrorAction SilentlyContinue
+    Write-Host "  [OK] DNS aplicado en '$target'." -ForegroundColor Green
 }
-Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
-Write-Host ""
 
-$reiniciar = Read-Host "¿Deseas reiniciar la máquina en 10 segundos para sellar la purga? (S/N)"
-if ($reiniciar -match "^[sS]") {
-    Write-Host "❄️ Reiniciando el reino..." -ForegroundColor Cyan
-    shutdown /r /t 10 /c "La Plaga ha restaurado tu red. Reiniciando para consolidar cambios."
-} else {
-    Write-Host "❄️ Recuerda reiniciar manualmente si los navegadores siguen ciegos." -ForegroundColor DarkYellow
-    Read-Host "Presiona Enter para cerrar..."
+function Invoke-HostsPurge {
+    $hostsPath = "$env:windir\System32\drivers\etc\hosts"
+    if (-not (Test-Path -LiteralPath $hostsPath)) {
+        Write-Host "`n  [!] Archivo hosts no encontrado." -ForegroundColor Yellow
+        return
+    }
+    $lines = Get-Content -LiteralPath $hostsPath -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*#' -and -not [string]::IsNullOrWhiteSpace($_) }
+    Write-Host "`nEntradas activas en archivo hosts: $($lines.Count)" -ForegroundColor Cyan
+    foreach ($l in ($lines | Select-Object -First 15)) { Write-Host "  -> $l" -ForegroundColor Gray }
+    $resp = Read-Host "`n¿Restaurar archivo hosts limpio de fabrica (con respaldo .bak)? (S/N)"
+    if ($resp -match '^[sS]') {
+        Copy-Item -LiteralPath $hostsPath -Destination "$hostsPath.bak_$(Get-Date -Format 'yyyyMMddHHmmss')" -Force
+        Set-Content -LiteralPath $hostsPath -Value "# Copyright (c) Microsoft Corp. - Restaurado por SoftTech Sovereign`r`n127.0.0.1 localhost`r`n::1 localhost" -Encoding ASCII -Force
+        Clear-DnsClientCache -ErrorAction SilentlyContinue
+        Write-Host "  [OK] Archivo hosts purificado." -ForegroundColor Green
+    }
 }
+
+function Invoke-ConnectionAudit {
+    Write-Host "`n[*] Escaneando conexiones TCP establecidas..." -ForegroundColor Yellow
+    $conns = @(Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue | Where-Object { $_.RemoteAddress -notmatch '^(127\.|::1|0\.0\.0\.0)' })
+    if ($conns.Count -eq 0) {
+        Write-Host "  [OK] Sin conexiones externas activas." -ForegroundColor Green
+        return
+    }
+    $tabla = foreach ($c in ($conns | Select-Object -First 25)) {
+        $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue
+        [PSCustomObject]@{
+            PID     = $c.OwningProcess
+            Proceso = if ($p) { $p.ProcessName } else { "Desconocido" }
+            Remoto  = "$($c.RemoteAddress):$($c.RemotePort)"
+            Local   = $c.LocalPort
+        }
+    }
+    $tabla | Format-Table -AutoSize
+}
+
+do {
+    Clear-Host
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "       CENTRO FORENSE Y REPARACION DE RED - SOFTTECH SOVEREIGN                " -ForegroundColor Cyan
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "  [1] Reparar Pila TCP/IP, Winsock y Cache DNS" -ForegroundColor Green
+    Write-Host "  [2] Cambiar DNS (AdGuard / Cloudflare / Google / DHCP)" -ForegroundColor Cyan
+    Write-Host "  [3] Auditar y Purificar Archivo Hosts" -ForegroundColor Yellow
+    Write-Host "  [4] Auditar Conexiones TCP Activas" -ForegroundColor White
+    Write-Host "  [5] Reparacion Completa (1 + 3)" -ForegroundColor Magenta
+    Write-Host "  [0] Salir" -ForegroundColor DarkGray
+    Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
+    $op = Read-Host "Elige una opcion"
+    switch ($op) {
+        "1" { Invoke-NetworkRepair; Read-Host "`nPresiona Enter..." }
+        "2" { Invoke-DnsSwitch; Read-Host "`nPresiona Enter..." }
+        "3" { Invoke-HostsPurge; Read-Host "`nPresiona Enter..." }
+        "4" { Invoke-ConnectionAudit; Read-Host "`nPresiona Enter..." }
+        "5" { Invoke-NetworkRepair; Invoke-HostsPurge; Read-Host "`nPresiona Enter..." }
+        "0" { break }
+        default { if ([string]::IsNullOrEmpty($op)) { break } }
+    }
+} while ($op -ne "0" -and -not [string]::IsNullOrEmpty($op))

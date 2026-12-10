@@ -660,38 +660,16 @@ $tools = @(
         RequiereAdmin = $false
     },
 
-    # --- ORACULO & HARDWARE (DIAGNOSTICO) (11) ---
+    # --- ORACULO & HARDWARE (DIAGNOSTICO) (8) ---
     [PSCustomObject]@{
         Id          = "oraculo"
-        Nombre      = (f "Or~aculo de Hardware")
+        Nombre      = (f "Diagn~ostico Integral de Hardware")
         Archivo     = "OraculoHardware_LaPlaga.ps1"
         Categoria   = "Diagnostico"
         CatNombre   = "HARD"
         ColorTema   = "#00f0ff"
         Icono       = [char]::ConvertFromUtf32(0x1F52E)
-        Descripcion = (f "Auditor~ia profunda anti-fraude: silicio puro, CPU real, topolog~ia de n~ucleos, VRAM dedicada, salud SMART y sensores de temperatura.")
-        RequiereAdmin = $false
-    },
-    [PSCustomObject]@{
-        Id          = "dmi"
-        Nombre      = (f "Interrogador DMI / Modelo")
-        Archivo     = "ModeloEquipo_LaPlaga.ps1"
-        Categoria   = "Diagnostico"
-        CatNombre   = "BIOS"
-        ColorTema   = "#6366f1"
-        Icono       = [char]::ConvertFromUtf32(0x1F50E)
-        Descripcion = (f "Interrogatorio DMI/SMBIOS: fabricante leg~itimo, chasis, placa madre, n~umero de serie de f~abrica y c~odigo SKU/MTM para controladores.")
-        RequiereAdmin = $false
-    },
-    [PSCustomObject]@{
-        Id          = "bateria"
-        Nombre      = (f "Juicio de Bater~ia")
-        Archivo     = "AuditoriaBateria_LaPlaga.ps1"
-        Categoria   = "Diagnostico"
-        CatNombre   = "ACPI"
-        ColorTema   = "#22c55e"
-        Icono       = [char]::ConvertFromUtf32(0x1F50B)
-        Descripcion = (f "Diagn~ostico ACPI de celdas qu~imicas: capacidad de dise~no, desgaste retenido mWh, ciclos de carga y generaci~on de reporte HTML.")
+        Descripcion = (f "Auditor~ia unificada de hardware: identidad DMI/BIOS/TPM, CPU, RAM, GPU/VRAM, sensores, salud SMART de discos y desgaste real de bater~ia.")
         RequiereAdmin = $false
     },
     [PSCustomObject]@{
@@ -707,13 +685,13 @@ $tools = @(
     },
     [PSCustomObject]@{
         Id          = "suministros"
-        Nombre      = (f "Auditor~ia de Suministros")
+        Nombre      = (f "Suministros, Winget y Runtimes")
         Archivo     = "AuditoriaSuministros_LaPlaga.ps1"
         Categoria   = "Diagnostico"
-        CatNombre   = "LIC"
+        CatNombre   = "APPS"
         ColorTema   = "#f59e0b"
         Icono       = [char]::ConvertFromUtf32(0x1F4CB)
-        Descripcion = (f "Inspecci~on de licencias de Windows/Office, conflicto de drivers en bus PnP, instalaci~on aut~onoma de Winget sin Store, Visual C++, DirectX 9 y software esencial.")
+        Descripcion = (f "Auditor~ia completa + instalaci~on aut~onoma de Winget sin Store, Visual C++ x64/x86, DirectX 9, packs Oficina/Gaming y apps esenciales.")
         RequiereAdmin = $false
     },
     [PSCustomObject]@{
@@ -739,36 +717,14 @@ $tools = @(
         RequiereAdmin = $false
     },
     [PSCustomObject]@{
-        Id          = "smart"
-        Nombre      = (f "Sem~aforo SMART de Discos")
-        Archivo     = "SemaforoDiscos_LaPlaga.ps1"
-        Categoria   = "Diagnostico"
-        CatNombre   = "DISK"
-        ColorTema   = "#eab308"
-        Icono       = [char]::ConvertFromUtf32(0x1F4BE)
-        Descripcion = (f "Auditor~ia forense SMART pre-formateo en SSDs, NVMe y HDDs: detecta sectores da~nados y predice fallos f~isicos para evitar trabajar en vano.")
-        RequiereAdmin = $false
-    },
-    [PSCustomObject]@{
         Id          = "licencia_oem"
-        Nombre      = (f "B~oveda de Licencia OEM/BIOS")
+        Nombre      = (f "Licencias OEM y Activador MAS")
         Archivo     = "ExtractorLicenciaOEM_LaPlaga.ps1"
         Categoria   = "Diagnostico"
         CatNombre   = "KEY"
         ColorTema   = "#38bdf8"
         Icono       = [char]::ConvertFromUtf32(0x1F511)
-        Descripcion = (f "Interrogatorio de tablas MSDM en UEFI/BIOS: extrae la clave genuina original de f~abrica y permite activar Windows leg~itimamente con 1 clic.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "auditor_red"
-        Nombre      = (f "Auditor de Conexiones Activas")
-        Archivo     = "AuditorConexiones_LaPlaga.ps1"
-        Categoria   = "Diagnostico"
-        CatNombre   = "NET"
-        ColorTema   = "#00f0ff"
-        Icono       = [char]::ConvertFromUtf32(0x1F310)
-        Descripcion = (f "Vigilancia forense de puertos TCP/UDP abiertos y sockets activos con resoluci~on inmediata de PID ejecutable para detectar spyware en vivo.")
+        Descripcion = (f "Extrae claves OEM de UEFI/BIOS (MSDM), audita estado de activaci~on, exporta certificado e incluye lanzador directo de Activador Universal MAS.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -783,7 +739,7 @@ $tools = @(
         RequiereAdmin = $false
     },
 
-    # --- CIRUGIA DEL KERNEL (REPARACION) (10) ---
+    # --- CIRUGIA DEL KERNEL (REPARACION) (7) ---
     [PSCustomObject]@{
         Id          = "sanacion"
         Nombre      = (f "Sanaci~on de Windows")
@@ -797,13 +753,13 @@ $tools = @(
     },
     [PSCustomObject]@{
         Id          = "redes"
-        Nombre      = (f "Purificador de Red TCP/IP")
+        Nombre      = (f "Centro Forense y Reparaci~on Red")
         Archivo     = "RepararConexion_LaPlaga.ps1"
         Categoria   = "Reparacion"
         CatNombre   = "NET"
         ColorTema   = "#06b6d4"
         Icono       = [char]::ConvertFromUtf32(0x1F504)
-        Descripcion = (f "Purificaci~on de la pila TCP/IP: reseteo de Winsock, liberaci~on y renovaci~on DHCP, depuraci~on de tablas ARP/NetBIOS y flush DNS.")
+        Descripcion = (f "Suite integral de red: reseteo Winsock/TCP-IP/DHCP, conmutador DNS (AdGuard/Cloudflare/Google), purificador de archivo Hosts y auditor TCP.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -830,57 +786,24 @@ $tools = @(
     },
     [PSCustomObject]@{
         Id          = "taskbar"
-        Nombre      = (f "Reparar Barra y Men~u Inicio")
+        Nombre      = (f "Interfaz, Store y Men~u Cl~asico")
         Archivo     = "RepararBarraTareas_LaPlaga.ps1"
         Categoria   = "Reparacion"
         CatNombre   = "SHELL"
         ColorTema   = "#38bdf8"
         Icono       = [char]::ConvertFromUtf32(0x1F5A5)
-        Descripcion = (f "Cirug~ia al Explorer y ShellExperienceHost: re-registro AppX del Shell, purga de cach~e de iconos/thumbnails y reinicio limpio.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "dns_gaming"
-        Nombre      = (f "DNS Gaming Ultra-R~apidas")
-        Archivo     = "ConmutadorDNS_LaPlaga.ps1"
-        Categoria   = "Reparacion"
-        CatNombre   = "DNS"
-        ColorTema   = "#10b981"
-        Icono       = [char]::ConvertFromUtf32(0x1F680)
-        Descripcion = (f "Conmutaci~on instant~anea a resolver Cloudflare (1.1.1.1) y Google (8.8.8.8) con soporte IPv6 para m~inima latencia y bypass de bloqueos ISP.")
+        Descripcion = (f "Repara Barra de Tareas/Explorer, sanea Microsoft Store (wsreset + AppX) y alterna el Men~u Contextual Cl~asico de Windows 11 en un solo lugar.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
         Id          = "reparar_update"
-        Nombre      = (f "Reparar Windows Update")
+        Nombre      = (f "Gestor Maestro Windows Update")
         Archivo     = "RepararWindowsUpdate_LaPlaga.ps1"
         Categoria   = "Reparacion"
         CatNombre   = "UPD"
         ColorTema   = "#f59e0b"
         Icono       = [char]::ConvertFromUtf32(0x1F504)
-        Descripcion = (f "Restablece servicios wuauserv, bits y cryptsvc, purga catalogo Catroot2 y SoftwareDistribution corruptos para destrabar descargas.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "reparar_tienda"
-        Nombre      = (f "Reparar Tienda Windows & AppX")
-        Archivo     = "RepararTiendaAppX_LaPlaga.ps1"
-        Categoria   = "Reparacion"
-        CatNombre   = "APPX"
-        ColorTema   = "#38bdf8"
-        Icono       = [char]::ConvertFromUtf32(0x1F6D2)
-        Descripcion = (f "Sanaci~on de Microsoft Store y paquetes AppX: ejecuci~on de wsreset, re-registro de paquetes del sistema y reactivaci~on de servicios ClipSVC.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "congelar_update"
-        Nombre      = (f "Congelador Windows Update")
-        Archivo     = "CongeladorWindowsUpdate_LaPlaga.ps1"
-        Categoria   = "Reparacion"
-        CatNombre   = "UPD"
-        ColorTema   = "#00f0ff"
-        Icono       = [char]::ConvertFromUtf32(0x2744)
-        Descripcion = (f "Control de actualizaciones: pausa Windows Update hasta el a~no 2050 mediante pol~iticas locales o reactiva el flujo con 1 solo clic.")
+        Descripcion = (f "Repara servicios y catalogos corruptos de Windows Update o permite congelar y reactivar actualizaciones del sistema desde un solo men~u.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -895,38 +818,16 @@ $tools = @(
         RequiereAdmin = $true
     },
 
-    # --- EXORCISMO & RESPALDO (LIMPIEZA) (8) ---
+    # --- EXORCISMO & RESPALDO (LIMPIEZA) (4) ---
     [PSCustomObject]@{
         Id          = "limpieza_pc"
-        Nombre      = (f "Purga Profunda de Basura")
+        Nombre      = (f "Limpieza, Hibernaci~on y Bloat")
         Archivo     = "LimpiarPC_LaPlaga.ps1"
         Categoria   = "Limpieza"
         CatNombre   = "PURGE"
         ColorTema   = "#10b981"
         Icono       = [char]::ConvertFromUtf32(0x1F9F9)
-        Descripcion = (f "Exorcismo de gigabytes: limpia Temp, Prefetch, SoftwareDistribution, cach~e DirectX, volcados de error y libera espacio masivo.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "hibernacion"
-        Nombre      = (f "Liberador de Hibernaci~on")
-        Archivo     = "LiberadorHibernacion_LaPlaga.ps1"
-        Categoria   = "Limpieza"
-        CatNombre   = "VSS"
-        ColorTema   = "#10b981"
-        Icono       = [char]::ConvertFromUtf32(0x1F4BE)
-        Descripcion = (f "Elimina hiberfil.sys y recupera de 16 GB a 32 GB inmediatos en C:, anulando corrupciones de kernel causadas por el Inicio R~apido.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "purificador_hosts"
-        Nombre      = (f "Purificador de Hosts")
-        Archivo     = "PurificadorHosts_LaPlaga.ps1"
-        Categoria   = "Limpieza"
-        CatNombre   = "HOSTS"
-        ColorTema   = "#00f0ff"
-        Icono       = [char]::ConvertFromUtf32(0x1F6E1)
-        Descripcion = (f "Saneamiento de enrutamiento DNS local: detecta redirecciones maliciosas, restaura el hosts limpio oficial e inyecta escudo anti-telemetr~ia.")
+        Descripcion = (f "Purga profunda de temporales/cach~es, liberador de hiberfil.sys (8-32 GB), eliminaci~on de bloatware UWP y exorcismo seguro de OneDrive.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -942,24 +843,13 @@ $tools = @(
     },
     [PSCustomObject]@{
         Id          = "espejo_drivers"
-        Nombre      = (f "Auditor e Invocador de Drivers")
+        Nombre      = (f "Drivers WHQL y Respaldo DISM")
         Archivo     = "InvocadorDrivers_LaPlaga.ps1"
         Categoria   = "Diagnostico"
         CatNombre   = "DRIVERS"
         ColorTema   = "#f59e0b"
         Icono       = [char]::ConvertFromUtf32(0x1F4E6)
-        Descripcion = (f "Diagn~ostico del bus PnP, detecci~on de adaptadores gen~ericos, b~usqueda WHQL en Microsoft Catalog e inyecci~on de paquetes INF.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "purga_onedrive"
-        Nombre      = (f "Exorcismo de OneDrive")
-        Archivo     = "Purgar_OneDrive_LaPlaga.ps1"
-        Categoria   = "Limpieza"
-        CatNombre   = "SYNC"
-        ColorTema   = "#ef4444"
-        Icono       = [char]::ConvertFromUtf32(0x2601)
-        Descripcion = (f "Desvinculaci~on, detenci~on y erradicaci~on total de OneDrive, restaurando las carpetas de usuario al perfil local sin sincronizaciones molestas.")
+        Descripcion = (f "Diagn~ostico PnP, b~usqueda WHQL en Microsoft Catalog, inyecci~on de paquetes INF, gesti~on GPU y exportaci~on OEM completa v~ia DISM.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -973,39 +863,17 @@ $tools = @(
         Descripcion = (f "Organizador y depurador inteligente: clasifica instaladores viejos, duplicados y temporales acumulados en Descargas que saturan el disco.")
         RequiereAdmin = $false
     },
-    [PSCustomObject]@{
-        Id          = "desbloqueador_archivos"
-        Nombre      = (f "Desbloqueador de Archivos")
-        Archivo     = "DesbloqueadorArchivos_LaPlaga.ps1"
-        Categoria   = "Limpieza"
-        CatNombre   = "LOCK"
-        ColorTema   = "#f97316"
-        Icono       = [char]::ConvertFromUtf32(0x1F513)
-        Descripcion = (f "Identifica qu~e proceso tiene trabado un archivo o carpeta impidiendo su borrado, forzando la liberaci~on del handle al instante.")
-        RequiereAdmin = $true
-    },
 
-    # --- PURGA & SOFTWARE (HERRAMIENTAS) (10) ---
+    # --- PURGA & SOFTWARE (HERRAMIENTAS) (7) ---
     [PSCustomObject]@{
         Id          = "desinfectante"
-        Nombre      = (f "Purga de Virus Profunda")
+        Nombre      = (f "Desinfecci~on, USB y Desbloqueo")
         Archivo     = "PurgaVirusProfunda_LaPlaga.ps1"
         Categoria   = "Herramientas"
         CatNombre   = "ANTIV"
         ColorTema   = "#ef4444"
         Icono       = [char]::ConvertFromUtf32(0x1F6E1)
-        Descripcion = (f "Rastreo de persistencias no autorizadas en el registro de inicio, erradicaci~on de nidos temporales, actualizaci~on y escaneo Defender.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "exorcismo_usb"
-        Nombre      = (f "Exorcismo de Memorias USB")
-        Archivo     = "ExorcismoUSB_LaPlaga.ps1"
-        Categoria   = "Herramientas"
-        CatNombre   = "USB"
-        ColorTema   = "#22c55e"
-        Icono       = [char]::ConvertFromUtf32(0x1F50C)
-        Descripcion = (f "Revelador de carpetas ocultas por virus de acceso directo (.lnk), elimina ejecutables maliciosos y desinfecta memorias pendrive.")
+        Descripcion = (f "Suite de seguridad: purga de persistencias/malware + Defender QuickScan, exorcismo de memorias USB (.lnk) y desbloqueador de archivos en uso.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -1017,17 +885,6 @@ $tools = @(
         ColorTema   = "#f97316"
         Icono       = [char]::ConvertFromUtf32(0x1F5D1)
         Descripcion = (f "Erradicaci~on definitiva de Microsoft Office: desinstalaci~on ClickToRun, remoci~on de licencias KMS/Retail residuales, credenciales y tareas.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "mas_activador"
-        Nombre      = (f "Activador Universal MAS")
-        Archivo     = "InvocadorMAS_LaPlaga.ps1"
-        Categoria   = "Herramientas"
-        CatNombre   = "LIC"
-        ColorTema   = "#22c55e"
-        Icono       = [char]::ConvertFromUtf32(0x1F511)
-        Descripcion = (f "Portal oficial de validaci~on y licenciamiento permanente de Windows y Office v~ia Microsoft Activation Scripts (HWID / KMS38 / Ohook).")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -1051,39 +908,6 @@ $tools = @(
         Icono       = [char]::ConvertFromUtf32(0x1F510)
         Descripcion = (f "Quita claves locales, configura AutoLogon sin contrase~na, resetea PIN / Windows Hello, activa el Administrador ra~iz (SID 500) o crea accesos.")
         RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "winget_pack"
-        Nombre      = (f "Instalador B~asicos Post-Format")
-        Archivo     = "InstaladorEsencial_LaPlaga.ps1"
-        Categoria   = "Herramientas"
-        CatNombre   = "APPS"
-        ColorTema   = "#00f0ff"
-        Icono       = [char]::ConvertFromUtf32(0x1F4E5)
-        Descripcion = (f "Instalaci~on masiva silenciosa de Chrome, 7-Zip, VLC, Adobe Reader, AnyDesk, WhatsApp y Runtimes en un clic v~ia Winget sin publicidad.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "debloat"
-        Nombre      = (f "Debloat Windows 10/11")
-        Archivo     = "PurgaBloatware_LaPlaga.ps1"
-        Categoria   = "Herramientas"
-        CatNombre   = "DEBLOAT"
-        ColorTema   = "#ec4899"
-        Icono       = [char]::ConvertFromUtf32(0x1F5D1)
-        Descripcion = (f "Erradicaci~on de Candy Crush, TikTok, Disney y apps preinstaladas, desactivaci~on de telemetr~ia DiagTrack y anulaci~on de Bing en el Men~u Inicio.")
-        RequiereAdmin = $true
-    },
-    [PSCustomObject]@{
-        Id          = "menu_clasico"
-        Nombre      = (f "Men~u Contextual Cl~asico Win11")
-        Archivo     = "MenuContextualClasico_LaPlaga.ps1"
-        Categoria   = "Herramientas"
-        CatNombre   = "WIN11"
-        ColorTema   = "#38bdf8"
-        Icono       = [char]::ConvertFromUtf32(0x1F5B1)
-        Descripcion = (f "Erradica Mostrar m~as opciones de Windows 11 y devuelve el men~u cl~asico de Windows 10 con 1 clic sin necesidad de reiniciar el equipo.")
-        RequiereAdmin = $false
     },
     [PSCustomObject]@{
         Id          = "god_mode"
@@ -1434,7 +1258,7 @@ function global:New-WpfVectorIcon {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.2.3 PRO // KERNEL ORCHESTRATOR" 
+        Title="SOFTTECH SOVEREIGN v4.3.0 PRO // KERNEL ORCHESTRATOR" 
         Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
         WindowStyle="None" ResizeMode="CanResize"
@@ -1633,7 +1457,7 @@ $xaml = @'
                         </Canvas>
                     </Border>
                     <TextBlock Name="TxtAppTitle" Text="SoftTech Sovereign" Foreground="#DEE4DE" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock Name="TxtAppVersion" Text="v4.2.3 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Name="TxtAppVersion" Text="v4.3.0 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
                     <Border Name="BorderUac" Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
                         <TextBlock Name="TxtUacBadge" Text="ROOT ADMIN" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                     </Border>
@@ -1812,7 +1636,7 @@ $xaml = @'
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (44)" Margin="0,0,3,0"/>
+                            <Button Grid.Column="0" Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (28)" Margin="0,0,3,0"/>
                             <Button Grid.Column="1" Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="Favoritos" Margin="1,0,3,0"/>
                             <Button Grid.Column="2" Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Cola" Margin="1,0,3,0"/>
                             <Button Grid.Column="3" Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes" Margin="1,0,0,0"/>
@@ -1839,7 +1663,7 @@ $xaml = @'
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="44 modulos visibles" Foreground="#87948B" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Name="TxtContadorSidebar" Text="28 modulos visibles" Foreground="#87948B" FontSize="10" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="Doble clic: ejecutar" Foreground="#87948B" FontSize="10" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
@@ -2675,7 +2499,7 @@ $btnToggleMiniHud.Add_Click({
         if ($btnCatLimp) { $btnCatLimp.Content = "Limp" }
         if ($btnCatHerr) { $btnCatHerr.Content = "Soft" }
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech HUD" }
-        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2.3" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.0" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT" } else { "USER" } }
         if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar herramienta... (Ctrl+F)" }
         if ($iconHud) {
@@ -2700,7 +2524,7 @@ $btnToggleMiniHud.Add_Click({
         if ($btnCatLimp) { $btnCatLimp.Content = "Limpieza" }
         if ($btnCatHerr) { $btnCatHerr.Content = "Software" }
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech Sovereign" }
-        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2.3 Pro" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.0 Pro" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT ADMIN" } else { "USER LIMITADO" } }
         if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar edicto... (Ctrl+F)" }
         if ($iconHud) {
@@ -3021,15 +2845,15 @@ function Load-Preset ($edictIds) {
 }
 
 $btnPresetExpres.Add_Click({
-    Load-Preset @("blindaje", "limpieza_pc", "dns_gaming")
+    Load-Preset @("blindaje", "limpieza_pc", "redes")
 })
 
 $btnPresetForense.Add_Click({
-    Load-Preset @("blindaje", "smart", "exorcismo_usb", "desinfectante", "sanacion", "informe")
+    Load-Preset @("blindaje", "oraculo", "desinfectante", "sanacion", "informe")
 })
 
 $btnPresetGamer.Add_Click({
-    Load-Preset @("rendimiento", "debloat", "menu_clasico", "hibernacion")
+    Load-Preset @("rendimiento", "limpieza_pc", "taskbar")
 })
 
 # Guardar Preset Personalizado
@@ -3618,44 +3442,50 @@ foreach ($item in $tools) {
 
 # 11. Filtrado Reactivo de Visibilidad (Sin re-instanciar controles)
 $script:KwAlias = @{
-    "lento"       = @("limpieza_pc", "rendimiento", "debloat", "hibernacion", "purga_descargas")
-    "lag"         = @("rendimiento", "dns_gaming", "limpieza_pc")
-    "bsod"        = @("bsod", "sanacion", "smart", "stress")
+    "lento"       = @("limpieza_pc", "rendimiento", "purga_descargas")
+    "lag"         = @("rendimiento", "redes", "limpieza_pc")
+    "bsod"        = @("bsod", "sanacion", "oraculo", "stress")
     "azul"        = @("bsod", "sanacion")
     "pantallazo"  = @("bsod", "sanacion")
-    "wifi"        = @("wifi", "redes", "dns_gaming")
-    "internet"    = @("redes", "dns_gaming", "purificador_hosts")
-    "red"         = @("redes", "wifi", "dns_gaming", "auditor_red")
+    "wifi"        = @("wifi", "redes")
+    "internet"    = @("redes", "wifi")
+    "red"         = @("redes", "wifi")
+    "dns"         = @("redes")
+    "hosts"       = @("redes")
     "impresora"   = @("reparar_spooler")
     "spooler"     = @("reparar_spooler")
     "imprimir"    = @("reparar_spooler")
-    "virus"       = @("desinfectante", "exorcismo_usb", "purificador_hosts")
-    "malware"     = @("desinfectante", "exorcismo_usb")
-    "usb"         = @("exorcismo_usb", "desbloqueador_archivos")
-    "office"      = @("desinstalador_office", "desbloqueador_archivos")
+    "virus"       = @("desinfectante", "redes")
+    "malware"     = @("desinfectante")
+    "usb"         = @("desinfectante")
+    "office"      = @("desinstalador_office", "desinfectante")
     "word"        = @("desinstalador_office")
     "excel"       = @("desinstalador_office")
-    "calor"       = @("stress", "suministros")
-    "temperatura" = @("stress", "suministros")
+    "calor"       = @("stress", "suministros", "oraculo")
+    "temperatura" = @("stress", "oraculo")
     "ventilador"  = @("stress")
     "driver"      = @("oraculo", "espejo_drivers", "probador_perifericos")
     "controlador" = @("oraculo", "espejo_drivers", "probador_perifericos")
-    "disco"       = @("smart", "limpieza_pc", "hibernacion", "purga_descargas")
-    "smart"       = @("smart")
-    "espacio"     = @("limpieza_pc", "hibernacion", "purga_descargas", "purga_onedrive")
-    "tienda"      = @("reparar_tienda", "debloat")
-    "store"       = @("reparar_tienda")
-    "update"      = @("reparar_update", "congelar_update", "actualizador")
-    "actualizar"  = @("reparar_update", "congelar_update", "actualizador")
-    "barra"       = @("taskbar", "menu_clasico")
+    "disco"       = @("oraculo", "limpieza_pc", "purga_descargas")
+    "smart"       = @("oraculo")
+    "espacio"     = @("limpieza_pc", "purga_descargas")
+    "onedrive"    = @("limpieza_pc")
+    "bloatware"   = @("limpieza_pc")
+    "tienda"      = @("taskbar")
+    "store"       = @("taskbar")
+    "update"      = @("reparar_update", "actualizador")
+    "actualizar"  = @("reparar_update", "actualizador")
+    "barra"       = @("taskbar")
     "tareas"      = @("taskbar")
-    "licencia"    = @("licencia_oem", "mas_activador", "suministros")
-    "key"         = @("licencia_oem", "mas_activador")
-    "activar"     = @("licencia_oem", "mas_activador")
-    "bateria"     = @("bateria", "suministros")
-    "bios"        = @("uefi", "dmi", "licencia_oem")
+    "licencia"    = @("licencia_oem", "suministros")
+    "key"         = @("licencia_oem")
+    "activar"     = @("licencia_oem")
+    "bateria"     = @("oraculo", "suministros")
+    "bios"        = @("uefi", "oraculo", "licencia_oem")
     "backup"      = @("copia_rescate", "blindaje", "espejo_drivers")
     "restaurar"   = @("blindaje", "copia_rescate")
+    "winget"      = @("suministros")
+    "directx"     = @("suministros")
 }
 
 $script:RenderLista = {

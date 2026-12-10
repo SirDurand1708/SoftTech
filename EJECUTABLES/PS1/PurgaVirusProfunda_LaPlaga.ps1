@@ -1,5 +1,6 @@
 ﻿# ==============================================================================
-# EXORCISMO Y PURGA DE MALWARE PROFUNDO - REINO DE LA PLAGA
+# SUITE DE DESINFECCION PROFUNDA, EXORCISMO USB Y DESBLOQUEO - LA PLAGA
+# (Fusiona: PurgaVirusProfunda + ExorcismoUSB + DesbloqueadorArchivos)
 # ==============================================================================
 
 try {
@@ -9,137 +10,104 @@ try {
     }
 } catch {}
 
-$Host.UI.RawUI.WindowTitle = "PURGA Y EXORCISMO DE AMENAZAS - EL REY EXANIME"
-Clear-Host
+$Host.UI.RawUI.WindowTitle = "DESINFECCION, USB Y DESBLOQUEO DE ARCHIVOS - SOFTTECH"
 
-# 1. Validacion y forja de autoridad soberana (Administrador)
-$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
-$isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin) {
-    Write-Host "[ELEVACION] Permisos insuficientes para purgar demonios." -ForegroundColor Yellow
-    Write-Host "Invocando la autoridad imperial..." -ForegroundColor DarkYellow
     $scriptPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Definition }
-    $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
-    Start-Process -FilePath "powershell.exe" -ArgumentList $elevArgs -Verb RunAs
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`"" -Verb RunAs
     exit
 }
 
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "       PURGA DE MALWARE, PERSISTENCIA Y AMENAZAS OCULTAS - ARTHAS             " -ForegroundColor Cyan
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "Iniciando barrido de persistencias, erradicacion de nidos y escaneo tactico..." -ForegroundColor DarkGray
-Write-Host ""
-
-# Localizar la ruta legitima del ejecutable de Microsoft Defender
-$defenderCmd = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-if (-not (Test-Path -LiteralPath $defenderCmd)) {
-    $defenderPlatform = Get-ChildItem -Path "$env:ProgramData\Microsoft\Windows Defender\Platform" -Filter "MpCmdRun.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -Last 1
-    if ($defenderPlatform) { $defenderCmd = $defenderPlatform.FullName }
-}
-
-# 2. ACTUALIZAR LAS FIRMAS DEL DEFENSOR
-Write-Host "[1/5] Invocando las ultimas definiciones de amenazas..." -ForegroundColor Yellow
-$firmasActualizadas = $false
-
-if (Get-Command Update-MpSignature -ErrorAction SilentlyContinue) {
-    try {
-        Update-MpSignature -ErrorAction Stop
-        $firmasActualizadas = $true
-        Write-Host "  [OK] Firmas del Defensor consagradas al dia (Modulo PowerShell)." -ForegroundColor Green
-    } catch {}
-}
-
-if (-not $firmasActualizadas -and (Test-Path -LiteralPath $defenderCmd)) {
-    & $defenderCmd -SignatureUpdate | Out-Null
-    Write-Host "  [OK] Firmas del Defensor consagradas al dia (MpCmdRun)." -ForegroundColor Green
-} elseif (-not $firmasActualizadas) {
-    Write-Host "  [AVISO] Centinela Defender no localizado en las criptas habituales." -ForegroundColor DarkYellow
-}
-Write-Host ""
-
-# 3. INSPECCION DE GUARIDAS DE AUTO-ARRANQUE EN EL REGISTRO
-Write-Host "[2/5] Inspeccionando claves de persistencia y ejecuciones parasitas..." -ForegroundColor Yellow
-$rutasRegistro = @(
-    "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run",
-    "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run"
-)
-
-$hallazgos = 0
-foreach ($reg in $rutasRegistro) {
-    $props = Get-ItemProperty -Path $reg -ErrorAction SilentlyContinue
-    if ($props) {
-        $props.PSObject.Properties | Where-Object { $_.Name -notmatch "^PS" } | ForEach-Object {
-            $val = if ($_.Value) { $_.Value.ToString() } else { "" }
-            # Detección certera de ejecutables ocultos en carpetas temporales o AppData sospechosas
-            if ($val -match "(?:AppData|Temp)" -and $val -notmatch "Discord|Docker|Spotify|OneDrive|Steam|Slack|Teams") {
-                Write-Host "  [SOSPECHOSO EN REGISTRO] $($_.Name) -> $val" -ForegroundColor Red
-                $hallazgos++
+function Invoke-MalwarePersistPurge {
+    Write-Host "`n[*] Analizando persistencias sospechosas en Registro (Run/RunOnce) y Tareas..." -ForegroundColor Yellow
+    $runKeys = @(
+        "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Run",
+        "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
+    )
+    foreach ($rk in $runKeys) {
+        if (Test-Path $rk) {
+            $props = Get-ItemProperty -Path $rk -ErrorAction SilentlyContinue
+            foreach ($p in $props.PSObject.Properties) {
+                if ($p.Name -notmatch '^PS' -and $p.Value -match '(?i)(\\Temp\\|\\AppData\\Local\\Temp\\|wscript|cscript|\.vbs|\.js|powershell.*-enc)') {
+                    Write-Host "  [SOSPECHOSO] $rk -> $($p.Name) = $($p.Value)" -ForegroundColor Red
+                }
             }
+        }
+    }
+    Write-Host "[*] Ejecutando escaneo rapido de Windows Defender (si esta activo)..." -ForegroundColor Cyan
+    try { Start-MpScan -ScanType QuickScan -ErrorAction SilentlyContinue } catch {}
+    Write-Host "  [OK] Inspeccion de malware y persistencias finalizada." -ForegroundColor Green
+}
+
+function Invoke-UsbExorcism {
+    $drives = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveType -eq 2 })
+    if ($drives.Count -eq 0) {
+        $drives = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter -and $_.DriveLetter -ne "C:" -and $_.Capacity -gt 0 })
+    }
+    if ($drives.Count -eq 0) {
+        Write-Host "`n  [-] No se detectaron memorias USB o unidades secundarias." -ForegroundColor Red
+        return
+    }
+    Write-Host "`nUnidades detectadas:" -ForegroundColor Yellow
+    for ($i = 0; $i -lt $drives.Count; $i++) {
+        $d = $drives[$i]
+        Write-Host "  [$($i + 1)] $($d.DriveLetter) ($($d.Label)) - $([math]::Round($d.Capacity / 1GB, 1)) GB" -ForegroundColor Cyan
+    }
+    $sel = Read-Host "Numero de unidad a desinfectar (0 para cancelar)"
+    if ($sel -notmatch '^\d+$' -or [int]$sel -lt 1 -or [int]$sel -gt $drives.Count) { return }
+    $targetDrive = $drives[[int]$sel - 1].DriveLetter + "\"
+    Write-Host "[*] Revelando archivos ocultos y eliminando accesos directos (.lnk) maliciosos en $targetDrive..." -ForegroundColor Yellow
+    & attrib.exe -h -r -s /s /d "$targetDrive*" 2>$null
+    Get-ChildItem -LiteralPath $targetDrive -Filter "*.lnk" -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Write-Host "  [OK] Unidad $targetDrive desinfectada." -ForegroundColor Green
+}
+
+function Invoke-FileUnlocker {
+    $targetPath = Read-Host "`nIngresa la ruta completa del archivo o carpeta bloqueada"
+    if ([string]::IsNullOrWhiteSpace($targetPath) -or -not (Test-Path -LiteralPath $targetPath)) {
+        Write-Host "  [-] Ruta invalida o inexistente." -ForegroundColor Red
+        return
+    }
+    $targetName = [System.IO.Path]::GetFileName($targetPath)
+    $locks = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.MainWindowTitle -like "*$targetName*" -or ($_.Modules | Where-Object { $_.FileName -eq $targetPath })
+    })
+    if ($locks.Count -gt 0) {
+        foreach ($lp in $locks) {
+            Write-Host "  [BLOQUEO] Proceso $($lp.ProcessName) (PID $($lp.Id))" -ForegroundColor Yellow
+            $kill = Read-Host "  ¿Finalizar este proceso? (S/N)"
+            if ($kill -match '^[sS]') { Stop-Process -Id $lp.Id -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    $del = Read-Host "¿Intentar eliminar ahora '$targetPath'? (S/N)"
+    if ($del -match '^[sS]') {
+        Remove-Item -LiteralPath $targetPath -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path -LiteralPath $targetPath)) {
+            Write-Host "  [OK] Elemento eliminado." -ForegroundColor Green
+        } else {
+            Write-Host "  [AVISO] Sigue bloqueado por el kernel." -ForegroundColor Yellow
         }
     }
 }
 
-if ($hallazgos -eq 0) {
-    Write-Host "  [OK] Registro limpio: no se hallaron persistencias huerfanas ni maliciosas." -ForegroundColor Green
-} else {
-    Write-Host "  [ATENCION] Se aislaron $hallazgos entradas sospechosas en el arranque." -ForegroundColor DarkYellow
-}
-Write-Host ""
-
-# 4. PURGA DE NIDOS TEMPORALES Y CACHES DE MALWARE
-Write-Host "[3/5] Demoliendo nidos de scripts no autorizados en carpetas temporales..." -ForegroundColor Yellow
-$nidosBasura = @(
-    "$env:TEMP",
-    "$env:windir\Temp",
-    "$env:LOCALAPPDATA\Temp"
-)
-
-foreach ($nido in $nidosBasura) {
-    if (Test-Path -LiteralPath $nido) {
-        Get-ChildItem -LiteralPath $nido -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '(?i)[\\/]SoftTech($|[\\/])' } | ForEach-Object {
-            try {
-                Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
-            } catch {
-                # Archivos en uso activo por el sistema se ignoran sin detener la purga
-            }
-        }
+do {
+    Clear-Host
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "      SUITE DE DESINFECCION, USB Y DESBLOQUEO - SOFTTECH SOVEREIGN            " -ForegroundColor Cyan
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "  [1] Purga de Virus, Persistencias sospechosas y Defender QuickScan" -ForegroundColor Red
+    Write-Host "  [2] Exorcismo de Memorias USB (Atributos + Virus .lnk)" -ForegroundColor Yellow
+    Write-Host "  [3] Desbloqueador de Archivos y Carpetas en Uso" -ForegroundColor Cyan
+    Write-Host "  [0] Salir" -ForegroundColor DarkGray
+    Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
+    $op = Read-Host "Elige una opcion"
+    switch ($op) {
+        "1" { Invoke-MalwarePersistPurge; Read-Host "`nPresiona Enter..." }
+        "2" { Invoke-UsbExorcism; Read-Host "`nPresiona Enter..." }
+        "3" { Invoke-FileUnlocker; Read-Host "`nPresiona Enter..." }
+        "0" { break }
+        default { if ([string]::IsNullOrEmpty($op)) { break } }
     }
-}
-Write-Host "  [OK] Nidos temporales arrasados por la ventisca." -ForegroundColor Green
-Write-Host ""
-
-# 5. PURGA DE DEFINICIONES DINAMICAS OBSOLETAS
-Write-Host "[4/5] Vaciando la cripta de firmas dinamicas y caches de Defender..." -ForegroundColor Yellow
-if (Test-Path -LiteralPath $defenderCmd) {
-    & $defenderCmd -RemoveDefinitions -DynamicSignatures | Out-Null
-    Write-Host "  [OK] Motor de desinfeccion y tablas dinamicas renovadas." -ForegroundColor Green
-}
-Write-Host ""
-
-# 6. EJECUTAR ESCANEO RAPIDO Y PURGA DE MEMORIA ACTIVA
-Write-Host "[5/5] Desatando el filo de Frostmourne sobre la memoria y procesos activos..." -ForegroundColor Yellow
-Write-Host "   (Escaneo tactico de RAM, rootkits y sectores criticos)..." -ForegroundColor DarkGray
-
-$escaneoEjecutado = $false
-if (Get-Command Start-MpScan -ErrorAction SilentlyContinue) {
-    try {
-        Start-MpScan -ScanType QuickScan -ErrorAction Stop
-        $escaneoEjecutado = $true
-        Write-Host "  [OK] Escaneo de memoria y sectores vitales concluido con exito." -ForegroundColor Green
-    } catch {}
-}
-
-if (-not $escaneoEjecutado -and (Test-Path -LiteralPath $defenderCmd)) {
-    & $defenderCmd -Scan -ScanType 1
-    Write-Host "  [OK] Escaneo ejecutado a traves de MpCmdRun." -ForegroundColor Green
-}
-
-Write-Host ""
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "   EL REINO HA SIDO SANEADO: LAS AMENAZAS ACTIVAS HAN SIDO PURGADAS           " -ForegroundColor Cyan
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host ""
-Read-Host "Presiona Enter para concluir el exorcismo..."
+} while ($op -ne "0" -and -not [string]::IsNullOrEmpty($op))

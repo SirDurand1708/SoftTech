@@ -13,7 +13,7 @@ $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - INSTALADOR DE SISTEMA"
 Clear-Host
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.2.3 // LA PLAGA           " -ForegroundColor Cyan
+Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.3.0 // LA PLAGA           " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Iniciando despliegue de instalacion permanente en el sistema operativo..." -ForegroundColor DarkGray
 Write-Host ""
@@ -30,15 +30,42 @@ if ($opcInst -eq "2") {
     try {
         [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
         try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]12288 } catch {}
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/SirDurand1708/SoftTech/releases/latest" -Headers @{ "User-Agent" = "SoftTech-Setup" } -TimeoutSec 8 -ErrorAction Stop
+        $rel = $null
+        $usedGh = $false
+        $ghToken = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { $null }
+        try {
+            $hdr = @{ "User-Agent" = "SoftTech-Setup" }
+            if ($ghToken) { $hdr["Authorization"] = "Bearer $ghToken" }
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/SirDurand1708/SoftTech/releases/latest" -Headers $hdr -TimeoutSec 8 -ErrorAction Stop
+        } catch {
+            $ghCmd = Get-Command gh.exe -ErrorAction SilentlyContinue
+            if ($ghCmd) {
+                $ghOut = & $ghCmd.Source api "repos/SirDurand1708/SoftTech/releases/latest" 2>$null
+                if ($LASTEXITCODE -eq 0 -and $ghOut) {
+                    $rel = $ghOut | ConvertFrom-Json
+                    $usedGh = $true
+                }
+            }
+            if (-not $rel) { throw }
+        }
         Write-Host "  -> Ultimo Release oficial : $($rel.tag_name) ($($rel.name))" -ForegroundColor Green
         $setupAsset = $rel.assets | Where-Object { $_.name -match "SoftTech_Setup.*\.exe$" } | Select-Object -First 1
         if ($setupAsset) {
             $dl = Read-Host "`nDeseas descargar el instalador mas reciente ($($setupAsset.name))? (S/N)"
             if ($dl -match "^[sSyY]") {
-                $dest = Join-Path ([Environment]::GetFolderPath("Desktop")) "SoftTech_Setup_Latest.exe"
+                $destDir = [Environment]::GetFolderPath("Desktop")
+                $dest = Join-Path $destDir "SoftTech_Setup_Latest.exe"
                 Write-Host "Descargando instalador en Escritorio: $dest..." -ForegroundColor Cyan
-                (New-Object System.Net.WebClient).DownloadFile($setupAsset.browser_download_url, $dest)
+                if ($usedGh) {
+                    $ghCmd = Get-Command gh.exe -ErrorAction Stop
+                    & $ghCmd.Source release download $rel.tag_name --repo "SirDurand1708/SoftTech" --pattern $setupAsset.name --dir $destDir --clobber
+                    $dlFile = Join-Path $destDir $setupAsset.name
+                    if (Test-Path -LiteralPath $dlFile) { Move-Item -LiteralPath $dlFile -Destination $dest -Force }
+                } else {
+                    $wc = New-Object System.Net.WebClient
+                    if ($ghToken) { $wc.Headers.Add("Authorization", "Bearer $ghToken") }
+                    $wc.DownloadFile($setupAsset.browser_download_url, $dest)
+                }
                 $sigSetup = Get-AuthenticodeSignature -FilePath $dest -ErrorAction SilentlyContinue
                 $validStates = @("Valid", "UnknownError")
                 $expectedThumb = "E13C760131EA3DE19F7182AF5582148ABCA3211E"
@@ -128,7 +155,7 @@ foreach ($f in $filesToCopy) {
 $srcEjs = Join-Path $sourceDir "EJECUTABLES"
 if (Test-Path -LiteralPath $srcEjs) {
     Copy-Item -Path $srcEjs -Destination $installDir -Recurse -Force
-    Write-Host "  [OK] Desplegada cripta de 44 herramientas en EJECUTABLES\PS1" -ForegroundColor Green
+    Write-Host "  [OK] Desplegada cripta de herramientas en EJECUTABLES\PS1" -ForegroundColor Green
 }
 
 # 4. Creacion de Accesos Directos (Start Menu y Escritorio)
@@ -177,8 +204,8 @@ try {
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
     $uninstCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstScript`""
     
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.2.3 [La Plaga Edition]" -Force
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.2.3" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.3.0 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.3.0" -Force
     Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
     Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
     Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force
@@ -191,7 +218,7 @@ try {
 }
 
 Write-Host "`n==============================================================================" -ForegroundColor Green
-Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.2.3          " -ForegroundColor Green
+Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.3.0          " -ForegroundColor Green
 Write-Host "==============================================================================" -ForegroundColor Green
 Write-Host "  Ubicacion: $installDir" -ForegroundColor White
 Write-Host "  Accesos  : Menu Inicio y Escritorio con icono oficial." -ForegroundColor White

@@ -307,6 +307,7 @@ while (-not $salir) {
     Write-Host "   [4] Gestionar Driver Grafico Dedicado (NVIDIA / AMD / Intel)" -ForegroundColor Yellow
     Write-Host "   [5] Investigar Hardware ID en la Web (Para dispositivos desconocidos)" -ForegroundColor White
     Write-Host "   [6] Abrir Administrador de Dispositivos de Windows (devmgmt.msc)" -ForegroundColor DarkCyan
+    Write-Host "   [7] Exportar Respaldo Completo de Drivers OEM (DISM al Escritorio)" -ForegroundColor Magenta
     Write-Host "   [0] Salir" -ForegroundColor DarkGray
 
     $opcion = Read-Host "`n Ingrese el numero de la opcion deseada"
@@ -361,6 +362,18 @@ while (-not $salir) {
         }
         "6" {
             Start-Process "devmgmt.msc"
+        }
+        "7" {
+            $destDir = Join-Path ([Environment]::GetFolderPath("Desktop")) "SoftTech_Drivers_Backup_$(Get-Date -Format 'yyyyMMdd_HHmm')"
+            if (-not (Test-Path -LiteralPath $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
+            Write-Host "`n [*] Exportando controladores de terceros OEM via DISM en: $destDir..." -ForegroundColor Cyan
+            & dism.exe /online /export-driver /destination:"$destDir"
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host " [OK] Respaldo de Drivers OEM completado en Escritorio." -ForegroundColor Green
+            } else {
+                Write-Host " [AVISO] DISM retorno codigo $LASTEXITCODE." -ForegroundColor Yellow
+            }
+            Read-Host "Presiona Enter para continuar..."
         }
         "0" {
             $salir = $true

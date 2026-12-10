@@ -515,6 +515,28 @@ else {
 }
 
 Write-Host ""
+if ($pingWeb) {
+    Write-Host "------------------------------------------------------------------------------" -ForegroundColor DarkGray
+    Write-Host "OPCIONES ADICIONALES DE SOFTWARE ESENCIAL (WINGET):" -ForegroundColor Yellow
+    Write-Host "  [A] Pack Oficina/Hogar (Chrome + 7-Zip + VLC + SumatraPDF + AnyDesk)" -ForegroundColor Green
+    Write-Host "  [B] Pack Gaming/Stream (Chrome + 7-Zip + Discord + Visual C++ x64/x86 + DirectX 9)" -ForegroundColor Cyan
+    Write-Host "  [Enter] Finalizar y salir" -ForegroundColor DarkGray
+    $packChoice = Read-Host "Selecciona un pack adicional o presiona Enter para salir"
+    if ($packChoice -match "^[aAbB]$") {
+        if (-not $wingetPath) { $wingetPath = Install-WingetWithoutStore }
+        $packIds = if ($packChoice -match "^[aA]$") {
+            @("Google.Chrome", "7zip.7zip", "VideoLAN.VLC", "SumatraPDF.SumatraPDF", "AnyDeskSoftwareGmbH.AnyDesk")
+        } else {
+            @("Google.Chrome", "7zip.7zip", "Discord.Discord", "Microsoft.VCRedist.2015+.x64", "Microsoft.VCRedist.2015+.x86", "Microsoft.DirectX")
+        }
+        if ($wingetPath) {
+            foreach ($pid in $packIds) {
+                Write-Host "  -> Instalando $pid..." -ForegroundColor Cyan
+                & $wingetPath install --id $pid -e --silent --accept-package-agreements --accept-source-agreements
+            }
+        }
+    }
+}
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "     EL JUICIO DE LA PLAGA HA CONCLUIDO. ARRODILLATE.                         " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan

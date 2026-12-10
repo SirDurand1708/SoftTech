@@ -20,7 +20,7 @@ try {
     }
 } catch {}
 
-$currentVersion = "v4.2.3"
+$currentVersion = "v4.3.0"
 $repoOwner = "SirDurand1708"
 $repoName = "SoftTech"
 $apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases/latest"
@@ -40,20 +40,40 @@ Write-Host " [*] Versión local en ejecución: $currentVersion" -ForegroundColor
 Write-Host " [*] Conectando con los servidores de GitHub..." -ForegroundColor Cyan
 
 $release = $null
+$script:UseGhCli = $false
+$ghToken = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { $null }
+
 try {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
     try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]12288 } catch {}
     $headers = @{ "User-Agent" = "SoftTech-Sovereign-Updater" }
+    if ($ghToken) { $headers["Authorization"] = "Bearer $ghToken" }
     $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 10 -ErrorAction Stop
 } catch {
-    Write-Host ""
-    Write-Host " [-] Advertencia de Conexión: No se pudo consultar la API de GitHub." -ForegroundColor Red
-    Write-Host "     Detalle: $($_.Exception.Message)" -ForegroundColor DarkYellow
-    Write-Host "     Comprueba tu acceso a Internet o visita: https://github.com/$repoOwner/$repoName/releases" -ForegroundColor Gray
-    Write-Host ""
-    Write-Host " Presiona cualquier tecla para continuar..." -ForegroundColor DarkGray
-    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
-    exit
+    $apiErr = $_.Exception.Message
+    $ghCmd = Get-Command gh.exe -ErrorAction SilentlyContinue
+    if ($ghCmd) {
+        try {
+            $ghJson = & $ghCmd.Source api "repos/$repoOwner/$repoName/releases/latest" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $ghJson) {
+                $release = $ghJson | ConvertFrom-Json
+                $script:UseGhCli = $true
+            }
+        } catch {}
+    }
+    if (-not $release) {
+        Write-Host ""
+        Write-Host " [-] Advertencia de Conexión: No se pudo consultar el release en GitHub." -ForegroundColor Red
+        Write-Host "     Detalle API: $apiErr" -ForegroundColor DarkYellow
+        if ($apiErr -match "403|404") {
+            Write-Host "     NOTA: Si el repositorio '$repoOwner/$repoName' es PRIVADO, GitHub devuelve 403/404 sin autenticacion." -ForegroundColor Yellow
+            Write-Host "     Solucion: Haz el repositorio publico en GitHub o inicia sesion en este equipo con 'gh auth login'." -ForegroundColor Cyan
+        }
+        Write-Host "     URL Releases: https://github.com/$repoOwner/$repoName/releases" -ForegroundColor Gray
+        Write-Host ""
+        Read-Host " Presiona Enter para continuar..."
+        exit
+    }
 }
 
 $latestTag = if ($release.tag_name) { $release.tag_name.Trim() } else { "v4.1.0" }
@@ -121,9 +141,18 @@ function Download-Asset {
     Write-Host "     Destino: $destPath" -ForegroundColor DarkGray
     
     try {
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add("User-Agent", "SoftTech-Downloader")
-        $wc.DownloadFile($Url, $destPath)
+        if ($script:UseGhCli) {
+            $ghCmd = Get-Command gh.exe -ErrorAction Stop
+            & $ghCmd.Source release download $latestTag --repo "$repoOwner/$repoName" --pattern $FileName --dir $downloadsFolder --clobber
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $destPath)) {
+                throw "gh release download retorno codigo $LASTEXITCODE."
+            }
+        } else {
+            $wc = New-Object System.Net.WebClient
+            $wc.Headers.Add("User-Agent", "SoftTech-Downloader")
+            if ($ghToken) { $wc.Headers.Add("Authorization", "Bearer $ghToken") }
+            $wc.DownloadFile($Url, $destPath)
+        }
         
         $sizeMB = [math]::Round((Get-Item $destPath).Length / 1MB, 2)
         Write-Host "`n [OK] Descarga completada con éxito ($sizeMB MB)." -ForegroundColor Green

@@ -94,9 +94,10 @@ do {
     Write-Host "  [2] ⚡ Inyectar y Activar Clave OEM de BIOS en Windows (1-Clic)" -ForegroundColor Green
     Write-Host "  [3] 📋 Exportar Certificado de Licencia a Archivo de Texto" -ForegroundColor Cyan
     Write-Host "  [4] 📜 Diagnóstico Oficial de Licencia (slmgr /xpr & /dli)" -ForegroundColor Magenta
+    Write-Host "  [5] ⚡ Lanzar Activador Universal MAS (Windows / Office HWID/KMS38)" -ForegroundColor Cyan
     Write-Host "  [0] 🚪 Regresar a la Consola Principal" -ForegroundColor Gray
     Write-Host ""
-    $opcion = Read-Host "  Selecciona un edicto [0-4]"
+    $opcion = Read-Host "  Selecciona un edicto [0-5]"
 
     switch ($opcion) {
         "1" {
@@ -205,5 +206,16 @@ do {
             Write-Host ""
             Pause
         }
+
+        "5" {
+            Mostrar-Banner
+            Write-Host "  [*] Estableciendo canal TLS 1.2+ hacia get.activated.win / massgrave.dev..." -ForegroundColor Cyan
+            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+            try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]12288 } catch {}
+            $cmdPayload = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; try { & ([ScriptBlock]::Create((irm https://get.activated.win))) } catch { & ([ScriptBlock]::Create((irm https://massgrave.dev/get))) }"
+            $psExe = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+            $pMas = Start-Process -FilePath $psExe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmdPayload`"" -PassThru -ErrorAction SilentlyContinue
+            if ($pMas) { $pMas.WaitForExit() }
+        }
     }
-} while ($opcion -ne "0")
+} while ($opcion -ne "0" -and -not [string]::IsNullOrEmpty($opcion))

@@ -94,17 +94,14 @@ if ($missingFiles.Count -eq 0) {
 Write-Host "`n[FASE 3] Evaluacion Funcional en Procesos Aislados..." -ForegroundColor Cyan
 
 $diagScripts = @(
-    "ModeloEquipo_LaPlaga.ps1",
     "OraculoHardware_LaPlaga.ps1",
-    "SemaforoDiscos_LaPlaga.ps1",
-    "AuditoriaBateria_LaPlaga.ps1",
     "AuditoriaWiFi_LaPlaga.ps1",
     "AuditoriaSuministros_LaPlaga.ps1",
     "ExtractorLicenciaOEM_LaPlaga.ps1",
-    "AuditorConexiones_LaPlaga.ps1",
     "AnalizadorBSOD_LaPlaga.ps1",
     "InvocadorDrivers_LaPlaga.ps1",
-    "InvocadorSpicetify_LaPlaga.ps1"
+    "InvocadorSpicetify_LaPlaga.ps1",
+    "Actualizador_LaPlaga.ps1"
 )
 
 $testResults = @()

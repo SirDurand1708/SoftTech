@@ -1,4 +1,4 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.2.3 PRO // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.3.0 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
 ```
@@ -8,19 +8,19 @@
   ╚════██║██║   ██║██╔══╝     ██║      ██║   ██╔══╝  ██║     ██╔══██║
   ███████║╚██████╔╝██║        ██║      ██║   ███████╗╚██████╗██║  ██║
   ╚══════╝ ╚═════╝ ╚═╝        ╚═╝      ╚═╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝
-  SOVEREIGN v4.2.3 PRO // STITCH DARK FOREST, WINGET AUTONOMO & ESTABILIDAD TOTAL
+  SOVEREIGN v4.3.0 PRO // 28 MODULOS UNIFICADOS, WINGET AUTONOMO & ACTUALIZADOR GITHUB
 ```
 
-[![Release](https://img.shields.io/badge/Release-v4.2.3%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.2.3)
+[![Release](https://img.shields.io/badge/Release-v4.3.0%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.3.0)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-10b981?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
 [![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-6366f1?style=for-the-badge&logo=powershell&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
 [![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-ec4899?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
-[![Edicts](https://img.shields.io/badge/Arsenal-44%20Tactical%20Tools-eab308?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
-[![Status](https://img.shields.io/badge/AST%20Integrity-100%25%20Verified%20(44%2F44)-00f0ff?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
+[![Edicts](https://img.shields.io/badge/Arsenal-28%20Unified%20Modules-eab308?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
+[![Status](https://img.shields.io/badge/AST%20Integrity-100%25%20Verified%20(28%2F28)-00f0ff?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
 
 ---
 
-## ⚡ Descargas Oficiales del Release v4.2.3
+## ⚡ Descargas Oficiales del Release v4.3.0
 
 > [!IMPORTANT]
 > **Edición Recomendada para Asistencia Remota (AnyDesk / TeamViewer / USB):**
@@ -28,12 +28,26 @@
 
 | Paquete | Archivo | Tamaño | Arquitectura | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.3/SoftTech_Suite.exe) | **~765 KB** | x64 / x86 Standalone | **Zero Traces (USB / AnyDesk)**: 1 solo archivo `.exe`. Contiene los 44 scripts incrustados, manifiesto SHA-256, firma Authenticode y motor Runspaces + SQLite. |
-| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.3/SoftTech_Setup.exe) | **~1.53 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, con aislamiento UAC total de datos mutables en `LocalApplicationData\SoftTech`. |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.3.0/SoftTech_Suite.exe) | **~730 KB** | x64 / x86 Standalone | **Portable**: 1 solo archivo `.exe`. Contiene los 28 módulos unificados, manifiesto SHA-256, firma Authenticode y motor Runspaces + SQLite. |
+| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.3.0/SoftTech_Setup.exe) | **~1.50 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, con aislamiento UAC de datos mutables en `LocalApplicationData\SoftTech`. |
 
 ---
 
-## 🚀 Novedades en v4.2.3 (Estabilidad Integral & Limpieza Goldfish)
+## 🚀 Novedades en v4.3.0 (Fusión 44 → 28 Módulos & Actualizador Reparado)
+
+1. **Consolidación en 9 Bloques (`44 → 28` Módulos Unificados):**
+   - **Hardware Integral (`OraculoHardware`)**: DMI/BIOS + CPU/RAM/GPU + SMART Discos + Batería en 1 clic.
+   - **Centro Forense de Red (`RepararConexion`)**: Winsock/TCP-IP + DNS + Archivo Hosts + Auditoría TCP.
+   - **Limpieza Profunda (`LimpiarPC`)**: Temporales/Cachés + Hibernación + Bloatware + OneDrive seguro.
+   - **Suministros & Winget (`AuditoriaSuministros`)**: Winget sin Store + Visual C++ x64/x86 + DirectX 9 + Packs Oficina/Gaming.
+   - **Gestor Windows Update (`RepararWindowsUpdate`)**: Reparación completa + Congelar/Reactivar actualizaciones.
+   - **Interfaz & Shell (`RepararBarraTareas`)**: Barra de Tareas + Microsoft Store AppX + Menú Clásico Win11.
+   - **Seguridad & Desbloqueo (`PurgaVirusProfunda`)**: Malware/Defender + Exorcismo USB (`.lnk`) + Desbloqueador de archivos.
+   - **Licencias & Activación (`ExtractorLicenciaOEM`)**: Claves UEFI/BIOS + Lanzador MAS integrado.
+   - **Drivers + DISM (`InvocadorDrivers`)**: Diagnóstico PnP/WHQL/GPU + Exportación OEM DISM.
+2. **Actualizador Reparado para Repositorios Públicos y Privados (`Actualizador_LaPlaga.ps1` & `Instalar_SoftTech.ps1`):** Resuelve el error `403/404` mediante soporte automático de `gh` CLI / `GITHUB_TOKEN` con validación Authenticode para actualizar tanto la edición Portable como la Instalable.
+
+### Mejoras Heredadas de v4.2.3 (Estabilidad Goldfish)
 
 1. **Sanación DISM/SFC, OneDrive & Centinela (`RepararWindows`, `Purgar_OneDrive`, `Purificador_Descargas`):** Corrección de ejecución real de DISM/SFC sin fallo ThreadPool, fusión segura de carpetas OneDrive sin pérdida de datos y escape `""` en VBScript del Centinela.
 2. **Protección Escalar `@(...)` & Bilingüismo:** Blindaje contra errores de índice cuando hay un solo adaptador/perfil/USB/driver (`ConmutadorDNS`, `CopiaRescate`, `ExorcismoUSB`, `InvocadorDrivers`), lectura bilingüe en `AuditoriaBateria` y `AuditoriaWiFi`, y mejoras en `GestorCuentas`, `OraculoHardware` y `ProbadorPerifericos`.
