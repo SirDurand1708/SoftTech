@@ -1280,7 +1280,7 @@ function global:Show-Sha256AlertModal {
     }
 }
 
-function global:Invoke-ToolExecution ($item) {
+function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
     if (-not $item) { return }
 
     $archivoCompleto = Resolve-EdictoPath $item.Archivo
@@ -1393,6 +1393,7 @@ function global:Invoke-ToolExecution ($item) {
             $pInfo.WorkingDirectory = (Split-Path -Parent $archivoCompleto)
             if ($verb -eq "RunAs") {
                 $pInfo.Verb = "RunAs"
+                $pInfo.UseShellExecute = $true
             }
         }
         $proc = [System.Diagnostics.Process]::Start($pInfo)
@@ -1405,7 +1406,11 @@ function global:Invoke-ToolExecution ($item) {
                     Sort-Object CreationDate -Descending |
                     Select-Object -First 1
                 if ($realChild) {
-                    $proc = [System.Diagnostics.Process]::GetProcessById([int]$realChild.ProcessId)
+                    $childProc = [System.Diagnostics.Process]::GetProcessById([int]$realChild.ProcessId)
+                    if ($childProc) {
+                        if ($proc) { try { $proc.Dispose() } catch {} }
+                        $proc = $childProc
+                    }
                 }
             } catch {}
         }
@@ -1425,7 +1430,7 @@ function global:Invoke-ToolExecution ($item) {
         # Monitorear proceso en UI thread mediante DispatcherTimer con Tag (0 fugas de handles)
         $timerProc = New-Object System.Windows.Threading.DispatcherTimer
         $timerProc.Interval = [System.TimeSpan]::FromMilliseconds(800)
-        $timerProc.Tag = [PSCustomObject]@{ Proc = $proc; Item = $item }
+        $timerProc.Tag = [PSCustomObject]@{ Proc = $proc; Item = $item; IsQueueStep = [bool]$IsQueueStep }
         $timerProc.Add_Tick({
             param($sender, $e)
             $pj = $sender.Tag
@@ -1449,7 +1454,7 @@ function global:Invoke-ToolExecution ($item) {
                     $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($pj.Item.Nombre)."
                     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
 
-                    if ($script:IsQueueRunning) {
+                    if ($pj.IsQueueStep -and $script:IsQueueRunning) {
                         & $script:AdvanceQueueStep
                     }
                 }
@@ -1459,7 +1464,7 @@ function global:Invoke-ToolExecution ($item) {
                     $script:DictBadgesRunning[$pj.Item.Id].Visibility = [System.Windows.Visibility]::Collapsed
                 }
                 Write-SoftTechCrashLog -Context "DispatcherTimer.Add_Tick ($($pj.Item.Id))" -ErrorRecord $_
-                if ($script:IsQueueRunning) {
+                if ($pj.IsQueueStep -and $script:IsQueueRunning) {
                     & $script:AdvanceQueueStep
                 }
             }
@@ -1475,7 +1480,7 @@ function global:Invoke-ToolExecution ($item) {
             $script:DictBadgesRunning[$item.Id].Visibility = [System.Windows.Visibility]::Collapsed
         }
 
-        if ($script:IsQueueRunning) {
+        if ($IsQueueStep -and $script:IsQueueRunning) {
             & $script:AdvanceQueueStep
         }
     }
@@ -2724,7 +2729,7 @@ $btnToggleBlindaje.Add_Click({
         $global:TxtEstado.Text = (f "Blindaje Autom~atico activado: crear~a Puntos de Restauraci~on antes de tareas cr~iticas.")
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
     } else {
-        $global:TxtEstado.Text = "Blindaje Autom~atico desactivado."
+        $global:TxtEstado.Text = (f "Blindaje Autom~atico desactivado.")
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#94a3b8")
     }
 })
@@ -2736,7 +2741,7 @@ $btnToggleSound.Add_Click({
     Update-SoundUI
     Play-Sound "Asterisk"
     if ($script:SoundEnabled) {
-        $global:TxtEstado.Text = "Efectos sonoros t~acticos activados."
+        $global:TxtEstado.Text = (f "Efectos sonoros t~acticos activados.")
     } else {
         $global:TxtEstado.Text = "Modo silencio activado (efectos de audio en mute)."
     }
@@ -3287,7 +3292,7 @@ $script:AdvanceQueueStep = {
         $progressQueue.Value = $pct
         $nextItem = $script:Queue[$script:QueueCurrentIndex]
         $txtQueueStatus.Text = "Paso [$($script:QueueCurrentIndex + 1)/$($script:Queue.Count)]: $($nextItem.Nombre)..."
-        Invoke-ToolExecution $nextItem
+        Invoke-ToolExecution $nextItem -IsQueueStep
     } else {
         $progressQueue.Value = 100
         $script:IsQueueRunning = $false
@@ -3311,6 +3316,10 @@ $script:AdvanceQueueStep = {
 
 $btnEjecutarCola.Add_Click({
     try {
+        if ($script:IsQueueRunning) {
+            $global:TxtEstado.Text = "La cola Playbook ya se encuentra en ejecucion."
+            return
+        }
         if ($script:Queue.Count -eq 0) {
             [System.Windows.MessageBox]::Show("La cola esta vacia. Anade tareas antes de ejecutar.", "Playbook Vacio")
             return
@@ -3320,7 +3329,7 @@ $btnEjecutarCola.Add_Click({
         $progressQueue.Value = 0
         $first = $script:Queue[0]
         $txtQueueStatus.Text = "Paso [1/$($script:Queue.Count)]: $($first.Nombre)..."
-        Invoke-ToolExecution $first
+        Invoke-ToolExecution $first -IsQueueStep
     } catch {
         Play-Sound "Hand"
         $script:IsQueueRunning = $false

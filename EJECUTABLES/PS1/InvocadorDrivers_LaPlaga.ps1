@@ -34,15 +34,15 @@ function Obtener-DiagnosticoDrivers {
     Write-Host "`n [*] Escaneando arbol de dispositivos y controladores..." -ForegroundColor Cyan
     
     # 1. Dispositivos con errores o sin driver (ConfigManagerErrorCode != 0)
-    $dispositivosConProblemas = Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | 
-                               Where-Object { $_.ConfigManagerErrorCode -ne 0 -and $_.ConfigManagerErrorCode -ne $null }
+    $dispositivosConProblemas = @(Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | 
+                               Where-Object { $_.ConfigManagerErrorCode -ne 0 -and $_.ConfigManagerErrorCode -ne $null })
     
     # 2. Controladores de video basicos genericos (Microsoft Basic Display Adapter)
-    $gpus = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue
-    $gpusGenericas = $gpus | Where-Object { 
+    $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue)
+    $gpusGenericas = @($gpus | Where-Object { 
         $_.Name -match "Microsoft Basic Display Adapter|Controlador de pantalla basico de Microsoft|VGA estandar" -or
         $_.InstalledDisplayDrivers -match "basicdisplay" 
-    }
+    })
 
     # 3. Dispositivos USB y Perifericos
     $perifericos = Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue |

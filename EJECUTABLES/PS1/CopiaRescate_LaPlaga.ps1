@@ -36,7 +36,7 @@ Write-Host " -------------------------------------------------------------------
 # 1. Detección de perfiles de usuario en C:\Users
 $usersPath = "C:\Users"
 $excluded = @("All Users", "Default", "Default User", "desktop.ini", "Public")
-$userFolders = Get-ChildItem -Path $usersPath -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $excluded }
+$userFolders = @(Get-ChildItem -Path $usersPath -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $excluded })
 
 if (-not $userFolders -or $userFolders.Count -eq 0) {
     Write-Host " [-] No se detectaron perfiles de usuario en C:\Users." -ForegroundColor Red

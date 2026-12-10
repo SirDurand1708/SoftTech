@@ -39,13 +39,13 @@ Write-Host "   restaura carpetas ocultadas por malware y recupera archivos.     
 Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
 
 # 1. Detección de unidades extraíbles (USB)
-$drives = Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | 
-          Where-Object { $_.DriveLetter -and $_.DriveType -eq 2 }
+$drives = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | 
+          Where-Object { $_.DriveLetter -and $_.DriveType -eq 2 })
 
 if (-not $drives -or $drives.Count -eq 0) {
     # Fallback a todas las unidades no-C
-    $drives = Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | 
-              Where-Object { $_.DriveLetter -and $_.DriveLetter -ne "C:" -and $_.Capacity -gt 0 }
+    $drives = @(Get-CimInstance Win32_Volume -ErrorAction SilentlyContinue | 
+              Where-Object { $_.DriveLetter -and $_.DriveLetter -ne "C:" -and $_.Capacity -gt 0 })
 }
 
 if (-not $drives -or $drives.Count -eq 0) {

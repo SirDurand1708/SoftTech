@@ -77,21 +77,21 @@ $null = powercfg /batteryreport /output $reportePath /duration 1 2>&1
 if (Test-Path -LiteralPath $reportePath) {
     $htmlContent = Get-Content -Path $reportePath -Raw -Encoding UTF8
 
-    # Extraer Capacidad de Fabrica
+    # Extraer Capacidad de Fabrica (Inglés / Español)
     $designCapacity = 0
-    if ($htmlContent -match 'DESIGN CAPACITY.*?(\d[\d\s,\.]*)\s*mWh') {
+    if ($htmlContent -match '(?:DESIGN CAPACITY|Capacidad de dise.o).*?(\d[\d\s,\.]*)\s*mWh') {
         $designCapacity = [int]($matches[1] -replace '[^\d]', '')
     }
 
-    # Extraer Capacidad a Plena Carga
+    # Extraer Capacidad a Plena Carga (Inglés / Español)
     $fullCapacity = 0
-    if ($htmlContent -match 'FULL CHARGE CAPACITY.*?(\d[\d\s,\.]*)\s*mWh') {
+    if ($htmlContent -match '(?:FULL CHARGE CAPACITY|Capacidad de carga completa).*?(\d[\d\s,\.]*)\s*mWh') {
         $fullCapacity = [int]($matches[1] -replace '[^\d]', '')
     }
 
-    # Extraer Conteo de Ciclos
+    # Extraer Conteo de Ciclos (Inglés / Español)
     $cycleCount = "No reportado por el chip"
-    if ($htmlContent -match 'CYCLE COUNT.*?(\d+)') {
+    if ($htmlContent -match '(?:CYCLE COUNT|Recuento de ciclos).*?(\d+)') {
         $cycleCount = $matches[1]
     }
 

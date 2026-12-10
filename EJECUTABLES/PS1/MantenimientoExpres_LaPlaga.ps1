@@ -122,7 +122,7 @@ try {
     # Si es portátil, permitir estados C de reposo (5%) para evitar calor excesivo; en Desktop fijar a 100%
     $cpuMin = if ($isLaptop) { 5 } else { 100 }
     & powercfg -setacvalueindex SCHEME_CURRENT SUB_PROCESSOR PROCTHROTTLEMIN $cpuMin 2>$null
-    & powercfg -setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 2>$null
+    & powercfg -setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4760-a54b-ebc0d4f137e4 0 2>$null
     & powercfg -setactive SCHEME_CURRENT 2>$null
 
     if ($isLaptop) {

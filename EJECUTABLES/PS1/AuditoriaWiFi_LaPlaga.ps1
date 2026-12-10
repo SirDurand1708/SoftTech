@@ -69,9 +69,9 @@ if ($estadoConexion -match "(?:conectado|connected)") {
     $radioMatch = $interfazRaw | Select-String "(?:Tipo de radio|Radio type)\s*:\s*(.+)$"
     $bandaMatch = $interfazRaw | Select-String "(?:Banda|Band)\s*:\s*(.+)$"
     $canalMatch = $interfazRaw | Select-String "(?:Canal|Channel)\s*:\s*(.+)$"
-    $senalMatch = $interfazRaw | Select-String "(?:Senal|Signal)\s*:\s*(.+)$"
-    $rxMatch = $interfazRaw | Select-String "(?:Velocidad de recepcion|Receive rate)\s*:\s*(.+)$"
-    $txMatch = $interfazRaw | Select-String "(?:Velocidad de transmision|Transmit rate)\s*:\s*(.+)$"
+    $senalMatch = $interfazRaw | Select-String "(?:Se.?al|Signal)\s*:\s*(.+)$"
+    $rxMatch = $interfazRaw | Select-String "(?:Velocidad de recepci.?n|Receive rate)\s*:\s*(.+)$"
+    $txMatch = $interfazRaw | Select-String "(?:Velocidad de transmisi.?n|Transmit rate)\s*:\s*(.+)$"
 
     $ssidActivo = if ($ssidMatch) { $ssidMatch.Matches.Groups[1].Value.Trim() } else { "Desconocido" }
     $bssid = if ($bssidMatch) { $bssidMatch.Matches.Groups[1].Value.Trim() } else { "N/A" }

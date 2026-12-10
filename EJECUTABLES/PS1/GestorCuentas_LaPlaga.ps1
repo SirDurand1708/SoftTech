@@ -123,6 +123,7 @@ function Listar-CuentasUI ($cuentas) {
 
 # Bucle principal de operaciones
 $salir = $false
+$nextOpcion = $null
 while (-not $salir) {
     Mostrar-Banner
     $cuentas = Obtener-CuentasDetalladas
@@ -140,7 +141,12 @@ while (-not $salir) {
     Write-Host "   [9] 🪟 Abrir Panel de Cuentas Avanzado (Netplwiz)" -ForegroundColor DarkGray
     Write-Host "   [0] 🚪 Salir" -ForegroundColor DarkGray
 
-    $opcion = Read-Host "`n Ingrese el número de la opción deseada"
+    if ($nextOpcion) {
+        $opcion = $nextOpcion
+        $nextOpcion = $null
+    } else {
+        $opcion = Read-Host "`n Ingrese el número de la opción deseada"
+    }
 
     switch ($opcion) {
         "1" {
@@ -165,8 +171,8 @@ while (-not $salir) {
                         
                         $proceder = Read-Host " ¿Deseas configurar AutoLogon para entrar directo sin clave a '$targetUser'? (S/N)"
                         if ($proceder -match '^[sSyY]') {
-                            $opcion = "2"
-                            # Se procesa en la siguiente iteración
+                            $nextOpcion = "2"
+                            continue
                         }
                     } else {
                         Write-Host " [*] Eliminando contraseña local de '$targetUser'..." -ForegroundColor Cyan

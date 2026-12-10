@@ -52,7 +52,7 @@ function Invoke-DismLimpio {
     $psi.FileName = "dism.exe"
     $psi.Arguments = $Argumentos
     $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
+    $psi.RedirectStandardError = $false
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     
@@ -63,22 +63,18 @@ function Invoke-DismLimpio {
     
     [void]$proceso.Start()
     
-    # Lectura asíncrona segura
-    $outputTask = [System.Threading.Tasks.Task]::Run([System.Action]{
-        while (-not $proceso.StandardOutput.EndOfStream) {
-            $linea = $proceso.StandardOutput.ReadLine()
-            if ($linea) {
-                [void]$salidaBuilder.AppendLine($linea)
-                if ($linea -match '(\d{1,3}(\.\d+)?)%') {
-                    $porcentaje = [math]::Round([double]$matches[1])
-                    Write-Progress -Activity $Actividad -Status "Purificando componentes: $porcentaje%" -PercentComplete $porcentaje
-                }
+    while (-not $proceso.StandardOutput.EndOfStream) {
+        $linea = $proceso.StandardOutput.ReadLine()
+        if ($linea) {
+            [void]$salidaBuilder.AppendLine($linea)
+            if ($linea -match '(\d{1,3}(\.\d+)?)%') {
+                $porcentaje = [math]::Min(100, [math]::Max(0, [math]::Round([double]$matches[1])))
+                Write-Progress -Activity $Actividad -Status "Purificando componentes: $porcentaje%" -PercentComplete $porcentaje
             }
         }
-    })
+    }
 
     $proceso.WaitForExit()
-    $outputTask.Wait(3000) | Out-Null
     Write-Progress -Activity $Actividad -Completed
     
     return $salidaBuilder.ToString()
@@ -123,30 +119,27 @@ $psiSfc = New-Object System.Diagnostics.ProcessStartInfo
 $psiSfc.FileName = "sfc.exe"
 $psiSfc.Arguments = "/scannow"
 $psiSfc.RedirectStandardOutput = $true
-$psiSfc.RedirectStandardError = $true
+$psiSfc.RedirectStandardError = $false
 $psiSfc.UseShellExecute = $false
 $psiSfc.CreateNoWindow = $true
 
 $procSfc = [System.Diagnostics.Process]::Start($psiSfc)
 $sfcOutput = New-Object System.Text.StringBuilder
 
-$sfcTask = [System.Threading.Tasks.Task]::Run([System.Action]{
-    while (-not $procSfc.StandardOutput.EndOfStream) {
-        $charBuffer = New-Object char[] 128
-        $readCount = $procSfc.StandardOutput.Read($charBuffer, 0, $charBuffer.Length)
-        if ($readCount -gt 0) {
-            $chunk = New-Object string ($charBuffer, 0, $readCount)
-            [void]$sfcOutput.Append($chunk)
-            if ($chunk -match '(\d{1,3})%') {
-                $porcSfc = [int]$matches[1]
-                Write-Progress -Activity "Cirugia del Kernel (SFC)" -Status "Comprobacion de archivos: $porcSfc%" -PercentComplete $porcSfc
-            }
+while (-not $procSfc.StandardOutput.EndOfStream) {
+    $charBuffer = New-Object char[] 128
+    $readCount = $procSfc.StandardOutput.Read($charBuffer, 0, $charBuffer.Length)
+    if ($readCount -gt 0) {
+        $chunk = New-Object string ($charBuffer, 0, $readCount)
+        [void]$sfcOutput.Append($chunk)
+        if ($chunk -match '(\d{1,3})%') {
+            $porcSfc = [math]::Min(100, [math]::Max(0, [int]$matches[1]))
+            Write-Progress -Activity "Cirugia del Kernel (SFC)" -Status "Comprobacion de archivos: $porcSfc%" -PercentComplete $porcSfc
         }
     }
-})
+}
 
 $procSfc.WaitForExit()
-$sfcTask.Wait(3000) | Out-Null
 Write-Progress -Activity "Cirugia del Kernel (SFC)" -Completed
 
 $sfcTexto = $sfcOutput.ToString()

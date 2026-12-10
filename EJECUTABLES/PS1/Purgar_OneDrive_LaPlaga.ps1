@@ -83,10 +83,17 @@ if (Test-Path -LiteralPath $OneDrivePath) {
                     else {
                         # Existe colisión de nombres
                         if ($_.PSIsContainer) {
-                            # Es una carpeta: fusionar contenido
-                            Copy-Item -Path "$($_.FullName)\*" -Destination $itemDest -Recurse -Force -ErrorAction SilentlyContinue
-                            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-                            Write-Host "     [~] Fusionada carpeta: $($_.Name)" -ForegroundColor DarkGreen
+                            # Es una carpeta: fusionar contenido solo si la copia fue integra
+                            try {
+                                $subItems = Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction Stop
+                                foreach ($sub in $subItems) {
+                                    Copy-Item -LiteralPath $sub.FullName -Destination $itemDest -Recurse -Force -ErrorAction Stop
+                                }
+                                Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+                                Write-Host "     [~] Fusionada carpeta: $($_.Name)" -ForegroundColor DarkGreen
+                            } catch {
+                                Write-Host "     [!] Error al fusionar $($_.Name); se conserva carpeta origen por seguridad: $($_.Exception.Message)" -ForegroundColor Red
+                            }
                         }
                         else {
                             # Es un archivo individual: respaldar con sufijo temporal

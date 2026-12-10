@@ -38,7 +38,7 @@ Write-Host "   cambiando a servidores DNS ultra-rápidos y seguros.             
 Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
 
 # 1. Detectar adaptadores de red activos
-$adaptadores = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" }
+$adaptadores = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" })
 if (-not $adaptadores -or $adaptadores.Count -eq 0) {
     Write-Host "`n [-] No se detectaron adaptadores de red activos conectados a internet." -ForegroundColor Red
     pause

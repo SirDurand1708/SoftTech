@@ -14,6 +14,22 @@ try {
 
 $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - DESINSTALADOR"
 
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$needsAdmin = (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoftTech") -or (Test-Path (Join-Path $env:ProgramFiles "SoftTech"))
+if ($needsAdmin -and -not $isAdmin) {
+    $selfScript = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Path }
+    if ($selfScript) {
+        $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$selfScript`""
+        if ($Force) { $argList += " -Force" }
+        try {
+            Start-Process powershell.exe -ArgumentList $argList -Verb RunAs
+            exit 0
+        } catch {
+            Write-Host "  [!] Se requieren permisos de Administrador para desinstalar de Program Files." -ForegroundColor Red
+        }
+    }
+}
+
 Clear-Host
 
 Write-Host "==============================================================================" -ForegroundColor Yellow
@@ -52,6 +68,13 @@ foreach ($sd in $startDirs) {
     }
 }
 
+# Detener procesos activos y limpiar auto-arranque del Centinela
+Get-Process -Name "SoftTech_Suite", "Purificador_Descargas" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+$runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+if (Test-Path -LiteralPath $runKey) {
+    Remove-ItemProperty -Path $runKey -Name "PurificadorDescargas" -ErrorAction SilentlyContinue
+}
+
 # Eliminar entradas del Registro de Desinstalacion
 Write-Host "`n[*] Purgando registros de Windows..." -ForegroundColor Yellow
 $regKeys = @(
@@ -67,25 +90,42 @@ foreach ($rk in $regKeys) {
 
 # Eliminar archivos del directorio de instalacion
 Write-Host "`n[*] Desmontando archivos del sistema..." -ForegroundColor Yellow
-$installDirs = @(
-    (Join-Path $env:ProgramFiles "SoftTech"),
-    (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech")
-)
-
+$progDir = Join-Path $env:ProgramFiles "SoftTech"
+$localDataDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "SoftTech"
 $currentDir = if ($PSScriptRoot) { $PSScriptRoot } else { "" }
 
-foreach ($id in $installDirs) {
-    if (Test-Path -LiteralPath $id) {
-        # Si estamos ejecutando desde el mismo directorio, programar auto-eliminacion
-        if ($currentDir -and $currentDir.StartsWith($id, [System.StringComparison]::OrdinalIgnoreCase)) {
-            # Comando diferido cmd /c para borrar carpeta despues de cerrar
-            $cmd = "cmd.exe /c timeout /t 2 /nobreak >nul & rmdir /s /q `"$id`""
-            Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$cmd`"" -WindowStyle Hidden
-            Write-Host "  [OK] Eliminacion programada al cerrar este proceso." -ForegroundColor Green
+if (Test-Path -LiteralPath $progDir) {
+    if ($currentDir -and $currentDir.StartsWith($progDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+        Start-Process -FilePath "cmd.exe" -ArgumentList "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q `"$progDir`"" -WindowStyle Hidden
+        Write-Host "  [OK] Eliminacion de Program Files programada al cerrar este proceso." -ForegroundColor Green
+    } else {
+        Remove-Item -LiteralPath $progDir -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "  [OK] Directorio eliminado: $progDir" -ForegroundColor Green
+    }
+}
+
+if (Test-Path -LiteralPath $localDataDir) {
+    $wipeLocalData = $Force
+    if (-not $Force) {
+        $respData = Read-Host "  ¿Deseas eliminar tambien tu historial SQLite y presets en $localDataDir? (S/N)"
+        if ($respData -match "^[sSyY]") { $wipeLocalData = $true }
+    }
+    if ($wipeLocalData) {
+        if ($currentDir -and $currentDir.StartsWith($localDataDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+            Start-Process -FilePath "cmd.exe" -ArgumentList "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q `"$localDataDir`"" -WindowStyle Hidden
+            Write-Host "  [OK] Eliminacion de datos locales programada al cerrar." -ForegroundColor Green
         } else {
-            Remove-Item -LiteralPath $id -Recurse -Force -ErrorAction SilentlyContinue
-            Write-Host "  [OK] Directorio eliminado: $id" -ForegroundColor Green
+            Remove-Item -LiteralPath $localDataDir -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host "  [OK] Datos locales eliminados: $localDataDir" -ForegroundColor Green
         }
+    } else {
+        Write-Host "  [INFO] Historial SQLite y presets conservados en: $localDataDir" -ForegroundColor Cyan
+    }
+}
+
+foreach ($tmpDir in @("$env:TEMP\SoftTech", "$env:TEMP\SoftTech_Setup")) {
+    if (Test-Path -LiteralPath $tmpDir) {
+        Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 

@@ -57,12 +57,13 @@ if (-not $Force) {
 Write-Host "⚔️ [1/6] Erradicando procesos de Office en memoria RAM..." -ForegroundColor Yellow
 $procesos = @(
     "winword", "excel", "powerpnt", "outlook", "onenote", "msaccess", 
-    "OfficeClickToRun", "officec2rclient", "msoia", "setup", "appvshnotify",
+    "OfficeClickToRun", "officec2rclient", "msoia", "appvshnotify",
     "communicator", "lync", "groove", "onedrive"
 )
 foreach ($p in $procesos) {
     Stop-Process -Name $p -Force -ErrorAction SilentlyContinue
 }
+Get-Process -Name "setup" -ErrorAction SilentlyContinue | Where-Object { $_.Path -match "Office|ClickToRun|Microsoft Shared" } | Stop-Process -Force -ErrorAction SilentlyContinue
 Write-Host "  [OK] Silencio sepulcral en la tabla de procesos." -ForegroundColor Green
 Write-Host ""
 

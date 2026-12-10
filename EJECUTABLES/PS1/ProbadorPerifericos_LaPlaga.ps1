@@ -33,6 +33,16 @@ function Mostrar-Banner {
 }
 
 function Iniciar-PruebaPantalla {
+    if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne [System.Threading.ApartmentState]::STA) {
+        $psSta = [powershell]::Create().AddScript(${function:Iniciar-PruebaPantalla})
+        $rsSta = [runspacefactory]::CreateRunspace()
+        $rsSta.ApartmentState = [System.Threading.ApartmentState]::STA
+        $rsSta.ThreadOptions = "ReuseThread"
+        $rsSta.Open()
+        $psSta.Runspace = $rsSta
+        try { [void]$psSta.Invoke() } finally { $psSta.Dispose(); $rsSta.Close(); $rsSta.Dispose() }
+        return
+    }
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
     $colores = @(

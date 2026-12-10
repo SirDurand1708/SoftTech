@@ -301,7 +301,7 @@ function Instalar-CentinelaPermanente {
         Copy-Item -LiteralPath $selfScript -Destination $destPs1 -Force
         
         $runnerVbs = Join-Path $installDir "Centinela_Runner.vbs"
-        $vbsCode = "CreateObject(`"Wscript.Shell`").Run `"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `\`"$destPs1`\`" -Daemon`", 0, False"
+        $vbsCode = "CreateObject(`"Wscript.Shell`").Run `"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"`"$destPs1`"`" -Daemon`", 0, False"
         [System.IO.File]::WriteAllText($runnerVbs, $vbsCode, [System.Text.Encoding]::ASCII)
 
         $regKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"

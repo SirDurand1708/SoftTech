@@ -143,8 +143,17 @@ foreach ($g in $gpus) {
         if ($prop.DriverDesc -eq $g.Name) {
             $qwMem = $prop."HardwareInformation.qwMemorySize"
             if ($qwMem) {
-                $vramRealGB = [math]::Round($qwMem / 1GB, 2)
-                break
+                $memBytes = if ($qwMem -is [byte[]]) {
+                    if ($qwMem.Length -ge 8) { [BitConverter]::ToUInt64($qwMem, 0) }
+                    elseif ($qwMem.Length -ge 4) { [BitConverter]::ToUInt32($qwMem, 0) }
+                    else { 0 }
+                } else {
+                    [double]$qwMem
+                }
+                if ($memBytes -gt 0) {
+                    $vramRealGB = [math]::Round($memBytes / 1GB, 2)
+                    break
+                }
             }
         }
     }

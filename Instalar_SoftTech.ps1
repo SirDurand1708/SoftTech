@@ -13,7 +13,7 @@ $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - INSTALADOR DE SISTEMA"
 Clear-Host
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.1 // LA PLAGA             " -ForegroundColor Cyan
+Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.2.2 // LA PLAGA           " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Iniciando despliegue de instalacion permanente en el sistema operativo..." -ForegroundColor DarkGray
 Write-Host ""
@@ -28,7 +28,8 @@ $opcInst = Read-Host "`n Ingrese una opcion (Default: 1)"
 if ($opcInst -eq "2") {
     Write-Host "`n[*] Consultando GitHub Releases..." -ForegroundColor Cyan
     try {
-        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls13
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+        try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]12288 } catch {}
         $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/SirDurand1708/SoftTech/releases/latest" -Headers @{ "User-Agent" = "SoftTech-Setup" } -TimeoutSec 8 -ErrorAction Stop
         Write-Host "  -> Ultimo Release oficial : $($rel.tag_name) ($($rel.name))" -ForegroundColor Green
         $setupAsset = $rel.assets | Where-Object { $_.name -match "SoftTech_Setup.*\.exe$" } | Select-Object -First 1
@@ -56,10 +57,11 @@ $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
 $isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
-$sourceDir = if (Test-Path "$env:TEMP\SoftTech_Setup") {
-    "$env:TEMP\SoftTech_Setup"
-} elseif ($PSScriptRoot) {
+$tempSetupDir = Join-Path $env:TEMP "SoftTech_Setup"
+$sourceDir = if ($PSScriptRoot -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot "SoftTech_Launcher.ps1"))) {
     $PSScriptRoot
+} elseif (Test-Path -LiteralPath $tempSetupDir) {
+    $tempSetupDir
 } elseif ($PSCommandPath) {
     Split-Path -Parent $PSCommandPath
 } elseif ([System.AppDomain]::CurrentDomain.BaseDirectory) {
@@ -91,8 +93,9 @@ if (-not (Test-Path -LiteralPath $startMenuDir)) {
     New-Item -ItemType Directory -Path $startMenuDir -Force | Out-Null
 }
 
-# 3. Copiado de Archivos del Arsenal
+# 3. Detener procesos activos y copiar Archivos del Arsenal
 Write-Host "`n[*] Desplegando archivos del arsenal..." -ForegroundColor Cyan
+Get-Process -Name "SoftTech_Suite", "Purificador_Descargas" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 $filesToCopy = @(
     "SoftTech_Suite.exe",
@@ -166,8 +169,8 @@ try {
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
     $uninstCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstScript`""
     
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.2.0 [La Plaga Edition]" -Force
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.2.0" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.2.2 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.2.2" -Force
     Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
     Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
     Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force
@@ -180,7 +183,7 @@ try {
 }
 
 Write-Host "`n==============================================================================" -ForegroundColor Green
-Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.1            " -ForegroundColor Green
+Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.2.2          " -ForegroundColor Green
 Write-Host "==============================================================================" -ForegroundColor Green
 Write-Host "  Ubicacion: $installDir" -ForegroundColor White
 Write-Host "  Accesos  : Menu Inicio y Escritorio con icono oficial." -ForegroundColor White
