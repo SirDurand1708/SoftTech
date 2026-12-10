@@ -685,14 +685,14 @@ $tools = @(
     },
     [PSCustomObject]@{
         Id          = "suministros"
-        Nombre      = (f "Suministros, Winget y Runtimes")
+        Nombre      = (f "Suministros, Drivers y Auto-Piloto")
         Archivo     = "AuditoriaSuministros_LaPlaga.ps1"
         Categoria   = "Diagnostico"
         CatNombre   = "APPS"
         ColorTema   = "#f59e0b"
         Icono       = [char]::ConvertFromUtf32(0x1F4CB)
-        Descripcion = (f "Auditor~ia completa + instalaci~on aut~onoma de Winget sin Store, Visual C++ x64/x86, DirectX 9, packs Oficina/Gaming y apps esenciales.")
-        RequiereAdmin = $false
+        Descripcion = (f "Modo Auto-Piloto 1-Clic (Admin): auditor~ia e instalaci~on de drivers (GPU, CPU, perif~ericos, impresora), Winget sin Store, VC++, DirectX 9, .NET 8 y apps.")
+        RequiereAdmin = $true
     },
     [PSCustomObject]@{
         Id          = "bsod"
