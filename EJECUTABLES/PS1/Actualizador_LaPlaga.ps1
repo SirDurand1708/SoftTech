@@ -20,7 +20,7 @@ try {
     }
 } catch {}
 
-$currentVersion = "v4.3.0"
+$currentVersion = "v4.3.1"
 $repoOwner = "SirDurand1708"
 $repoName = "SoftTech"
 $apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases/latest"
@@ -193,5 +193,7 @@ switch ($opc) {
     }
 }
 
-Write-Host "`n Presiona cualquier tecla para finalizar..." -ForegroundColor Gray
-$null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+if (-not [Console]::IsInputRedirected) {
+    Write-Host "`n Presiona cualquier tecla para finalizar..." -ForegroundColor Gray
+    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+}

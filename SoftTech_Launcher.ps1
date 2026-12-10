@@ -1258,7 +1258,7 @@ function global:New-WpfVectorIcon {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.3.0 PRO // KERNEL ORCHESTRATOR" 
+        Title="SOFTTECH SOVEREIGN v4.3.1 PRO // KERNEL ORCHESTRATOR" 
         Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
         WindowStyle="None" ResizeMode="CanResize"
@@ -1457,7 +1457,7 @@ $xaml = @'
                         </Canvas>
                     </Border>
                     <TextBlock Name="TxtAppTitle" Text="SoftTech Sovereign" Foreground="#DEE4DE" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock Name="TxtAppVersion" Text="v4.3.0 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Name="TxtAppVersion" Text="v4.3.1 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
                     <Border Name="BorderUac" Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
                         <TextBlock Name="TxtUacBadge" Text="ROOT ADMIN" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                     </Border>
@@ -2499,7 +2499,7 @@ $btnToggleMiniHud.Add_Click({
         if ($btnCatLimp) { $btnCatLimp.Content = "Limp" }
         if ($btnCatHerr) { $btnCatHerr.Content = "Soft" }
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech HUD" }
-        if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.0" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.1" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT" } else { "USER" } }
         if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar herramienta... (Ctrl+F)" }
         if ($iconHud) {
@@ -2524,7 +2524,7 @@ $btnToggleMiniHud.Add_Click({
         if ($btnCatLimp) { $btnCatLimp.Content = "Limpieza" }
         if ($btnCatHerr) { $btnCatHerr.Content = "Software" }
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech Sovereign" }
-        if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.0 Pro" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.1 Pro" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT ADMIN" } else { "USER LIMITADO" } }
         if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar edicto... (Ctrl+F)" }
         if ($iconHud) {
