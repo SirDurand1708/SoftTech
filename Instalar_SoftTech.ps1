@@ -39,9 +39,15 @@ if ($opcInst -eq "2") {
                 $dest = Join-Path ([Environment]::GetFolderPath("Desktop")) "SoftTech_Setup_Latest.exe"
                 Write-Host "Descargando instalador en Escritorio: $dest..." -ForegroundColor Cyan
                 (New-Object System.Net.WebClient).DownloadFile($setupAsset.browser_download_url, $dest)
-                Write-Host "Descarga completada con exito. Ejecutando nuevo instalador..." -ForegroundColor Green
-                Start-Process $dest
-                exit
+                $sigSetup = Get-AuthenticodeSignature -FilePath $dest -ErrorAction SilentlyContinue
+                if (-not $sigSetup -or $sigSetup.Status -eq "HashMismatch" -or -not $sigSetup.SignerCertificate -or ($sigSetup.SignerCertificate.Subject -notmatch "SoftTech Sovereign")) {
+                    Write-Host "  [ALERTA]: El instalador descargado no supera la firma Authenticode ($($sigSetup.Status)). Abortando." -ForegroundColor Red
+                    Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+                } else {
+                    Write-Host "Descarga completada y verificada con exito. Ejecutando nuevo instalador..." -ForegroundColor Green
+                    Start-Process $dest
+                    exit
+                }
             }
         }
     } catch {

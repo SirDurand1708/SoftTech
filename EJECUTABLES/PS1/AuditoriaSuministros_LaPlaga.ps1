@@ -267,6 +267,11 @@ function Install-WingetWithoutStore {
         Write-Host "  -> Descargando $($bundleAsset.name) ($($release.tag_name))..." -ForegroundColor Gray
         Invoke-WebRequest -Uri $bundleAsset.browser_download_url -OutFile $bundlePath -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
 
+        $sigBundle = Get-AuthenticodeSignature -FilePath $bundlePath -ErrorAction SilentlyContinue
+        if ($sigBundle -and ($sigBundle.Status -eq "HashMismatch" -or ($sigBundle.SignerCertificate -and $sigBundle.SignerCertificate.Subject -notmatch "Microsoft"))) {
+            throw "Firma digital invalida o alterada en $($bundleAsset.name) ($($sigBundle.Status))."
+        }
+
         $licenseAsset = $release.assets | Where-Object { $_.name -like "*License*.xml" } | Select-Object -First 1
         $licensePath = $null
         if ($licenseAsset) {
@@ -423,6 +428,10 @@ function Install-DirectDependencyFallback ($paquete) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Write-Host "  -> Descargando instalador oficial directo para $($paquete.Nombre)..." -ForegroundColor Gray
         Invoke-WebRequest -Uri $paquete.DirectUrl -OutFile $dlTemp -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
+        $sigDep = Get-AuthenticodeSignature -FilePath $dlTemp -ErrorAction SilentlyContinue
+        if (-not $sigDep -or $sigDep.Status -ne "Valid" -or ($sigDep.SignerCertificate.Subject -notmatch "Microsoft")) {
+            throw "Firma Authenticode no valida para instalador oficial ($($sigDep.Status))."
+        }
         $startParams = @{ FilePath = $dlTemp; Wait = $true; PassThru = $true }
         if ($paquete.ContainsKey("DirectArgs") -and $paquete.DirectArgs) { $startParams["ArgumentList"] = $paquete.DirectArgs }
         if ($isAdmin) {

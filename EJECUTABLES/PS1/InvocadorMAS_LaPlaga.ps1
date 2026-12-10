@@ -67,7 +67,8 @@ Start-Sleep -Milliseconds 400
 
 # 4. Enlace con la pasarela criptográfica
 Write-Host "🌐 [FASE 3/4] Estableciendo canal seguro TLS hacia el repositorio oficial..." -ForegroundColor Yellow
-[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12 -bor [System.Net.SecurityProtocolType]::Tls11 -bor [System.Net.SecurityProtocolType]::Tls
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]12288 } catch {}
 
 $testNet = Test-Connection -ComputerName "1.1.1.1" -Count 1 -Quiet -ErrorAction SilentlyContinue
 if (-not $testNet) {

@@ -90,36 +90,8 @@ function global:Copy-FileResilient {
     }
 }
 
-# Auto-hidratación mutua entre TEMP y LocalApplicationData (nunca escribe en Program Files ni $PSScriptRoot)
-if (Test-Path -LiteralPath $tempPs1) {
-    # Si TEMP existe (ej. ejecutable portable PS2EXE), espejar a LocalApplicationData
-    Get-ChildItem -Path "$tempPs1\*.ps1" -File -ErrorAction SilentlyContinue | ForEach-Object {
-        $destFile = Join-Path $localAppPs1 $_.Name
-        if (-not (Test-Path -LiteralPath $destFile) -or ((Get-Item -LiteralPath $destFile).Length -ne $_.Length)) {
-            [void](Copy-FileResilient -Source $_.FullName -Destination $destFile)
-        }
-    }
-    $tempManifest = "$env:TEMP\SoftTech\SoftTech_Manifest.json"
-    if (Test-Path -LiteralPath $tempManifest) {
-        [void](Copy-FileResilient -Source $tempManifest -Destination (Join-Path $script:UserDataRoot "SoftTech_Manifest.json"))
-    }
-} elseif (Test-Path -LiteralPath $localAppPs1) {
-    $laScripts = Get-ChildItem -Path "$localAppPs1\*.ps1" -File -ErrorAction SilentlyContinue
-    if ($laScripts -and $laScripts.Count -gt 0) {
-        if (-not (Test-Path -LiteralPath $tempPs1)) {
-            New-Item -ItemType Directory -Path $tempPs1 -Force -ErrorAction SilentlyContinue | Out-Null
-        }
-        $laScripts | ForEach-Object {
-            $destFile = Join-Path $tempPs1 $_.Name
-            if (-not (Test-Path -LiteralPath $destFile)) {
-                [void](Copy-FileResilient -Source $_.FullName -Destination $destFile)
-            }
-        }
-    }
-}
-
-# Determinar directorio primario con mayor densidad de scripts
-$ps1Candidates = @($localPs1, $tempPs1, $localAppPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
+# Resolucion limpia: en modo instalado ($env:ProgramFiles) o desarrollo usa $localPs1; en modo portable (.exe) usa $tempPs1 sin espejar scripts en LocalAppData
+$ps1Candidates = @($localPs1, $tempPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
 $ps1Dir = $null
 $maxCount = 0
 foreach ($cand in $ps1Candidates) {
@@ -135,21 +107,18 @@ if (-not $ps1Dir) {
     $ps1Dir = if (Test-Path -LiteralPath $tempPs1) { $tempPs1 } else { $localPs1 }
 }
 
-# Función global de resolución resiliente multi-ruta de edictos
+# Funcion global de resolucion segura de edictos (sin rutas escribibles por usuario en modo Program Files)
 function global:Resolve-EdictoPath ([string]$fileName) {
     if ([string]::IsNullOrWhiteSpace($fileName)) { return $null }
 
-    $searchPaths = @(
-        $ps1Dir,
-        $tempPs1,
-        $localAppPs1,
-        $localPs1,
-        $installedPs1,
-        (Join-Path $scriptDir "PS1"),
-        (Join-Path "$env:ProgramData\SoftTech\EJECUTABLES" "PS1")
-    )
+    $isProgramFiles = ($scriptDir -and $scriptDir.StartsWith($env:ProgramFiles, [System.StringComparison]::OrdinalIgnoreCase))
+    $searchPaths = if ($isProgramFiles) {
+        @($localPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
+    } else {
+        @($ps1Dir, $localPs1, $tempPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
+    }
 
-    foreach ($dir in $searchPaths) {
+    foreach ($dir in ($searchPaths | Select-Object -Unique)) {
         if ($dir -and (Test-Path -LiteralPath $dir)) {
             $target = Join-Path $dir $fileName
             if (Test-Path -LiteralPath $target) {
@@ -157,25 +126,6 @@ function global:Resolve-EdictoPath ([string]$fileName) {
             }
         }
     }
-
-    # Rehidratación de rescate en caliente con tolerancia a archivos bloqueados
-    $laSource = Join-Path $localAppPs1 $fileName
-    if (Test-Path -LiteralPath $laSource) {
-        try {
-            if (-not (Test-Path -LiteralPath $tempPs1)) {
-                New-Item -ItemType Directory -Path $tempPs1 -Force -ErrorAction SilentlyContinue | Out-Null
-            }
-            $target = Join-Path $tempPs1 $fileName
-            $hydrated = Copy-FileResilient -Source $laSource -Destination $target
-            if ($hydrated -and (Test-Path -LiteralPath $hydrated)) {
-                return (Resolve-Path -LiteralPath $hydrated).Path
-            }
-            return (Resolve-Path -LiteralPath $laSource).Path
-        } catch {
-            return (Resolve-Path -LiteralPath $laSource).Path
-        }
-    }
-
     return $null
 }
 
@@ -248,14 +198,19 @@ $script:ManifestCache = $null
 function global:Get-SoftTechManifest {
     if ($script:ManifestCache) { return $script:ManifestCache }
 
-    $manifestCandidates = @(
-        (Join-Path $scriptDir "SoftTech_Manifest.json"),
-        "$env:TEMP\SoftTech\SoftTech_Manifest.json",
-        (Join-Path $prefDir "SoftTech_Manifest.json"),
-        (Join-Path $env:ProgramFiles "SoftTech\SoftTech_Manifest.json")
-    )
+    $exeSelf = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+    $isCompiledExe = ($exeSelf -like "*.exe" -and -not ($exeSelf -like "*powershell*"))
+    $isProgramFiles = ($scriptDir -and $scriptDir.StartsWith($env:ProgramFiles, [System.StringComparison]::OrdinalIgnoreCase))
 
-    foreach ($cand in $manifestCandidates) {
+    $manifestCandidates = if ($isProgramFiles) {
+        @((Join-Path $scriptDir "SoftTech_Manifest.json"))
+    } elseif ($isCompiledExe) {
+        @("$env:TEMP\SoftTech\SoftTech_Manifest.json", (Join-Path $scriptDir "SoftTech_Manifest.json"))
+    } else {
+        @((Join-Path $scriptDir "SoftTech_Manifest.json"), "$env:TEMP\SoftTech\SoftTech_Manifest.json")
+    }
+
+    foreach ($cand in ($manifestCandidates | Select-Object -Unique)) {
         if ($cand -and (Test-Path -LiteralPath $cand)) {
             try {
                 $parsed = Get-Content -LiteralPath $cand -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -271,13 +226,14 @@ function global:Get-SoftTechManifest {
 
 function global:Test-SoftTechDevMode {
     $exeSelf = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
-    # En produccion (.exe compilado) NUNCA permitir bypass por flag local
+    # En produccion (.exe compilado) o Program Files NUNCA permitir bypass
     if ($exeSelf -like "*.exe" -and -not ($exeSelf -like "*powershell*")) {
         return $false
     }
-    if (Test-Path -LiteralPath (Join-Path $scriptDir "dev_mode.flag")) { return $true }
-    if (Test-Path -LiteralPath (Join-Path $scriptDir "SoftTech.dev")) { return $true }
-    if ((Test-Path -LiteralPath (Join-Path $scriptDir ".git")) -or (Test-Path -LiteralPath (Join-Path $scriptDir "Generar_Manifiesto_SHA256.ps1"))) {
+    if ($scriptDir -and $scriptDir.StartsWith($env:ProgramFiles, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $false
+    }
+    if (Test-Path -LiteralPath (Join-Path $scriptDir ".git")) {
         return $true
     }
     return $false
@@ -2681,7 +2637,9 @@ explorer.exe "$dst"
 Write-Host "`nPresione cualquier tecla para cerrar esta consola..." -ForegroundColor Gray
 `$null = `$Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
 "@
-        $tmpPs = Join-Path $env:TEMP "SoftTech_BackupDrivers.ps1"
+        $tmpDir = Join-Path $env:TEMP "SoftTech"
+        if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
+        $tmpPs = Join-Path $tmpDir "SoftTech_BackupDrivers.ps1"
         Set-Content -LiteralPath $tmpPs -Value $psScript -Encoding UTF8 -Force
         Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmpPs`""
     } catch {

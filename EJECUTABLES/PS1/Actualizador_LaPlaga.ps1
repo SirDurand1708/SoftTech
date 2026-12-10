@@ -127,7 +127,15 @@ function Download-Asset {
         
         $sizeMB = [math]::Round((Get-Item $destPath).Length / 1MB, 2)
         Write-Host "`n [OK] Descarga completada con éxito ($sizeMB MB)." -ForegroundColor Green
-        
+
+        $sig = Get-AuthenticodeSignature -FilePath $destPath -ErrorAction SilentlyContinue
+        if (-not $sig -or $sig.Status -eq "HashMismatch" -or -not $sig.SignerCertificate -or ($sig.SignerCertificate.Subject -notmatch "SoftTech Sovereign")) {
+            Write-Host " [ALERTA DE SEGURIDAD]: El binario descargado no supera la verificacion Authenticode ($($sig.Status)). Ejecucion abortada." -ForegroundColor Red
+            Remove-Item -LiteralPath $destPath -Force -ErrorAction SilentlyContinue
+            return
+        }
+        Write-Host " [OK] Firma Authenticode verificada ($($sig.SignerCertificate.Thumbprint))." -ForegroundColor DarkCyan
+
         $launch = Read-Host "`n ¿Deseas ejecutar el archivo descargado ahora mismo? (S/N, Default: S)"
         if ([string]::IsNullOrWhiteSpace($launch) -or $launch -match '^[sSyY]') {
             Start-Process -FilePath $destPath

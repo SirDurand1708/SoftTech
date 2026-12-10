@@ -23,6 +23,11 @@ if ($esAdmin -and -not $DeElevated) {
     } catch {
         Write-Host "[!] Aviso: No se pudo relanzar sin privilegios de Administrador ($($_.Exception.Message))." -ForegroundColor Yellow
     }
+} elseif ($esAdmin -and $DeElevated) {
+    Write-Host "[!] ADVERTENCIA: Windows no permitio reducir privilegios automaticamente (UAC deshabilitado o cuenta Administrator)." -ForegroundColor Red
+    Write-Host "    Spicetify recomienda NO ejecutarse como Administrador." -ForegroundColor Yellow
+    $contAdm = Read-Host "¿Deseas continuar bajo cuenta elevada de todas formas? (S/N)"
+    if ($contAdm -notmatch "^[sS]") { exit 0 }
 }
 
 try {
