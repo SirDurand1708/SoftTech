@@ -1,10 +1,10 @@
 {
-    "version":  "4.2.2",
-    "generatedAt":  "2026-12-09T22:03:25.5071076-05:00",
+    "version":  "4.2.3",
+    "generatedAt":  "2026-12-09T22:09:03.0496369-05:00",
     "algorithm":  "SHA256",
     "count":  44,
     "files":  {
-                  "Actualizador_LaPlaga.ps1":  "00E15C4B808DE6D2F22FC2B221B20B3D265CB0D799EEF82E599A811EF69B8788",
+                  "Actualizador_LaPlaga.ps1":  "54E26B455E4C359A760B66098E3F3902CF0849B95A66D60D567D14378178061C",
                   "AnalizadorBSOD_LaPlaga.ps1":  "358EE7B67ED07226019760D4AAE1DEE174C819EBD3C63DECBC8C092407FBA8B2",
                   "AuditorConexiones_LaPlaga.ps1":  "9777D6ADEF64F51FE085281B5F36FB12BE9FDBD89C5C51DB96FF32BAB695CE1A",
                   "AuditoriaBateria_LaPlaga.ps1":  "BF6853A90A890E6809723269DC646B210B5A814E9A261C2E0B023B4513FDE56B",

@@ -1,4 +1,4 @@
-# SOFTTECH SOVEREIGN v4.2.2 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.2.3 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
@@ -12,10 +12,10 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.1.1** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética de *La Plaga de Warcraft* (Obsidian `#030712`, Frost Cyan `#00f0ff`, Necrotic Emerald `#10b981`), reúne **44 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
+**SoftTech Sovereign v4.2.3** es una suite técnica integral y orquestador táctico para técnicos de soporte, administradores de sistemas y especialistas en mantenimiento forense de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), reúne **44 herramientas avanzadas (edictos)** en una arquitectura gráfica **Split-Console Sovereign** nativa en WPF de alta reactividad.
 
 Ofrece dos modalidades oficiales de distribución:
-1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~667 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta en memoria/temporal con espejo resiliente en LocalAppData y al cerrarse auto-elimina cualquier residuo sin dejar huellas.
+1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Un único binario ultraliviano (~765 KB) ideal para asistencias remotas por AnyDesk o memorias USB. Desempaqueta temporalmente y al cerrarse auto-elimina los archivos temporales de `%TEMP%\SoftTech`.
 2. **Edición Instalable de Sistema (`SoftTech_Setup.exe` / `Instalar_SoftTech.ps1`)**: Instalador permanente que despliega el arsenal en `Program Files` o `LocalAppData`, genera accesos directos en Menú Inicio y Escritorio con el icono soberano oficial (`SoftTech_Icon.ico`), y se registra formalmente en *Agregar o quitar programas* de Windows con desinstalador limpio (`Desinstalar_SoftTech.ps1`).
 
 ---
@@ -24,18 +24,16 @@ Ofrece dos modalidades oficiales de distribución:
 
 La interfaz abandona el mosaico disperso de tarjetas para adoptar un diseño de cabina de control profesional dividido en dos zonas reactivas:
 
-- **Panel Maestro Izquierdo (~410px)**:
+- **Panel Maestro Izquierdo (`390px`)**:
   - Buscador reactivo en tiempo real con atajo `Ctrl + F`.
-  - Píldoras de filtrado por categoría (Todos, Automatización, Diagnóstico, Cirugía, Limpieza, Redes, Utilidades).
-  - Listado compacto de alta densidad (12-14 edictos visibles simultáneamente sin scroll) con código numérico, nombre, descripción concisa e indicador de nivel de riesgo (`SEGURO`, `ATENCIÓN`, `CRÍTICO`).
+  - Píldoras de filtrado por estado y categoría (`Todos (44)`, `Favoritos`, `Cola`, `Recientes` + `Auto`, `Diag`, `Kernel`, `Limpieza`, `Software`).
+  - Listado compacto plano de alta densidad con nombre, archivo fuente `.ps1` y badge `ADMIN` cuando aplica.
   - Navegación fluida por teclado (flechas `Arriba` / `Abajo`, `Enter` para ejecutar, `Esc` para limpiar búsqueda).
 
-- **Inspector Maestro Derecho (Zona de Análisis Contextual)**:
-  - Tarjeta de detalle profundo del edicto seleccionado.
-  - Indicador visual de riesgo y credenciales UAC requeridas.
-  - Descripción técnica ampliada y ruta física del script ejecutable.
-  - **Gauge de Telemetría Contextual en Vivo**: Muestra instantáneamente el estado del recurso del sistema afectado antes del disparo (uso de CPU, memoria RAM disponible, espacio libre en C:, conectividad de red y versión del SO).
-  - Botón de disparo con iluminación cian de alta potencia y acelerador por tecla `Enter`.
+- **Inspector Maestro Derecho (3 Pestañas Underline)**:
+  - **Ficha Técnica**: propósito, descripción, cirugía interna y pre-chequeo de telemetría en vivo + botón **Ejecutar módulo**.
+  - **Cola de Ejecución**: presets rápidos (`Puesta a Punto`, `Rescate del Sistema`, `Modo Gamer`), presets personalizados y ejecución secuencial con acción post-playbook.
+  - **Historial SQLite**: base local `softtech_telemetry.db` (`winsqlite3.dll`) indexada por serial de placa madre.
 
 - **Telemetría de Cabecera**:
   - Monitor en vivo de CPU, RAM, Disco C:, versión del Kernel y ping de conectividad.
@@ -61,7 +59,7 @@ SoftTech/
 │
 ├── EJECUTABLES/
 │   ├── Purificador_Descargas.exe    # Binario centinela de organización en segundo plano
-│   └── PS1/                         # Cripta de los 42 scripts tácticos de la suite
+│   └── PS1/                         # Cripta de los 44 scripts tácticos de la suite
 │       ├── AnalizadorBSOD_LaPlaga.ps1
 │       ├── AuditorConexiones_LaPlaga.ps1
 │       ├── AuditoriaBateria_LaPlaga.ps1
@@ -170,16 +168,17 @@ SoftTech/
 | **Congelador de Windows Update** | `CongeladorWindowsUpdate_LaPlaga.ps1` | Pausa o deshabilita Windows Update indefinidamente para evitar reinicios forzados en servidores o puestos críticos. |
 | **Gestor Forense de Cuentas Locales** | `GestorCuentas_LaPlaga.ps1` | Creación de cuentas de emergencia, reseteo de contraseñas olvidadas y habilitación del Administrador nativo. |
 
-### 6. 🚀 Periféricos, Invocadores & Scripts Clave (7 Edictos)
+### 6. 🚀 Periféricos, Invocadores & Scripts Clave (8 Edictos)
 | Edicto | Archivo | Descripción |
 | :--- | :--- | :--- |
 | **Probador Integral de Teclado y Audio** | `ProbadorPerifericos_LaPlaga.ps1` | Herramienta interactiva para verificar pulsación de teclas, respuesta de mouse, prueba estéreo y micrófono. |
 | **Copia de Rescate de Emergencia** | `CopiaRescate_LaPlaga.ps1` | Respaldo selectivo ultrarrápido de carpetas de usuario (Escritorio, Documentos, Fotos, etc.) a disco externo. |
 | **Instalador de Software Esencial** | `InstaladorEsencial_LaPlaga.ps1` | Despliegue automatizado vía Winget de Chrome, 7-Zip, VLC, AnyDesk, LibreOffice y herramientas técnicas. |
-| **Invocador de Spicetify CLI (Spotify)** | `InvocadorSpicetify_LaPlaga.ps1` | Despliegue oficial de Spicetify CLI y Marketplace para personalizar Spotify con temas, extensiones y respaldo. |
+| **Invocador de Spicetify CLI (Spotify)** | `InvocadorSpicetify_LaPlaga.ps1` | Despliegue oficial de Spicetify CLI y Marketplace para personalizar Spotify sin privilegios de Administrador. |
 | **Invocador de Chris Titus Tool** | `Invocar_Titus_LaPlaga.ps1` | Descarga y ejecuta en memoria el reconocido toolkit de optimización de Chris Titus Tech (`winutil`). |
 | **Invocador de MAS (Microsoft Activation Scripts)** | `InvocadorMAS_LaPlaga.ps1` | Acceso directo al orquestador oficial abierto de activación de Windows y Office vía HWID/KMS38. |
 | **Invocador de Modo Dios (GodMode)** | `InvocadorGodMode_LaPlaga.ps1` | Crea en el Escritorio la carpeta maestra con acceso directo a las 200+ opciones del Panel de Control de Windows. |
+| **Centinela de Actualizaciones** | `Actualizador_LaPlaga.ps1` | Verifica en GitHub Releases si existe una versión más reciente y permite descargar la edición Portable o Setup. |
 
 ---
 
@@ -188,7 +187,7 @@ SoftTech/
 ### Modalidad 1: Asistencia Remota o USB (Portable)
 1. Copia `SoftTech_Suite.exe` en el Escritorio del equipo cliente o ejecútalo directamente desde una memoria USB.
 2. Haz doble clic en `SoftTech_Suite.exe` (solicitará privilegios de Administrador UAC).
-3. Utiliza el buscador o las categorías para seleccionar el edicto deseado, revisa la telemetría en el inspector derecho y pulsa **Invocar Edicto** o presiona `Enter`.
+3. Utiliza el buscador o las categorías para seleccionar el edicto deseado, revisa la telemetría en el inspector derecho y pulsa **Ejecutar módulo** o presiona `Enter`.
 4. Al cerrar la ventana, la aplicación limpiará automáticamente todos los archivos temporales generados en `%TEMP%\SoftTech`.
 
 ### Modalidad 2: Instalación Permanente en el Taller / Puesto Técnico

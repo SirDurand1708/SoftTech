@@ -548,7 +548,7 @@ function global:Save-HardwareAudit {
     )
     if (-not $script:SqliteReady -or [string]::IsNullOrWhiteSpace($Serial)) { return $null }
     try {
-        $prevList = [SoftTechSqlite]::GetHistory($script:SqliteDbPath, $Serial, 20)
+        $prevList = [SoftTechSqlite]::GetHistory($script:SqliteDbPath, $Serial, 500)
         $prev = if ($prevList -and $prevList.Count -gt 0) { $prevList[0] } else { $null }
         $nowIso = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 
@@ -576,10 +576,12 @@ function global:Save-HardwareAudit {
     }
 }
 
+$script:Bc = [System.Windows.Media.BrushConverter]::new()
+function global:Get-Brush ([string]$hex) { return $script:Bc.ConvertFromString($hex) }
+
 $script:Favorites = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:Recents = [System.Collections.Generic.List[string]]::new()
 $script:Queue = [System.Collections.Generic.List[object]]::new()
-$script:KeepConsoleOpen = $false
 $script:AutoRestore = $false
 $script:SoundEnabled = $true
 $script:PlaybookPostAction = "None" # "None", "Shutdown", "Restart"
@@ -633,7 +635,6 @@ function Save-Preferences {
         $data = @{
             Favorites          = @($script:Favorites)
             Recents            = @($script:Recents | Select-Object -First 10)
-            KeepConsoleOpen    = $script:KeepConsoleOpen
             AutoRestore        = $script:AutoRestore
             SoundEnabled       = $script:SoundEnabled
             PlaybookPostAction = $script:PlaybookPostAction
@@ -1028,13 +1029,13 @@ $tools = @(
     },
     [PSCustomObject]@{
         Id          = "espejo_drivers"
-        Nombre      = (f "Espejo Quir~urgico de Drivers")
+        Nombre      = (f "Auditor e Invocador de Drivers")
         Archivo     = "InvocadorDrivers_LaPlaga.ps1"
-        Categoria   = "Limpieza"
-        CatNombre   = "INF"
+        Categoria   = "Diagnostico"
+        CatNombre   = "DRIVERS"
         ColorTema   = "#f59e0b"
         Icono       = [char]::ConvertFromUtf32(0x1F4E6)
-        Descripcion = (f "Exportaci~on pura de controladores de terceros OEM v~ia DISM: garantiza conservar Wi-Fi, audio y red tras una reinstalaci~on de Windows.")
+        Descripcion = (f "Diagn~ostico del bus PnP, detecci~on de adaptadores gen~ericos, b~usqueda WHQL en Microsoft Catalog e inyecci~on de paquetes INF.")
         RequiereAdmin = $true
     },
     [PSCustomObject]@{
@@ -1317,7 +1318,7 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
 
     # Blindaje Preventivo Automatico (Ejecucion Asincrona en RunspacePool con IDs reales)
     if ($script:AutoRestore -and $isAdmin) {
-        if ($item.Id -match "mantenimiento_expres|sanacion|limpieza_pc|desinfectante|desinstalador_office|gestor_cuentas|hibernacion|uefi|debloat|congelar_update|espejo_drivers|drivers|bloatware") {
+        if ($item.Id -match "mantenimiento_expres|sanacion|limpieza_pc|desinfectante|desinstalador_office|gestor_cuentas|hibernacion|uefi|debloat|congelar_update|espejo_drivers") {
             $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO EN RUNSPACE..."
             try {
                 $psRestore = [powershell]::Create()
@@ -1370,11 +1371,7 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
     $global:TxtEstado.Text = "[$hora] $([char]::ConvertFromUtf32(0x26A1)) INVOCANDO: $($item.Nombre)..."
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
 
-    $psArgs = if ($script:KeepConsoleOpen) {
-        "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$archivoCompleto`""
-    } else {
-        "-NoProfile -ExecutionPolicy Bypass -File `"$archivoCompleto`""
-    }
+    $psArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$archivoCompleto`""
 
     $verb = if ($item.RequiereAdmin -and -not $isAdmin) { "RunAs" } else { "" }
     $runDeElevated = ($item.PSObject.Properties["NoAdmin"] -and $item.NoAdmin -and $isAdmin)
@@ -1488,22 +1485,10 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
 
 # 7. Iconos Vectoriales Nativos (Stitch v4.2 PRO) & Definicion XAML
 $script:IconPaths = @{
-    Ficha       = "M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20 M16,13 H8 M16,17 H8 M10,9 H8"
-    Acta        = "M5,4 H19 A2,2 0 0 1 21,6 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 V6 A2,2 0 0 1 5,4 Z M7,9 H17 M7,13 H17 M7,17 H12"
-    Drivers     = "M7,6 H17 A1,1 0 0 1 18,7 V17 A1,1 0 0 1 17,18 H7 A1,1 0 0 1 6,17 V7 A1,1 0 0 1 7,6 Z M9,9 H15 V15 H9 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22"
-    Shield      = "M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z"
-    SoundOn     = "M11,5 L6,9 H2 V15 H6 L11,19 Z M15.54,8.46 A5,5 0 0 1 15.54,15.53 M19.07,4.93 A10,10 0 0 1 19.07,19.07"
-    SoundMute   = "M11,5 L6,9 H2 V15 H6 L11,19 Z M23,9 L17,15 M17,9 L23,15"
-    Pin         = "M12,17 V22 M9,10.76 A2,2 0 0 1 7.89,12.55 L6.11,13.45 A2,2 0 0 0 5,15.24 V16 A1,1 0 0 0 6,17 H18 A1,1 0 0 0 19,16 V15.24 A2,2 0 0 0 17.89,13.45 L16.11,12.55 A2,2 0 0 1 15,10.76 V7 A1,1 0 0 1 16,6 A2,2 0 0 0 16,2 H8 A2,2 0 0 0 8,6 A1,1 0 0 1 9,7 Z"
-    Hud         = "M4,3 H20 A2,2 0 0 1 22,5 V15 A2,2 0 0 1 20,17 H4 A2,2 0 0 1 2,15 V5 A2,2 0 0 1 4,3 Z M8,21 H16 M12,17 V21 M6,10 H9 L11,7 L13,13 L15,10 H18"
-    Expand      = "M15,3 H21 V9 M9,21 H3 V15 M21,3 L14,10 M3,21 L10,14"
-    Updates     = "M21,15 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V15 M7,10 L12,15 L17,10 M12,15 V3"
-    Play        = "M6,4 L20,12 L6,20 Z"
-    Star        = "M12,2 L15.09,8.26 L22,9.27 L17,14.14 L18.18,21.02 L12,17.77 L5.82,21.02 L7,14.14 L2,9.27 L8.91,8.26 Z"
-    Power       = "M18.36,6.64 A9,9 0 1 1 5.63,6.64 M12,2 V12"
-    Restart     = "M23,4 V10 H17 M20.49,15 A9,9 0 1 1 18.37,5.64 L23,10"
-    AlertShield = "M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z M9,9 L15,15 M15,9 L9,15"
-    Sqlite      = "M21,5 A9,3 0 1 1 3,5 A9,3 0 1 1 21,5 Z M21,12 C21,13.66 17,15 12,15 C7,15 3,13.66 3,12 M3,5 V19 C3,20.66 7,22 12,22 C17,22 21,20.66 21,19 V5"
+    SoundOn   = "M11,5 L6,9 H2 V15 H6 L11,19 Z M15.54,8.46 A5,5 0 0 1 15.54,15.53 M19.07,4.93 A10,10 0 0 1 19.07,19.07"
+    SoundMute = "M11,5 L6,9 H2 V15 H6 L11,19 Z M23,9 L17,15 M17,9 L23,15"
+    Hud       = "M4,3 H20 A2,2 0 0 1 22,5 V15 A2,2 0 0 1 20,17 H4 A2,2 0 0 1 2,15 V5 A2,2 0 0 1 4,3 Z M8,21 H16 M12,17 V21 M6,10 H9 L11,7 L13,13 L15,10 H18"
+    Expand    = "M15,3 H21 V9 M9,21 H3 V15 M21,3 L14,10 M3,21 L10,14"
 }
 
 function global:New-WpfVectorIcon {
@@ -1534,7 +1519,7 @@ function global:New-WpfVectorIcon {
 $xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SOFTTECH SOVEREIGN v4.2.2 PRO // KERNEL ORCHESTRATOR" 
+        Title="SOFTTECH SOVEREIGN v4.2.3 PRO // KERNEL ORCHESTRATOR" 
         Height="840" Width="1260" MinHeight="540" MinWidth="380"
         WindowStartupLocation="CenterScreen" Background="#0F1511"
         WindowStyle="None" ResizeMode="CanResize"
@@ -1733,7 +1718,7 @@ $xaml = @'
                         </Canvas>
                     </Border>
                     <TextBlock Name="TxtAppTitle" Text="SoftTech Sovereign" Foreground="#DEE4DE" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center"/>
-                    <TextBlock Name="TxtAppVersion" Text="v4.2 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Name="TxtAppVersion" Text="v4.2.3 Pro" Foreground="#87948B" FontSize="11.5" Margin="7,1,8,0" VerticalAlignment="Center"/>
                     <Border Name="BorderUac" Background="#1A3A2B" BorderBrush="#2E5C45" BorderThickness="1" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
                         <TextBlock Name="TxtUacBadge" Text="ROOT ADMIN" Foreground="#68DBA9" FontSize="9.5" FontWeight="Bold"/>
                     </Border>
@@ -1780,17 +1765,11 @@ $xaml = @'
                     </Button>
 
                     <Button Name="BtnToggleSound" Style="{StaticResource TerminalActionBtn}" ToolTip="Sonido / Silencio" Margin="0,0,4,0" Padding="7,5">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Name="IconSound" Data="M11,5 L6,9 H2 V15 H6 L11,19 Z M15.54,8.46 A5,5 0 0 1 15.54,15.53 M19.07,4.93 A10,10 0 0 1 19.07,19.07" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" VerticalAlignment="Center"/>
-                            <TextBlock Name="TxtToggleSound" Text="" Visibility="Collapsed"/>
-                        </StackPanel>
+                        <Path Name="IconSound" Data="M11,5 L6,9 H2 V15 H6 L11,19 Z M15.54,8.46 A5,5 0 0 1 15.54,15.53 M19.07,4.93 A10,10 0 0 1 19.07,19.07" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" VerticalAlignment="Center"/>
                     </Button>
 
                     <Button Name="BtnAlwaysOnTop" Style="{StaticResource TerminalActionBtn}" ToolTip="Fijar siempre en primer plano" Margin="0,0,4,0" Padding="7,5">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Name="IconPin" Data="M12,17 V22 M9,10.76 A2,2 0 0 1 7.89,12.55 L6.11,13.45 A2,2 0 0 0 5,15.24 V16 A1,1 0 0 0 6,17 H18 A1,1 0 0 0 19,16 V15.24 A2,2 0 0 0 17.89,13.45 L16.11,12.55 A2,2 0 0 1 15,10.76 V7 A1,1 0 0 1 16,6 A2,2 0 0 0 16,2 H8 A2,2 0 0 0 8,6 A1,1 0 0 1 9,7 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" VerticalAlignment="Center"/>
-                            <TextBlock Name="TxtAlwaysOnTop" Text="" Visibility="Collapsed"/>
-                        </StackPanel>
+                        <Path Name="IconPin" Data="M12,17 V22 M9,10.76 A2,2 0 0 1 7.89,12.55 L6.11,13.45 A2,2 0 0 0 5,15.24 V16 A1,1 0 0 0 6,17 H18 A1,1 0 0 0 19,16 V15.24 A2,2 0 0 0 17.89,13.45 L16.11,12.55 A2,2 0 0 1 15,10.76 V7 A1,1 0 0 1 16,6 A2,2 0 0 0 16,2 H8 A2,2 0 0 0 8,6 A1,1 0 0 1 9,7 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#BCCAC0" StrokeThickness="1.8" VerticalAlignment="Center"/>
                     </Button>
 
                     <Button Name="BtnToggleMiniHud" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
@@ -1875,7 +1854,6 @@ $xaml = @'
                 <TextBlock x:Name="TxtTeleSO" Text="SO ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtTeleNet" Text="RED ..." Foreground="#68DBA9" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <TextBlock x:Name="TxtTeleBateria" Text="" Visibility="Collapsed"/>
             </StackPanel>
         </Border>
 
@@ -2012,7 +1990,6 @@ $xaml = @'
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtInspIcon" Text="" Visibility="Collapsed"/>
                                     <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#DEE4DE" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
@@ -2327,10 +2304,8 @@ $iconBlindaje         = $window.FindName("IconBlindaje")
 $txtToggleBlindaje    = $window.FindName("TxtToggleBlindaje")
 $btnToggleSound       = $window.FindName("BtnToggleSound")
 $iconSound            = $window.FindName("IconSound")
-$txtToggleSound       = $window.FindName("TxtToggleSound")
 $btnAlwaysOnTop       = $window.FindName("BtnAlwaysOnTop")
 $iconPin              = $window.FindName("IconPin")
-$txtAlwaysOnTop       = $window.FindName("TxtAlwaysOnTop")
 $btnToggleMiniHud     = $window.FindName("BtnToggleMiniHud")
 $iconHud              = $window.FindName("IconHud")
 $txtToggleMiniHud     = $window.FindName("TxtToggleMiniHud")
@@ -2391,8 +2366,8 @@ $btnEjecutarCola       = $window.FindName("BtnEjecutarCola")
 $script:TxtInspBreadcrumb   = $window.FindName("TxtInspBreadcrumb")
 $script:BorderInspBreadcrumb= $window.FindName("BorderInspBreadcrumb")
 $script:BorderInspAdmin     = $window.FindName("BorderInspAdmin")
-$script:TxtInspIcon         = $window.FindName("TxtInspIcon")
 $script:TxtInspTitle        = $window.FindName("TxtInspTitle")
+$script:TxtInspLastExec     = $window.FindName("TxtInspLastExec")
 $script:TxtInspRiesgoBadge  = $window.FindName("TxtInspRiesgoBadge")
 $script:TxtInspSintoma      = $window.FindName("TxtInspSintoma")
 $script:TxtInspDesc         = $window.FindName("TxtInspDesc")
@@ -2412,7 +2387,6 @@ $script:TxtTeleGPU     = $window.FindName("TxtTeleGPU")
 $script:TxtTeleRam     = $window.FindName("TxtTeleRam")
 $script:TxtTeleDisco   = $window.FindName("TxtTeleDisco")
 $script:TxtTeleSO      = $window.FindName("TxtTeleSO")
-$script:TxtTeleBateria = $window.FindName("TxtTeleBateria")
 $script:TxtTeleNet     = $window.FindName("TxtTeleNet")
 
 # Poblado Inicial de Telemetria (Iconos Vectoriales en XAML / 1 Linea Stitch)
@@ -2422,9 +2396,8 @@ $script:TxtTeleGPU.Text     = "GPU $telemetriaGPU"
 $script:TxtTeleRam.Text     = "RAM $($telemetriaRamGB) GB"
 $script:TxtTeleDisco.Text   = "DISCO C: $($telemetriaDisco) GB libres"
 $script:TxtTeleSO.Text      = "SO $telemetriaSO"
-$script:TxtTeleBateria.Text = "ENERGIA $telemetriaBateria"
 $script:TxtTeleNet.Text     = "RED $telemetriaNet"
-$script:TxtTeleNet.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
+$script:TxtTeleNet.Foreground = $script:Bc.ConvertFromString("#68DBA9")
 
 # Sincronizacion Inicial de Botones (Stitch Dark Forest)
 function Update-BlindajeUI {
@@ -2446,7 +2419,7 @@ function Update-BlindajeUI {
 Update-BlindajeUI
 
 function Update-SoundUI {
-    $bc = [System.Windows.Media.BrushConverter]::new()
+    $bc = $script:Bc
     if ($script:SoundEnabled) {
         $btnToggleSound.Background = $bc.ConvertFromString("#1B211D")
         $btnToggleSound.BorderBrush = $bc.ConvertFromString("#3D4A42")
@@ -2455,7 +2428,6 @@ function Update-SoundUI {
             $iconSound.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["SoundOn"])
             $iconSound.Stroke = $bc.ConvertFromString("#68DBA9")
         }
-        $txtToggleSound.Text = "Sonido"
     } else {
         $btnToggleSound.Background = $bc.ConvertFromString("#93000A")
         $btnToggleSound.BorderBrush = $bc.ConvertFromString("#FFB4AB")
@@ -2464,7 +2436,6 @@ function Update-SoundUI {
             $iconSound.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["SoundMute"])
             $iconSound.Stroke = $bc.ConvertFromString("#FFDAD6")
         }
-        $txtToggleSound.Text = "Silencio"
     }
 }
 Update-SoundUI
@@ -2789,7 +2760,7 @@ $btnToggleMiniHud.Add_Click({
         if ($btnCatLimp) { $btnCatLimp.Content = "Limp" }
         if ($btnCatHerr) { $btnCatHerr.Content = "Soft" }
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech HUD" }
-        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2.3" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT" } else { "USER" } }
         if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar herramienta... (Ctrl+F)" }
         if ($iconHud) {
@@ -2814,7 +2785,7 @@ $btnToggleMiniHud.Add_Click({
         if ($btnCatLimp) { $btnCatLimp.Content = "Limpieza" }
         if ($btnCatHerr) { $btnCatHerr.Content = "Software" }
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech Sovereign" }
-        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2 Pro" }
+        if ($txtAppVersion) { $txtAppVersion.Text = "v4.2.3 Pro" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT ADMIN" } else { "USER LIMITADO" } }
         if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar edicto... (Ctrl+F)" }
         if ($iconHud) {
@@ -3350,11 +3321,13 @@ $script:ActualizarInspector = {
 
     # Cabecera
     $script:TxtInspBreadcrumb.Text = "$($item.CatNombre) // $($item.Categoria.ToUpper())"
-    $script:BorderInspBreadcrumb.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($item.ColorTema)
-    $script:TxtInspBreadcrumb.Foreground   = [System.Windows.Media.BrushConverter]::new().ConvertFromString($item.ColorTema)
-    
-    $script:TxtInspIcon.Text  = $item.Icono
+    $script:BorderInspBreadcrumb.BorderBrush = $script:Bc.ConvertFromString($item.ColorTema)
+    $script:TxtInspBreadcrumb.Foreground   = $script:Bc.ConvertFromString($item.ColorTema)
+
     $script:TxtInspTitle.Text = $item.Nombre
+    if ($script:TxtInspLastExec) {
+        $script:TxtInspLastExec.Text = if ($script:Recents.Contains($item.Id)) { "Ejecutado recientemente" } else { "Sin ejecuciones previas" }
+    }
 
     if ($item.RequiereAdmin) {
         $script:BorderInspAdmin.Visibility = [System.Windows.Visibility]::Visible
@@ -3362,15 +3335,15 @@ $script:ActualizarInspector = {
         $script:BorderInspAdmin.Visibility = [System.Windows.Visibility]::Collapsed
     }
 
-    $script:TxtInspRiesgoBadge.Text = if ($item.Riesgo) { $item.Riesgo } else { "100% INOCUO" }
-    $script:TxtInspSintoma.Text     = if ($item.Sintoma) { $item.Sintoma } else { $item.Descripcion }
+    $script:TxtInspRiesgoBadge.Text = "NO DESTRUCTIVO"
+    $script:TxtInspSintoma.Text     = $item.Descripcion
     $script:TxtInspDesc.Text        = $item.Descripcion
-    $script:TxtInspOperaciones.Text = if ($item.Operaciones) { $item.Operaciones } else { (f "Ejecuci~on de directivas de kernel en $($item.Archivo)") }
+    $script:TxtInspOperaciones.Text = (f "Ejecuci~on de directivas de kernel en $($item.Archivo)")
     $script:TxtInspFile.Text        = "EJECUTABLES\PS1\$($item.Archivo)"
 
-    # Pre-Chequeo Dinamico Segun Categoria y Tipo de Edicto (leyendo $global:telemetria*)
-    $bc = [System.Windows.Media.BrushConverter]::new()
-    if ($item.TipoPrecheck -eq "disk" -or $item.Id -match "smart|disco|limpieza|hibernacion|onedrive|descargas") {
+    # Pre-Chequeo Dinamico Segun Categoria (leyendo $global:telemetria*)
+    $bc = $script:Bc
+    if ($item.Id -match "smart|disco|limpieza|hibernacion|onedrive|descargas") {
         $script:TxtInspMetric1Label.Text = (f "DISCO C: ESPACIO LIBRE")
         $script:TxtInspMetric1Val.Text   = "$($global:telemetriaDisco) GB / $($global:telemetriaDiscoTotal) GB"
         $script:TxtInspMetric1Val.Foreground = $bc.ConvertFromString("#68DBA9")
@@ -3379,7 +3352,7 @@ $script:ActualizarInspector = {
         $script:TxtInspMetric2Val.Text   = if ($global:telemetriaDisco -gt 15) { (f "Capacidad Adecuada") } else { (f "Espacio Cr~itico") }
         $script:TxtInspMetric2Val.Foreground = if ($global:telemetriaDisco -gt 15) { $bc.ConvertFromString("#68DBA9") } else { $bc.ConvertFromString("#FFB4AB") }
     }
-    elseif ($item.TipoPrecheck -eq "cpu" -or $item.Id -match "stress|rendimiento|oraculo|virus|desinfectante") {
+    elseif ($item.Id -match "stress|rendimiento|oraculo|virus|desinfectante") {
         $script:TxtInspMetric1Label.Text = (f "PROCESADOR PRINCIPAL")
         $script:TxtInspMetric1Val.Text   = if ($global:cpuInfo) { "$($global:cpuInfo.NumberOfCores)C / $($global:cpuInfo.NumberOfLogicalProcessors)T" } else { "Multin~ucleo" }
         $script:TxtInspMetric1Val.Foreground = $bc.ConvertFromString("#FFB77D")
@@ -3388,7 +3361,7 @@ $script:ActualizarInspector = {
         $script:TxtInspMetric2Val.Text   = (f "Modo Rendimiento")
         $script:TxtInspMetric2Val.Foreground = $bc.ConvertFromString("#68DBA9")
     }
-    elseif ($item.TipoPrecheck -eq "ram" -or $item.Id -match "debloat") {
+    elseif ($item.Id -match "debloat") {
         $script:TxtInspMetric1Label.Text = (f "MEMORIA F~ISICA INSTALADA")
         $script:TxtInspMetric1Val.Text   = "$($global:telemetriaRamGB) GB RAM"
         $script:TxtInspMetric1Val.Foreground = $bc.ConvertFromString("#A4D0B8")
@@ -3439,7 +3412,7 @@ $script:FilasEdictos = @()
 
 $script:RefrescarEstiloSeleccion = {
     param($selectedId)
-    $bc = [System.Windows.Media.BrushConverter]::new()
+    $bc = $script:Bc
     foreach ($child in $script:FilasEdictos) {
         $sel = ($child.Tag.Id -eq $selectedId)
         if ($sel) {
@@ -3451,51 +3424,50 @@ $script:RefrescarEstiloSeleccion = {
             $child.BorderBrush = $bc.ConvertFromString("#1E2621")
             $child.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
         }
-        $gr = $child.Child
-        $starCtrl = $gr.Children[0]
-        $isFav = $script:Favorites.Contains($child.Tag.Id)
-        if ($starCtrl -is [System.Windows.Controls.TextBlock]) {
-            if ($script:IsMiniHud) {
-                $starCtrl.Visibility = [System.Windows.Visibility]::Visible
-                if ($isFav) {
-                    $starCtrl.Text = "$([char]::ConvertFromUtf32(0x2B50))"
-                    $starCtrl.Foreground = $bc.ConvertFromString("#FFB77D")
-                } else {
-                    $starCtrl.Text = "$([char]::ConvertFromUtf32(0x2606))"
-                    $starCtrl.Foreground = $bc.ConvertFromString("#6C7A71")
-                }
-            } else {
-                $starCtrl.Text = "$([char]::ConvertFromUtf32(0x2B50))"
-                $starCtrl.Foreground = $bc.ConvertFromString("#FFB77D")
-                $starCtrl.Visibility = if ($isFav) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            }
-        }
-        $badgeStack = $gr.Children[3]
-        $runBdgRef = if ($script:DictBadgesRunning.ContainsKey($child.Tag.Id)) { $script:DictBadgesRunning[$child.Tag.Id] } else { $null }
-        foreach ($bChild in $badgeStack.Children) {
-            if ($bChild -is [System.Windows.Controls.TextBlock]) {
-                $bChild.Visibility = if ($sel -and -not $script:IsMiniHud) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            } elseif ($bChild -is [System.Windows.Controls.Button]) {
+        $refs = $child.UiRefs
+        if ($refs) {
+            $isFav = $script:Favorites.Contains($child.Tag.Id)
+            if ($refs.Star) {
                 if ($script:IsMiniHud) {
-                    $bChild.Visibility = [System.Windows.Visibility]::Visible
-                    $bChild.Width = 30
-                    $bChild.Height = 30
-                    $bChild.Padding = New-Object System.Windows.Thickness(0)
-                    $bChild.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0)
-                    if ($sel) {
-                        $bChild.Background = $bc.ConvertFromString("#68DBA9")
-                        $bChild.Foreground = $bc.ConvertFromString("#003825")
-                        $bChild.BorderBrush = $bc.ConvertFromString("#68DBA9")
+                    $refs.Star.Visibility = [System.Windows.Visibility]::Visible
+                    if ($isFav) {
+                        $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2B50))"
+                        $refs.Star.Foreground = $bc.ConvertFromString("#FFB77D")
                     } else {
-                        $bChild.Background = $bc.ConvertFromString("#1B231E")
-                        $bChild.Foreground = $bc.ConvertFromString("#68DBA9")
-                        $bChild.BorderBrush = $bc.ConvertFromString("#2E3B33")
+                        $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2606))"
+                        $refs.Star.Foreground = $bc.ConvertFromString("#6C7A71")
                     }
                 } else {
-                    $bChild.Visibility = [System.Windows.Visibility]::Collapsed
+                    $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2B50))"
+                    $refs.Star.Foreground = $bc.ConvertFromString("#FFB77D")
+                    $refs.Star.Visibility = if ($isFav) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
                 }
-            } elseif ($bChild -is [System.Windows.Controls.Border] -and $bChild -ne $runBdgRef) {
-                $bChild.Visibility = if ($script:IsMiniHud) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
+            }
+            if ($refs.Arrow) {
+                $refs.Arrow.Visibility = if ($sel -and -not $script:IsMiniHud) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+            }
+            if ($refs.QuickRun) {
+                if ($script:IsMiniHud) {
+                    $refs.QuickRun.Visibility = [System.Windows.Visibility]::Visible
+                    $refs.QuickRun.Width = 30
+                    $refs.QuickRun.Height = 30
+                    $refs.QuickRun.Padding = New-Object System.Windows.Thickness(0)
+                    $refs.QuickRun.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0)
+                    if ($sel) {
+                        $refs.QuickRun.Background = $bc.ConvertFromString("#68DBA9")
+                        $refs.QuickRun.Foreground = $bc.ConvertFromString("#003825")
+                        $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#68DBA9")
+                    } else {
+                        $refs.QuickRun.Background = $bc.ConvertFromString("#1B231E")
+                        $refs.QuickRun.Foreground = $bc.ConvertFromString("#68DBA9")
+                        $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#2E3B33")
+                    }
+                } else {
+                    $refs.QuickRun.Visibility = [System.Windows.Visibility]::Collapsed
+                }
+            }
+            if ($refs.AdminBadge) {
+                $refs.AdminBadge.Visibility = if ($script:IsMiniHud) { [System.Windows.Visibility]::Collapsed } else { [System.Windows.Visibility]::Visible }
             }
         }
     }
@@ -3515,14 +3487,12 @@ foreach ($item in $tools) {
     $row.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#1E2621")
     $row.BorderThickness = New-Object System.Windows.Thickness(0, 0, 0, 1)
 
-    # Grid interno de la fila (Star + Icono + Texto + QuickPlay + Badges)
+    # Grid interno de la fila (Star + Texto + QuickPlay + Badges)
     $gridRow = New-Object System.Windows.Controls.Grid
     $colStar = New-Object System.Windows.Controls.ColumnDefinition; $colStar.Width = [System.Windows.GridLength]::Auto
-    $colIco  = New-Object System.Windows.Controls.ColumnDefinition; $colIco.Width = [System.Windows.GridLength]::Auto
     $colTxt  = New-Object System.Windows.Controls.ColumnDefinition; $colTxt.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
     $colBdg  = New-Object System.Windows.Controls.ColumnDefinition; $colBdg.Width = [System.Windows.GridLength]::Auto
     [void]$gridRow.ColumnDefinitions.Add($colStar)
-    [void]$gridRow.ColumnDefinitions.Add($colIco)
     [void]$gridRow.ColumnDefinitions.Add($colTxt)
     [void]$gridRow.ColumnDefinitions.Add($colBdg)
 
@@ -3558,13 +3528,6 @@ foreach ($item in $tools) {
     [System.Windows.Controls.Grid]::SetColumn($txtStar, 0)
     [void]$gridRow.Children.Add($txtStar)
 
-    # Icono oculto (Stitch usa filas limpias sin emojis oscuros)
-    $txtIco = New-Object System.Windows.Controls.TextBlock
-    $txtIco.Text = ""
-    $txtIco.Visibility = [System.Windows.Visibility]::Collapsed
-    [System.Windows.Controls.Grid]::SetColumn($txtIco, 1)
-    [void]$gridRow.Children.Add($txtIco)
-
     # Textos (Nombre + Archivo con tokens Stitch)
     $spTxt = New-Object System.Windows.Controls.StackPanel
     $spTxt.VerticalAlignment = "Center"
@@ -3584,7 +3547,7 @@ foreach ($item in $tools) {
     $txtSub.TextTrimming = "CharacterEllipsis"
     [void]$spTxt.Children.Add($txtSub)
 
-    [System.Windows.Controls.Grid]::SetColumn($spTxt, 2)
+    [System.Windows.Controls.Grid]::SetColumn($spTxt, 1)
     [void]$gridRow.Children.Add($spTxt)
 
     # Badges, QuickPlay Hover & Flecha
@@ -3634,9 +3597,10 @@ foreach ($item in $tools) {
     })
     [void]$spBdg.Children.Add($btnQuickRun)
 
+    $bdgAdmRef = $null
     if ($item.RequiereAdmin) {
         $bdgAdm = New-Object System.Windows.Controls.Border
-        $bdgAdm.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#D97707")
+        $bdgAdm.Background = $script:Bc.ConvertFromString("#D97707")
         $bdgAdm.BorderThickness = New-Object System.Windows.Thickness(0)
         $bdgAdm.CornerRadius = New-Object System.Windows.CornerRadius(3)
         $bdgAdm.Padding = New-Object System.Windows.Thickness(6, 2, 6, 2)
@@ -3646,22 +3610,30 @@ foreach ($item in $tools) {
         $txtA.Text = "ADMIN"
         $txtA.FontSize = 9
         $txtA.FontWeight = "Bold"
-        $txtA.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2F1500")
+        $txtA.Foreground = $script:Bc.ConvertFromString("#2F1500")
         $bdgAdm.Child = $txtA
         [void]$spBdg.Children.Add($bdgAdm)
+        $bdgAdmRef = $bdgAdm
     }
 
     # Flecha de Seleccion
     $txtArrow = New-Object System.Windows.Controls.TextBlock
     $txtArrow.Text = "$([char]::ConvertFromUtf32(0x25B6))"
     $txtArrow.FontSize = 9.5
-    $txtArrow.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
+    $txtArrow.Foreground = $script:Bc.ConvertFromString("#68DBA9")
     $txtArrow.VerticalAlignment = "Center"
     $txtArrow.Visibility = [System.Windows.Visibility]::Collapsed
     [void]$spBdg.Children.Add($txtArrow)
 
-    [System.Windows.Controls.Grid]::SetColumn($spBdg, 3)
+    [System.Windows.Controls.Grid]::SetColumn($spBdg, 2)
     [void]$gridRow.Children.Add($spBdg)
+
+    $row | Add-Member -NotePropertyName UiRefs -NotePropertyValue ([PSCustomObject]@{
+        Star       = $txtStar
+        QuickRun   = $btnQuickRun
+        AdminBadge = $bdgAdmRef
+        Arrow      = $txtArrow
+    })
 
     $row.Child = $gridRow
 
@@ -3691,19 +3663,6 @@ foreach ($item in $tools) {
             Write-SoftTechCrashLog -Context "ctx.EjecutarEdicto" -ErrorRecord $_
         }
     })
-    $m2 = New-Object System.Windows.Controls.MenuItem; $m2.Header = "$([char]::ConvertFromUtf32(0x26A1)) Ejecutar y Auto-Cerrar"
-    $m2.Tag = $item; $m2.Add_Click({ 
-        $old = $script:KeepConsoleOpen
-        try {
-            $script:KeepConsoleOpen = $false
-            Invoke-ToolExecution $this.Tag
-        } catch {
-            Play-Sound "Hand"
-            Write-SoftTechCrashLog -Context "ctx.EjecutarAutoCerrar" -ErrorRecord $_
-        } finally {
-            $script:KeepConsoleOpen = $old
-        }
-    })
     $m3 = New-Object System.Windows.Controls.MenuItem; $m3.Header = "$([char]::ConvertFromUtf32(0x2795)) Anadir a Cola Playbook"
     $m3.Tag = $item; $m3.Add_Click({ Add-ToQueue $this.Tag })
     $m4 = New-Object System.Windows.Controls.MenuItem; $m4.Header = "$([char]::ConvertFromUtf32(0x1F4CB)) Copiar Ruta del Script"
@@ -3718,7 +3677,6 @@ foreach ($item in $tools) {
     })
 
     [void]$ctx.Items.Add($m1)
-    [void]$ctx.Items.Add($m2)
     [void]$ctx.Items.Add($m3)
     [void]$ctx.Items.Add($m4)
     $row.ContextMenu = $ctx
@@ -3726,16 +3684,16 @@ foreach ($item in $tools) {
     # Hover
     $row.Add_MouseEnter({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
-            $this.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#141B16")
+            $this.Background = $script:Bc.ConvertFromString("#141B16")
         }
-        $bRun = $this.Child.Children[3].Children[1]
+        $bRun = if ($this.UiRefs) { $this.UiRefs.QuickRun } else { $null }
         if ($bRun -and -not $script:IsMiniHud) { $bRun.Visibility = [System.Windows.Visibility]::Visible }
     })
     $row.Add_MouseLeave({
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
             $this.Background = [System.Windows.Media.Brushes]::Transparent
         }
-        $bRun = $this.Child.Children[3].Children[1]
+        $bRun = if ($this.UiRefs) { $this.UiRefs.QuickRun } else { $null }
         if ($bRun -and -not $script:IsMiniHud) { $bRun.Visibility = [System.Windows.Visibility]::Collapsed }
     })
 
@@ -3744,6 +3702,47 @@ foreach ($item in $tools) {
 }
 
 # 11. Filtrado Reactivo de Visibilidad (Sin re-instanciar controles)
+$script:KwAlias = @{
+    "lento"       = @("limpieza_pc", "rendimiento", "debloat", "hibernacion", "purga_descargas")
+    "lag"         = @("rendimiento", "dns_gaming", "limpieza_pc")
+    "bsod"        = @("bsod", "sanacion", "smart", "stress")
+    "azul"        = @("bsod", "sanacion")
+    "pantallazo"  = @("bsod", "sanacion")
+    "wifi"        = @("wifi", "redes", "dns_gaming")
+    "internet"    = @("redes", "dns_gaming", "purificador_hosts")
+    "red"         = @("redes", "wifi", "dns_gaming", "auditor_red")
+    "impresora"   = @("reparar_spooler")
+    "spooler"     = @("reparar_spooler")
+    "imprimir"    = @("reparar_spooler")
+    "virus"       = @("desinfectante", "exorcismo_usb", "purificador_hosts")
+    "malware"     = @("desinfectante", "exorcismo_usb")
+    "usb"         = @("exorcismo_usb", "desbloqueador_archivos")
+    "office"      = @("desinstalador_office", "desbloqueador_archivos")
+    "word"        = @("desinstalador_office")
+    "excel"       = @("desinstalador_office")
+    "calor"       = @("stress", "suministros")
+    "temperatura" = @("stress", "suministros")
+    "ventilador"  = @("stress")
+    "driver"      = @("oraculo", "espejo_drivers", "probador_perifericos")
+    "controlador" = @("oraculo", "espejo_drivers", "probador_perifericos")
+    "disco"       = @("smart", "limpieza_pc", "hibernacion", "purga_descargas")
+    "smart"       = @("smart")
+    "espacio"     = @("limpieza_pc", "hibernacion", "purga_descargas", "purga_onedrive")
+    "tienda"      = @("reparar_tienda", "debloat")
+    "store"       = @("reparar_tienda")
+    "update"      = @("reparar_update", "congelar_update", "actualizador")
+    "actualizar"  = @("reparar_update", "congelar_update", "actualizador")
+    "barra"       = @("taskbar", "menu_clasico")
+    "tareas"      = @("taskbar")
+    "licencia"    = @("licencia_oem", "mas_activador", "suministros")
+    "key"         = @("licencia_oem", "mas_activador")
+    "activar"     = @("licencia_oem", "mas_activador")
+    "bateria"     = @("bateria", "suministros")
+    "bios"        = @("uefi", "dmi", "licencia_oem")
+    "backup"      = @("copia_rescate", "blindaje", "espejo_drivers")
+    "restaurar"   = @("blindaje", "copia_rescate")
+}
+
 $script:RenderLista = {
     $filtroTexto = if ($script:TxtBusqueda.Text) { $script:TxtBusqueda.Text.Trim().ToLower() } else { "" }
     $script:ItemsVisibles = @()
@@ -3763,62 +3762,12 @@ $script:RenderLista = {
 
         # Filtro de Busqueda Inteligente con Diccionario Tecnico
         if ($visible -and $filtroTexto) {
-            $kwAlias = @{
-                "lento"       = @("limpieza_pc", "rendimiento", "debloat", "hibernacion", "purga_descargas")
-                "lag"         = @("rendimiento", "dns_gaming", "limpieza_pc")
-                "bsod"        = @("bsod", "sanacion", "smart", "stress")
-                "azul"        = @("bsod", "sanacion")
-                "pantallazo"  = @("bsod", "sanacion")
-                "wifi"        = @("wifi", "redes", "dns_gaming")
-                "internet"    = @("redes", "dns_gaming", "purificador_hosts")
-                "red"         = @("redes", "wifi", "dns_gaming", "auditor_red")
-                "impresora"   = @("reparar_spooler")
-                "spooler"     = @("reparar_spooler")
-                "imprimir"    = @("reparar_spooler")
-                "virus"       = @("desinfectante", "exorcismo_usb", "purificador_hosts")
-                "malware"     = @("desinfectante", "exorcismo_usb")
-                "usb"         = @("exorcismo_usb", "desbloqueador_archivos")
-                "office"      = @("desinstalador_office", "desbloqueador_archivos")
-                "word"        = @("desinstalador_office")
-                "excel"       = @("desinstalador_office")
-                "calor"       = @("stress", "suministros")
-                "temperatura" = @("stress", "suministros")
-                "ventilador"  = @("stress")
-                "driver"      = @("oraculo", "espejo_drivers", "probador_perifericos")
-                "controlador" = @("oraculo", "espejo_drivers", "probador_perifericos")
-                "disco"       = @("smart", "limpieza_pc", "hibernacion", "purga_descargas")
-                "smart"       = @("smart")
-                "espacio"     = @("limpieza_pc", "hibernacion", "purga_descargas", "purga_onedrive")
-                "tienda"      = @("reparar_tienda", "debloat")
-                "store"       = @("reparar_tienda")
-                "update"      = @("reparar_update", "congelar_update", "actualizador")
-                "actualizar"  = @("reparar_update", "congelar_update", "actualizador")
-                "barra"       = @("taskbar", "menu_clasico")
-                "tareas"      = @("taskbar")
-                "licencia"    = @("licencia_oem", "mas_activador", "suministros")
-                "key"         = @("licencia_oem", "mas_activador")
-                "activar"     = @("licencia_oem", "mas_activador")
-                "bateria"     = @("bateria", "suministros")
-                "bios"        = @("uefi", "dmi", "licencia_oem")
-                "backup"      = @("copia_rescate", "blindaje", "espejo_drivers")
-                "restaurar"   = @("blindaje", "copia_rescate")
-            }
-
-            $aliasMatch = $false
-            if ($kwAlias.ContainsKey($filtroTexto) -and $kwAlias[$filtroTexto] -contains $item.Id) {
-                $aliasMatch = $true
-            }
-
-            $sintomaTxt = if ($item.Sintoma) { $item.Sintoma.ToLower() } else { "" }
-            $operacTxt  = if ($item.Operaciones) { $item.Operaciones.ToLower() } else { "" }
-
+            $aliasMatch = ($script:KwAlias.ContainsKey($filtroTexto) -and $script:KwAlias[$filtroTexto] -contains $item.Id)
             $match = $aliasMatch -or
                      ($item.Nombre.ToLower().Contains($filtroTexto)) -or 
                      ($item.Descripcion.ToLower().Contains($filtroTexto)) -or 
                      ($item.CatNombre.ToLower().Contains($filtroTexto)) -or 
-                     ($item.Archivo.ToLower().Contains($filtroTexto)) -or
-                     ($sintomaTxt.Contains($filtroTexto)) -or
-                     ($operacTxt.Contains($filtroTexto))
+                     ($item.Archivo.ToLower().Contains($filtroTexto))
 
             if (-not $match) { $visible = $false }
         }
@@ -4342,32 +4291,27 @@ public static class SoftTechWindowChromeFix {
         $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($window)).Handle
         $src = [System.Windows.Interop.HwndSource]::FromHwnd($hwnd)
         if ($src) {
-            $src.AddHook([SoftTechWindowChromeFix]::GetHook())
+            $script:WindowHookSource = $src
+            $script:WindowHookDelegate = [SoftTechWindowChromeFix]::GetHook()
+            $src.AddHook($script:WindowHookDelegate)
         }
     } catch {
         Write-SoftTechCrashLog -Context "WindowChrome.WM_GETMINMAXINFO" -ErrorRecord $_
     }
 })
 
-# Optimizacion de Memoria RAM en Reposo (Working Set Trimming)
 $window.Add_StateChanged({
     if ($window.Content) {
         $window.Content.Margin = New-Object System.Windows.Thickness(0)
-    }
-    if ($window.WindowState -eq [System.Windows.WindowState]::Minimized) {
-        [System.GC]::Collect()
-        [System.GC]::WaitForPendingFinalizers()
-        [System.GC]::Collect()
-        try {
-            $currentProc = [System.Diagnostics.Process]::GetCurrentProcess()
-            $currentProc.MinWorkingSet = [System.IntPtr]::new(1024 * 1024)
-        } catch {}
     }
 })
 
 # Auto-limpieza en TEMP y cierre de RunspacePool
 $window.Add_Closed({
     try {
+        if ($script:WindowHookSource -and $script:WindowHookDelegate) {
+            $script:WindowHookSource.RemoveHook($script:WindowHookDelegate)
+        }
         if ($script:TelemetryRefreshTimer) { $script:TelemetryRefreshTimer.Stop() }
         foreach ($tm in @($script:ActiveTimers)) {
             try { $tm.Stop() } catch {}

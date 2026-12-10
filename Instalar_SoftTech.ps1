@@ -13,7 +13,7 @@ $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - INSTALADOR DE SISTEMA"
 Clear-Host
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.2.2 // LA PLAGA           " -ForegroundColor Cyan
+Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.2.3 // LA PLAGA           " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Iniciando despliegue de instalacion permanente en el sistema operativo..." -ForegroundColor DarkGray
 Write-Host ""
@@ -169,8 +169,8 @@ try {
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
     $uninstCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstScript`""
     
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.2.2 [La Plaga Edition]" -Force
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.2.2" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.2.3 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.2.3" -Force
     Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
     Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
     Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force
@@ -183,7 +183,7 @@ try {
 }
 
 Write-Host "`n==============================================================================" -ForegroundColor Green
-Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.2.2          " -ForegroundColor Green
+Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.2.3          " -ForegroundColor Green
 Write-Host "==============================================================================" -ForegroundColor Green
 Write-Host "  Ubicacion: $installDir" -ForegroundColor White
 Write-Host "  Accesos  : Menu Inicio y Escritorio con icono oficial." -ForegroundColor White

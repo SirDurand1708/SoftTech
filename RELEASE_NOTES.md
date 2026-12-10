@@ -1,4 +1,4 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.2.2 PRO // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.2.3 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
 ```
@@ -8,10 +8,10 @@
   ╚════██║██║   ██║██╔══╝     ██║      ██║   ██╔══╝  ██║     ██╔══██║
   ███████║╚██████╔╝██║        ██║      ██║   ███████╗╚██████╗██║  ██║
   ╚══════╝ ╚═════╝ ╚═╝        ╚═╝      ╚═╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝
-  SOVEREIGN v4.2.2 PRO // STITCH DARK FOREST, WINGET AUTONOMO & RUNSPACES
+  SOVEREIGN v4.2.3 PRO // STITCH DARK FOREST, WINGET AUTONOMO & ESTABILIDAD TOTAL
 ```
 
-[![Release](https://img.shields.io/badge/Release-v4.2.2%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.2.2)
+[![Release](https://img.shields.io/badge/Release-v4.2.3%20PRO-00f0ff?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SirDurand1708/SoftTech/releases/tag/v4.2.3)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-10b981?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
 [![Engine](https://img.shields.io/badge/Engine-PowerShell%205.1%20%2F%207%2B-6366f1?style=for-the-badge&logo=powershell&logoColor=white)](https://github.com/SirDurand1708/SoftTech)
 [![Architecture](https://img.shields.io/badge/UI-Split--Console%20WPF%20XAML-ec4899?style=for-the-badge)](https://github.com/SirDurand1708/SoftTech)
@@ -20,7 +20,7 @@
 
 ---
 
-## ⚡ Descargas Oficiales del Release v4.2.2
+## ⚡ Descargas Oficiales del Release v4.2.3
 
 > [!IMPORTANT]
 > **Edición Recomendada para Asistencia Remota (AnyDesk / TeamViewer / USB):**
@@ -28,12 +28,19 @@
 
 | Paquete | Archivo | Tamaño | Arquitectura | Propósito / Caso de Uso |
 | :--- | :--- | :--- | :--- | :--- |
-| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.2/SoftTech_Suite.exe) | **~751 KB** | x64 / x86 Standalone | **Zero Traces (USB / AnyDesk)**: 1 solo archivo `.exe`. Contiene los 44 scripts incrustados, manifiesto SHA-256, firma Authenticode y motor Runspaces + SQLite. |
-| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.2/SoftTech_Setup.exe) | **~1.50 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, con aislamiento UAC total de datos mutables en `LocalApplicationData\SoftTech`. |
+| 🚀 **Edición Portable Standalone** | [`SoftTech_Suite.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.3/SoftTech_Suite.exe) | **~765 KB** | x64 / x86 Standalone | **Zero Traces (USB / AnyDesk)**: 1 solo archivo `.exe`. Contiene los 44 scripts incrustados, manifiesto SHA-256, firma Authenticode y motor Runspaces + SQLite. |
+| 📦 **Instalador Oficial para Windows** | [`SoftTech_Setup.exe`](https://github.com/SirDurand1708/SoftTech/releases/download/v4.2.3/SoftTech_Setup.exe) | **~1.53 MB** | Inno / PS2EXE Setup | **Despliegue Permanente en Taller**: Despliega en `Program Files` o `LocalAppData`, con aislamiento UAC total de datos mutables en `LocalApplicationData\SoftTech`. |
 
 ---
 
-## 🚀 Novedades en v4.2.2 (Winget sin Store & Dependencias Básicas)
+## 🚀 Novedades en v4.2.3 (Estabilidad Integral & Limpieza Goldfish)
+
+1. **Sanación DISM/SFC, OneDrive & Centinela (`RepararWindows`, `Purgar_OneDrive`, `Purificador_Descargas`):** Corrección de ejecución real de DISM/SFC sin fallo ThreadPool, fusión segura de carpetas OneDrive sin pérdida de datos y escape `""` en VBScript del Centinela.
+2. **Protección Escalar `@(...)` & Bilingüismo:** Blindaje contra errores de índice cuando hay un solo adaptador/perfil/USB/driver (`ConmutadorDNS`, `CopiaRescate`, `ExorcismoUSB`, `InvocadorDrivers`), lectura bilingüe en `AuditoriaBateria` y `AuditoriaWiFi`, y mejoras en `GestorCuentas`, `OraculoHardware` y `ProbadorPerifericos`.
+3. **Instalador & Desinstalador UAC Limpio:** `Instalar_SoftTech.ps1` y `Desinstalar_SoftTech.ps1` con auto-elevación UAC, detención previa de procesos bloqueantes y preservación opcional de `softtech_telemetry.db`.
+4. **Higiene y Rendimiento del Launcher:** `BrushConverter` centralizado, referencias `UiRefs` sin indexación frágil, `IsQueueStep` en cola Playbook y estado `TxtInspLastExec` dinámico.
+
+### Mejoras Heredadas de v4.2.1 – v4.2.2
 
 1. **Instalación Autónoma de Winget sin Microsoft Store (`AuditoriaSuministros_LaPlaga.ps1`):** Detecta si `winget.exe` responde realmente (evitando el stub roto de `WindowsApps`) y, si falta, descarga e instala `DesktopAppInstaller_Dependencies.zip` (`VCLibs`, `UI.Xaml`) + `.msixbundle` desde `microsoft/winget-cli` con fallback `Add-AppxProvisionedPackage`.
 2. **Dependencias Básicas (Visual C++ x64/x86, DirectX 12 & DirectX 9.0c):** Auditoría precisa por arquitectura (`d3dx9_43.dll` en `System32`/`SysWOW64` + `Microsoft.DirectX` + `VCRedist 2015+ x64/x86`), con instaladores directos oficiales (`vc_redist`, `dxwebsetup.exe /Q`) como respaldo automático.
@@ -123,23 +130,18 @@ flowchart LR
 * Control de volumen en cabecera para silenciar las confirmaciones acústicas durante sesiones de trabajo silenciosas o de noche.
 
 ### 🗗 12. Modo Mini-HUD para AnyDesk & Always-On-Top
-* Reducción a control remoto vertical de 420x620 px para sesiones remotas sin obstruir la pantalla del cliente, con fijación Always-On-Top (`📌`).
+* Reducción a control remoto vertical de 400x760 px para sesiones remotas sin obstruir la pantalla del cliente, con fijación Always-On-Top (`📌`).
 
 ---
 
 ## 🔒 Sumas de Verificación Criptográfica (SHA-256)
 
-Para verificar la integridad y autenticidad de los binarios oficiales compilados en este release:
+Para verificar la integridad y autenticidad de los binarios oficiales compilados en este release, ejecuta:
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\SoftTech_Suite.exe
 Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
 ```
-
-| Archivo | Tamaño Exacto | Hash SHA-256 Oficial |
-| :--- | :--- | :--- |
-| 🚀 `SoftTech_Suite.exe` | 683,008 bytes (~667 KB) | `0F3C08D1A0BFCAB0F61AEB3B8C9B6FA5DD24D5D95DA66E9916613761555C0C7E` |
-| 📦 `SoftTech_Setup.exe` | 1,397,248 bytes (~1.36 MB) | `270FE5D6F3B6D6E5FCF8BE52D30636B8CD556BE168F10D006735BE3F371A4ED9` |
 
 ---
 
