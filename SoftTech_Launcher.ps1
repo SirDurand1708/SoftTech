@@ -1270,8 +1270,6 @@ $xaml = @'
     <Window.Resources>
         <!-- ScrollBar Oscuro Fino (Stitch Dark Forest) -->
         <Style TargetType="{x:Type ScrollBar}">
-            <Setter Property="Width" Value="6"/>
-            <Setter Property="MinWidth" Value="6"/>
             <Setter Property="Background" Value="#0F1511"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -1294,9 +1292,24 @@ $xaml = @'
                                 </Track.Thumb>
                             </Track>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Vertical">
+                    <Setter Property="Width" Value="6"/>
+                    <Setter Property="MinWidth" Value="6"/>
+                </Trigger>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Height" Value="6"/>
+                    <Setter Property="MinHeight" Value="6"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Estilo Pildoras de Categoria -->
@@ -1474,7 +1487,8 @@ $xaml = @'
                 </StackPanel>
 
                 <!-- Botones Cabecera -->
-                <WrapPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
+                <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Name="BtnQuickFicha" Style="{StaticResource TerminalActionBtn}" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20 M16,13 H8 M16,17 H8 M10,9 H8" Width="11" Height="11" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,5,0" VerticalAlignment="Center"/>
@@ -1524,7 +1538,8 @@ $xaml = @'
                             <TextBlock Text="Updates" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- Controles de Ventana Personalizados (Siempre visibles incluso en Mini-HUD) -->
                 <StackPanel Name="PanelWinControls" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -1550,6 +1565,9 @@ $xaml = @'
                                     <Path x:Name="Ico" Data="M5,5 H19 V19 H5 Z" Width="10" Height="10" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                        <Setter TargetName="Ico" Property="Data" Value="M7,9 H15 V19 H7 Z M9,9 V6 H18 V16 H15"/>
+                                    </DataTrigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Bd" Property="Background" Value="#252B28"/>
                                         <Setter TargetName="Ico" Property="Stroke" Value="#DEE4DE"/>
@@ -1577,9 +1595,9 @@ $xaml = @'
             </Grid>
         </Border>
 
-        <!-- 1. BARRA DE TELEMETRIA PLANA (1 LINEA STITCH - 7 BLOQUES) -->
+        <!-- 1. BARRA DE TELEMETRIA PLANA (STITCH - ADAPTATIVA) -->
         <Border Name="BorderTelemetryBar" Grid.Row="1" Background="#0C110E" Padding="14,5" BorderBrush="#252B28" BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock x:Name="TxtTeleHost" Text="HOST ..." Foreground="#DEE4DE" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtTeleCpu" Text="CPU ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
@@ -1593,7 +1611,7 @@ $xaml = @'
                 <TextBlock x:Name="TxtTeleSO" Text="SO ..." Foreground="#DEE4DE" FontSize="10" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock Text="|" Foreground="#2B352F" FontSize="10.5" Margin="9,0,9,0" VerticalAlignment="Center"/>
                 <TextBlock x:Name="TxtTeleNet" Text="RED ..." Foreground="#68DBA9" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            </StackPanel>
+            </WrapPanel>
         </Border>
 
         <!-- 2. CONSOLA SPLIT PLANA (DIVIDIDA POR LINEAS DE 1PX) -->
@@ -1623,7 +1641,7 @@ $xaml = @'
                                 </Grid.ColumnDefinitions>
                                 <Path Grid.Column="0" Data="M19,11 A8,8 0 1 1 3,11 A8,8 0 1 1 19,11 Z M21,21 L16.65,16.65" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="2" Margin="2,0,7,0" VerticalAlignment="Center"/>
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtWatermark" Text="Buscar edicto... (Ctrl+F)" Foreground="#6D7A72" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtWatermark" Text="Buscar módulo... (Ctrl+F)" Foreground="#6D7A72" FontSize="11" IsHitTestVisible="False" VerticalAlignment="Center"/>
                                     <TextBox Name="TxtBusqueda" Background="Transparent" Foreground="#DEE4DE" BorderThickness="0" FontSize="11" VerticalContentAlignment="Center" CaretBrush="#68DBA9"/>
                                 </Grid>
                             </Grid>
@@ -1636,10 +1654,10 @@ $xaml = @'
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Button Grid.Column="0" Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (28)" Margin="0,0,3,0"/>
-                            <Button Grid.Column="1" Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="Favoritos" Margin="1,0,3,0"/>
-                            <Button Grid.Column="2" Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Cola" Margin="1,0,3,0"/>
-                            <Button Grid.Column="3" Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes" Margin="1,0,0,0"/>
+                            <Button Grid.Column="0" Name="BtnCatTodos"    Style="{StaticResource ScourgePillBtn}" Content="Todos (28)" Margin="0,0,4,0"/>
+                            <Button Grid.Column="1" Name="BtnCatFavs"     Style="{StaticResource ScourgePillBtn}" Content="Favoritos" Margin="0,0,4,0"/>
+                            <Button Grid.Column="2" Name="BtnCatPlaybook" Style="{StaticResource ScourgePillBtn}" Content="Cola" Margin="0,0,4,0"/>
+                            <Button Grid.Column="3" Name="BtnCatRecent"   Style="{StaticResource ScourgePillBtn}" Content="Recientes" Margin="0"/>
                         </Grid>
                         <WrapPanel Orientation="Horizontal">
                             <Button Name="BtnMiniTodos"   Style="{StaticResource ScourgePillBtn}" Content="Todos" Visibility="Collapsed"/>
@@ -1689,13 +1707,13 @@ $xaml = @'
                             <Button Name="BtnTabDetalles" Style="{StaticResource UnderlineTabBtn}" Margin="0,0,14,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Name="IconTabDetalles" Data="M14,2 H6 A2,2 0 0 0 4,4 V20 A2,2 0 0 0 6,22 H18 A2,2 0 0 0 20,20 V8 Z M14,2 V8 H20" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Ficha Tecnica" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Ficha Técnica" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <Button Name="BtnTabPlaybook" Style="{StaticResource UnderlineTabBtn}" Margin="0,0,14,0">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Name="IconTabPlaybook" Data="M3,6 H15 M3,12 H15 M3,18 H11 M16,14 L21,17 L16,20 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#87948B" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Name="TxtTabPlaybookTitle" Text="Cola de Ejecucion (0)" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtTabPlaybookTitle" Text="Cola de Ejecución (0)" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <Button Name="BtnTabHistorial" Style="{StaticResource UnderlineTabBtn}">
@@ -1729,7 +1747,7 @@ $xaml = @'
                                 </StackPanel>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un edicto" Foreground="#DEE4DE" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtInspTitle" Text="Selecciona un módulo" Foreground="#DEE4DE" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
 
@@ -1738,7 +1756,7 @@ $xaml = @'
                                 <Button Name="BtnAgregarCola" Style="{StaticResource TerminalActionBtn}">
                                     <StackPanel Orientation="Horizontal">
                                         <Path Data="M12,5 V19 M5,12 H19" Width="10" Height="10" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="2" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Anadir a cola" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Añadir a cola" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
@@ -1754,12 +1772,12 @@ $xaml = @'
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                                             <Path Data="M22,12 A10,10 0 1 1 2,12 A10,10 0 1 1 22,12 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z" Width="12" Height="12" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="PROPOSITO &amp; SINTOMA EN LA PC DEL CLIENTE" Foreground="#68DBA9" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="PROPÓSITO &amp; SÍNTOMA EN LA PC DEL CLIENTE" Foreground="#68DBA9" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <TextBlock Name="TxtInspSintoma" Text="Descripcion del sintoma..." Foreground="#DEE4DE" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
+                                        <TextBlock Name="TxtInspSintoma" Text="Descripción del síntoma..." Foreground="#DEE4DE" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                         <Border Height="1" Background="#252B28" Margin="0,10,0,10"/>
-                                        <TextBlock Text="DESCRIPCION DEL EDICTO" Foreground="#87948B" FontSize="10" FontWeight="Bold" Margin="0,0,0,3"/>
-                                        <TextBlock Name="TxtInspDesc" Text="Explicacion tecnica..." Foreground="#BCCAC0" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
+                                        <TextBlock Text="DESCRIPCIÓN DEL MÓDULO" Foreground="#87948B" FontSize="10" FontWeight="Bold" Margin="0,0,0,3"/>
+                                        <TextBlock Name="TxtInspDesc" Text="Explicación técnica..." Foreground="#BCCAC0" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                     </StackPanel>
                                 </Border>
 
@@ -1767,7 +1785,7 @@ $xaml = @'
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                                             <Path Data="M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12 Z M12,2 V4 M12,20 V22 M4.93,4.93 L6.34,6.34 M17.66,17.66 L19.07,19.07 M2,12 H4 M20,12 H22" Width="12" Height="12" Stretch="Uniform" Stroke="#A4D0B8" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="CIRUGIA DEL KERNEL &amp; MODIFICACIONES INTERNAS" Foreground="#A4D0B8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="CIRUGÍA DEL KERNEL &amp; MODIFICACIONES INTERNAS" Foreground="#A4D0B8" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <TextBlock Name="TxtInspOperaciones" Text="Comandos, llaves de registro y servicios..." Foreground="#BCCAC0" FontSize="11.5" TextWrapping="Wrap" LineHeight="18"/>
                                     </StackPanel>
@@ -1777,7 +1795,7 @@ $xaml = @'
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                             <Path Data="M9,11 L12,14 L22,4 M21,12 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H16" Width="12" Height="12" Stretch="Uniform" Stroke="#FFB77D" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <TextBlock Text="PRE-CHEQUEO DE TELEMETRIA EN VIVO" Foreground="#FFB77D" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            <TextBlock Text="PRE-CHEQUEO DE TELEMETRÍA EN VIVO" Foreground="#FFB77D" FontSize="10.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                         </StackPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -1972,7 +1990,7 @@ $xaml = @'
                             <Button Grid.Column="1" Name="BtnInvocarEdicto" Style="{StaticResource TerminalActionBtn}" Background="#1A3A2B" BorderBrush="#2E5C45" Foreground="#68DBA9" Padding="14,7">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="M6,4 L20,12 L6,20 Z" Width="10" Height="10" Stretch="Uniform" Stroke="#68DBA9" StrokeThickness="2" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                    <TextBlock Name="TxtBtnInvocar" Text="Ejecutar modulo" Foreground="#68DBA9" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock Name="TxtBtnInvocar" Text="Ejecutar módulo" Foreground="#68DBA9" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -2482,13 +2500,14 @@ $btnAlwaysOnTop.Add_Click({
 $script:IsMiniHud = $false
 $btnToggleMiniHud.Add_Click({
     $script:IsMiniHud = -not $script:IsMiniHud
-    $hudHide = @($btnQuickFicha, $btnQuickActa, $btnBackupDrivers, $btnToggleBlindaje, $btnToggleSound, $btnQuickUpdate, $panelWinControls, $borderTelemetryBar, $gridSidebarCatRow1, $borderSidebarFooter, $borderStatusBar)
+    $hudHide = @($btnQuickFicha, $btnQuickActa, $btnBackupDrivers, $btnToggleBlindaje, $btnToggleSound, $btnQuickUpdate, $btnWinMax, $borderTelemetryBar, $gridSidebarCatRow1, $borderSidebarFooter, $borderStatusBar)
     if ($script:IsMiniHud) {
         if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) {
             $window.WindowState = [System.Windows.WindowState]::Normal
         }
         $window.Width = 400
         $window.Height = 760
+        $colSidebar.MaxWidth = [double]::PositiveInfinity
         $colSidebar.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
         $colSplitter.Width = New-Object System.Windows.GridLength(0)
         $colInspector.Width = New-Object System.Windows.GridLength(0)
@@ -2501,7 +2520,7 @@ $btnToggleMiniHud.Add_Click({
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech HUD" }
         if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.1" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT" } else { "USER" } }
-        if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar herramienta... (Ctrl+F)" }
+        if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar módulo... (Ctrl+F)" }
         if ($iconHud) {
             $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Expand"])
             $iconHud.Margin = New-Object System.Windows.Thickness(0)
@@ -2514,6 +2533,7 @@ $btnToggleMiniHud.Add_Click({
     } else {
         $window.Width = 1260
         $window.Height = 840
+        $colSidebar.MaxWidth = 520
         $colSidebar.Width = New-Object System.Windows.GridLength(390)
         $colSplitter.Width = New-Object System.Windows.GridLength(1)
         $colInspector.Width = New-Object System.Windows.GridLength(1, [System.Windows.GridUnitType]::Star)
@@ -2526,7 +2546,7 @@ $btnToggleMiniHud.Add_Click({
         if ($txtAppTitle) { $txtAppTitle.Text = "SoftTech Sovereign" }
         if ($txtAppVersion) { $txtAppVersion.Text = "v4.3.1 Pro" }
         if ($txtUacBadge) { $txtUacBadge.Text = if ($isAdmin) { "ROOT ADMIN" } else { "USER LIMITADO" } }
-        if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar edicto... (Ctrl+F)" }
+        if ($script:TxtWatermark) { $script:TxtWatermark.Text = "Buscar módulo... (Ctrl+F)" }
         if ($iconHud) {
             $iconHud.Data = [System.Windows.Media.Geometry]::Parse($script:IconPaths["Hud"])
             $iconHud.Margin = New-Object System.Windows.Thickness(0, 0, 5, 0)
@@ -2706,7 +2726,7 @@ function Add-ToQueue ($tool) {
     if (-not $tool) { return }
     $script:Queue.Add($tool)
     Play-Sound "Asterisk"
-    $global:TxtEstado.Text = (f "Edicto '$($tool.Nombre)' anadido a la cola del Playbook.")
+    $global:TxtEstado.Text = (f "Módulo '$($tool.Nombre)' añadido a la cola del Playbook.")
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
     & $script:RenderQueueUI
 }
@@ -2719,8 +2739,8 @@ $btnAgregarCola.Add_Click({
 
 $script:RenderQueueUI = {
     $panelColaPlaybook.Children.Clear()
-    $txtQueueStepCount.Text = "$($script:Queue.Count) modulos en espera"
-    if ($txtTabPlaybookTitle) { $txtTabPlaybookTitle.Text = "Cola de Ejecucion ($($script:Queue.Count))" }
+    $txtQueueStepCount.Text = "$($script:Queue.Count) módulos en espera"
+    if ($txtTabPlaybookTitle) { $txtTabPlaybookTitle.Text = "Cola de Ejecución ($($script:Queue.Count))" }
 
     if ($script:Queue.Count -eq 0) {
         $bc = [System.Windows.Media.BrushConverter]::new()
@@ -3167,23 +3187,17 @@ $script:RefrescarEstiloSeleccion = {
         if ($refs) {
             $isFav = $script:Favorites.Contains($child.Tag.Id)
             if ($refs.Star) {
-                if ($script:IsMiniHud) {
-                    $refs.Star.Visibility = [System.Windows.Visibility]::Visible
-                    if ($isFav) {
-                        $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2B50))"
-                        $refs.Star.Foreground = $bc.ConvertFromString("#FFB77D")
-                    } else {
-                        $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2606))"
-                        $refs.Star.Foreground = $bc.ConvertFromString("#6C7A71")
-                    }
-                } else {
+                $refs.Star.Visibility = [System.Windows.Visibility]::Visible
+                if ($isFav) {
                     $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2B50))"
                     $refs.Star.Foreground = $bc.ConvertFromString("#FFB77D")
-                    $refs.Star.Visibility = if ($isFav) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+                } else {
+                    $refs.Star.Text = "$([char]::ConvertFromUtf32(0x2606))"
+                    $refs.Star.Foreground = $bc.ConvertFromString("#6C7A71")
                 }
             }
             if ($refs.Arrow) {
-                $refs.Arrow.Visibility = if ($sel -and -not $script:IsMiniHud) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+                $refs.Arrow.Visibility = if ($sel -and -not $script:IsMiniHud -and -not $child.IsMouseOver) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
             }
             if ($refs.QuickRun) {
                 if ($script:IsMiniHud) {
@@ -3202,7 +3216,7 @@ $script:RefrescarEstiloSeleccion = {
                         $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#2E3B33")
                     }
                 } else {
-                    $refs.QuickRun.Visibility = [System.Windows.Visibility]::Collapsed
+                    $refs.QuickRun.Visibility = if ($child.IsMouseOver) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
                 }
             }
             if ($refs.AdminBadge) {
@@ -3237,12 +3251,13 @@ foreach ($item in $tools) {
 
     $txtStar = New-Object System.Windows.Controls.TextBlock
     $isFav = $script:Favorites.Contains($item.Id)
-    $txtStar.Text = "$([char]::ConvertFromUtf32(0x2B50))"
-    $txtStar.FontSize = 10.5
-    $txtStar.Margin = New-Object System.Windows.Thickness(0, 0, 6, 0)
+    $txtStar.Text = if ($isFav) { "$([char]::ConvertFromUtf32(0x2B50))" } else { "$([char]::ConvertFromUtf32(0x2606))" }
+    $txtStar.FontSize = 11.5
+    $txtStar.Margin = New-Object System.Windows.Thickness(0, 0, 7, 0)
     $txtStar.VerticalAlignment = "Center"
-    $txtStar.Visibility = if ($isFav) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-    $txtStar.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB77D")
+    $txtStar.Visibility = [System.Windows.Visibility]::Visible
+    $txtStar.Foreground = if ($isFav) { $script:Bc.ConvertFromString("#FFB77D") } else { $script:Bc.ConvertFromString("#6C7A71") }
+    $txtStar.ToolTip = "Marcar / Quitar Favorito"
     $txtStar.Tag = $item.Id
     $txtStar.Cursor = [System.Windows.Input.Cursors]::Hand
     
@@ -3393,7 +3408,7 @@ foreach ($item in $tools) {
 
     # Menu Contextual con Clic Derecho
     $ctx = New-Object System.Windows.Controls.ContextMenu
-    $m1 = New-Object System.Windows.Controls.MenuItem; $m1.Header = "$([char]::ConvertFromUtf32(0x25B6)) Ejecutar Edicto (Consola)"
+    $m1 = New-Object System.Windows.Controls.MenuItem; $m1.Header = "$([char]::ConvertFromUtf32(0x25B6)) Ejecutar Módulo (Consola)"
     $m1.Tag = $item; $m1.Add_Click({
         try {
             Invoke-ToolExecution $this.Tag
@@ -3401,6 +3416,20 @@ foreach ($item in $tools) {
             Play-Sound "Hand"
             Write-SoftTechCrashLog -Context "ctx.EjecutarEdicto" -ErrorRecord $_
         }
+    })
+    $m2 = New-Object System.Windows.Controls.MenuItem; $m2.Header = "$([char]::ConvertFromUtf32(0x2B50)) Alternar Favorito"
+    $m2.Tag = $item; $m2.Add_Click({
+        $id = $this.Tag.Id
+        if ($script:Favorites.Contains($id)) {
+            [void]$script:Favorites.Remove($id)
+        } else {
+            [void]$script:Favorites.Add($id)
+            Play-Sound "Asterisk"
+        }
+        Save-Preferences
+        $selId = if ($script:EdictoSeleccionado) { $script:EdictoSeleccionado.Id } else { "" }
+        & $script:RefrescarEstiloSeleccion $selId
+        if ($script:CategoriaActiva -eq "Favoritos") { & $script:RenderLista }
     })
     $m3 = New-Object System.Windows.Controls.MenuItem; $m3.Header = "$([char]::ConvertFromUtf32(0x2795)) Anadir a Cola Playbook"
     $m3.Tag = $item; $m3.Add_Click({ Add-ToQueue $this.Tag })
@@ -3416,6 +3445,7 @@ foreach ($item in $tools) {
     })
 
     [void]$ctx.Items.Add($m1)
+    [void]$ctx.Items.Add($m2)
     [void]$ctx.Items.Add($m3)
     [void]$ctx.Items.Add($m4)
     $row.ContextMenu = $ctx
@@ -3425,15 +3455,20 @@ foreach ($item in $tools) {
         if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
             $this.Background = $script:Bc.ConvertFromString("#141B16")
         }
-        $bRun = if ($this.UiRefs) { $this.UiRefs.QuickRun } else { $null }
-        if ($bRun -and -not $script:IsMiniHud) { $bRun.Visibility = [System.Windows.Visibility]::Visible }
+        if ($this.UiRefs -and -not $script:IsMiniHud) {
+            if ($this.UiRefs.Arrow) { $this.UiRefs.Arrow.Visibility = [System.Windows.Visibility]::Collapsed }
+            if ($this.UiRefs.QuickRun) { $this.UiRefs.QuickRun.Visibility = [System.Windows.Visibility]::Visible }
+        }
     })
     $row.Add_MouseLeave({
-        if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
+        $isSel = ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)
+        if (-not $isSel) {
             $this.Background = [System.Windows.Media.Brushes]::Transparent
         }
-        $bRun = if ($this.UiRefs) { $this.UiRefs.QuickRun } else { $null }
-        if ($bRun -and -not $script:IsMiniHud) { $bRun.Visibility = [System.Windows.Visibility]::Collapsed }
+        if ($this.UiRefs -and -not $script:IsMiniHud) {
+            if ($this.UiRefs.QuickRun) { $this.UiRefs.QuickRun.Visibility = [System.Windows.Visibility]::Collapsed }
+            if ($this.UiRefs.Arrow -and $isSel) { $this.UiRefs.Arrow.Visibility = [System.Windows.Visibility]::Visible }
+        }
     })
 
     $script:FilasEdictos += $row
@@ -3526,7 +3561,7 @@ $script:RenderLista = {
     }
 
     # Actualizar contador del sidebar
-    $script:TxtContadorSidebar.Text = "$($script:ItemsVisibles.Count) EDICTOS VISIBLES"
+    $script:TxtContadorSidebar.Text = "$($script:ItemsVisibles.Count) módulos visibles"
 
     # Seleccionar primero visible si el actual se oculto
     $estaVisible = ($script:EdictoSeleccionado -and ($script:ItemsVisibles | Where-Object { $_.Id -eq $script:EdictoSeleccionado.Id }))
