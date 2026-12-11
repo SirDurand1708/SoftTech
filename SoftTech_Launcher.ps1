@@ -1443,6 +1443,37 @@ $xaml = @'
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Boton Play Fijo en Filas del Catalogo (Sin Aero Hover, Vector Centrado) -->
+        <Style x:Key="RowPlayBtn" TargetType="Button">
+            <Setter Property="Background" Value="#1B231E"/>
+            <Setter Property="Foreground" Value="#5C6B62"/>
+            <Setter Property="BorderBrush" Value="#2E3B33"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <Path Data="M6,4 L20,12 L6,20 Z" Width="9" Height="9" Stretch="Uniform"
+                                  Fill="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#68DBA9"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid Background="#0F1511">
@@ -3196,27 +3227,27 @@ $script:RefrescarEstiloSeleccion = {
                     $refs.Star.Foreground = $bc.ConvertFromString("#6C7A71")
                 }
             }
-            if ($refs.Arrow) {
-                $refs.Arrow.Visibility = if ($sel -and -not $script:IsMiniHud -and -not $child.IsMouseOver) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
-            }
             if ($refs.QuickRun) {
+                $refs.QuickRun.Visibility = [System.Windows.Visibility]::Visible
                 if ($script:IsMiniHud) {
-                    $refs.QuickRun.Visibility = [System.Windows.Visibility]::Visible
                     $refs.QuickRun.Width = 30
                     $refs.QuickRun.Height = 30
                     $refs.QuickRun.Padding = New-Object System.Windows.Thickness(0)
                     $refs.QuickRun.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0)
-                    if ($sel) {
-                        $refs.QuickRun.Background = $bc.ConvertFromString("#68DBA9")
-                        $refs.QuickRun.Foreground = $bc.ConvertFromString("#003825")
-                        $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#68DBA9")
-                    } else {
-                        $refs.QuickRun.Background = $bc.ConvertFromString("#1B231E")
-                        $refs.QuickRun.Foreground = $bc.ConvertFromString("#68DBA9")
-                        $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#2E3B33")
-                    }
                 } else {
-                    $refs.QuickRun.Visibility = if ($child.IsMouseOver) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
+                    $refs.QuickRun.Width = 26
+                    $refs.QuickRun.Height = 24
+                    $refs.QuickRun.Padding = New-Object System.Windows.Thickness(0)
+                    $refs.QuickRun.Margin = New-Object System.Windows.Thickness(2, 0, 0, 0)
+                }
+                if ($sel) {
+                    $refs.QuickRun.Background = $bc.ConvertFromString("#68DBA9")
+                    $refs.QuickRun.Foreground = $bc.ConvertFromString("#003825")
+                    $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#68DBA9")
+                } else {
+                    $refs.QuickRun.Background = $bc.ConvertFromString("#1B231E")
+                    $refs.QuickRun.Foreground = $bc.ConvertFromString("#5C6B62")
+                    $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#2E3B33")
                 }
             }
             if ($refs.AdminBadge) {
@@ -3328,29 +3359,6 @@ foreach ($item in $tools) {
     [void]$spBdg.Children.Add($bdgRunning)
     $script:DictBadgesRunning[$item.Id] = $bdgRunning
 
-    # Boton QuickPlay Hover
-    $btnQuickRun = New-Object System.Windows.Controls.Button
-    $btnQuickRun.Content = "$([char]::ConvertFromUtf32(0x25B6))"
-    $btnQuickRun.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#002114")
-    $btnQuickRun.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
-    $btnQuickRun.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#25A475")
-    $btnQuickRun.BorderThickness = New-Object System.Windows.Thickness(1)
-    $btnQuickRun.FontWeight = "Black"
-    $btnQuickRun.FontSize = 9.5
-    $btnQuickRun.Padding = New-Object System.Windows.Thickness(6, 2, 6, 2)
-    $btnQuickRun.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
-    $btnQuickRun.Visibility = [System.Windows.Visibility]::Collapsed
-    $btnQuickRun.Tag = $item
-    $btnQuickRun.Add_Click({
-        try {
-            Invoke-ToolExecution $this.Tag
-        } catch {
-            Play-Sound "Hand"
-            Write-SoftTechCrashLog -Context "btnQuickRun.Add_Click" -ErrorRecord $_
-        }
-    })
-    [void]$spBdg.Children.Add($btnQuickRun)
-
     $bdgAdmRef = $null
     if ($item.RequiereAdmin) {
         $bdgAdm = New-Object System.Windows.Controls.Border
@@ -3359,6 +3367,7 @@ foreach ($item in $tools) {
         $bdgAdm.CornerRadius = New-Object System.Windows.CornerRadius(3)
         $bdgAdm.Padding = New-Object System.Windows.Thickness(6, 2, 6, 2)
         $bdgAdm.Margin = New-Object System.Windows.Thickness(0, 0, 4, 0)
+        $bdgAdm.VerticalAlignment = "Center"
         
         $txtA = New-Object System.Windows.Controls.TextBlock
         $txtA.Text = "ADMIN"
@@ -3370,14 +3379,30 @@ foreach ($item in $tools) {
         $bdgAdmRef = $bdgAdm
     }
 
-    # Flecha de Seleccion
-    $txtArrow = New-Object System.Windows.Controls.TextBlock
-    $txtArrow.Text = "$([char]::ConvertFromUtf32(0x25B6))"
-    $txtArrow.FontSize = 9.5
-    $txtArrow.Foreground = $script:Bc.ConvertFromString("#68DBA9")
-    $txtArrow.VerticalAlignment = "Center"
-    $txtArrow.Visibility = [System.Windows.Visibility]::Collapsed
-    [void]$spBdg.Children.Add($txtArrow)
+    # Boton QuickPlay fijo a la derecha (apagado por defecto, encendido al seleccionar)
+    $btnQuickRun = New-Object System.Windows.Controls.Button
+    $btnQuickRun.Style = $window.FindResource("RowPlayBtn")
+    $btnQuickRun.Foreground = $script:Bc.ConvertFromString("#5C6B62")
+    $btnQuickRun.Background = $script:Bc.ConvertFromString("#1B231E")
+    $btnQuickRun.BorderBrush = $script:Bc.ConvertFromString("#2E3B33")
+    $btnQuickRun.Width = 26
+    $btnQuickRun.Height = 24
+    $btnQuickRun.Margin = New-Object System.Windows.Thickness(2, 0, 0, 0)
+    $btnQuickRun.VerticalAlignment = "Center"
+    $btnQuickRun.Visibility = [System.Windows.Visibility]::Visible
+    $btnQuickRun.ToolTip = "Ejecutar módulo"
+    $btnQuickRun.Tag = $item
+    $btnQuickRun.Add_Click({
+        try {
+            & $script:ActualizarInspector $this.Tag
+            & $script:RefrescarEstiloSeleccion $this.Tag.Id
+            Invoke-ToolExecution $this.Tag
+        } catch {
+            Play-Sound "Hand"
+            Write-SoftTechCrashLog -Context "btnQuickRun.Add_Click" -ErrorRecord $_
+        }
+    })
+    [void]$spBdg.Children.Add($btnQuickRun)
 
     [System.Windows.Controls.Grid]::SetColumn($spBdg, 2)
     [void]$gridRow.Children.Add($spBdg)
@@ -3386,7 +3411,6 @@ foreach ($item in $tools) {
         Star       = $txtStar
         QuickRun   = $btnQuickRun
         AdminBadge = $bdgAdmRef
-        Arrow      = $txtArrow
     })
 
     $row.Child = $gridRow
@@ -3452,22 +3476,23 @@ foreach ($item in $tools) {
 
     # Hover
     $row.Add_MouseEnter({
-        if (-not ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)) {
+        $isSel = ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)
+        if (-not $isSel) {
             $this.Background = $script:Bc.ConvertFromString("#141B16")
-        }
-        if ($this.UiRefs -and -not $script:IsMiniHud) {
-            if ($this.UiRefs.Arrow) { $this.UiRefs.Arrow.Visibility = [System.Windows.Visibility]::Collapsed }
-            if ($this.UiRefs.QuickRun) { $this.UiRefs.QuickRun.Visibility = [System.Windows.Visibility]::Visible }
+            if ($this.UiRefs -and $this.UiRefs.QuickRun) {
+                $this.UiRefs.QuickRun.Foreground = $script:Bc.ConvertFromString("#89A696")
+                $this.UiRefs.QuickRun.BorderBrush = $script:Bc.ConvertFromString("#3D4E44")
+            }
         }
     })
     $row.Add_MouseLeave({
         $isSel = ($script:EdictoSeleccionado -and $script:EdictoSeleccionado.Id -eq $this.Tag.Id)
         if (-not $isSel) {
             $this.Background = [System.Windows.Media.Brushes]::Transparent
-        }
-        if ($this.UiRefs -and -not $script:IsMiniHud) {
-            if ($this.UiRefs.QuickRun) { $this.UiRefs.QuickRun.Visibility = [System.Windows.Visibility]::Collapsed }
-            if ($this.UiRefs.Arrow -and $isSel) { $this.UiRefs.Arrow.Visibility = [System.Windows.Visibility]::Visible }
+            if ($this.UiRefs -and $this.UiRefs.QuickRun) {
+                $this.UiRefs.QuickRun.Foreground = $script:Bc.ConvertFromString("#5C6B62")
+                $this.UiRefs.QuickRun.BorderBrush = $script:Bc.ConvertFromString("#2E3B33")
+            }
         }
     })
 
