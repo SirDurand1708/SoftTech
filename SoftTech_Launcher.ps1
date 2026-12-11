@@ -1444,12 +1444,14 @@ $xaml = @'
             </Setter>
         </Style>
 
-        <!-- Boton Play Fijo en Filas del Catalogo (Sin Aero Hover, Vector Centrado) -->
-        <Style x:Key="RowPlayBtn" TargetType="Button">
+        <Style x:Key="QuickRunBtn" TargetType="Button">
             <Setter Property="Background" Value="#1B231E"/>
-            <Setter Property="Foreground" Value="#5C6B62"/>
+            <Setter Property="Foreground" Value="#5F6E65"/>
             <Setter Property="BorderBrush" Value="#2E3B33"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="Black"/>
+            <Setter Property="FontSize" Value="9.5"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -1457,17 +1459,17 @@ $xaml = @'
                         <Border x:Name="Bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="4">
-                            <Path Data="M6,4 L20,12 L6,20 Z" Width="9" Height="9" Stretch="Uniform"
-                                  Fill="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#68DBA9"/>
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.72"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -2560,7 +2562,7 @@ $btnToggleMiniHud.Add_Click({
         $btnToggleMiniHud.Padding = New-Object System.Windows.Thickness(7, 5, 7, 5)
         $btnToggleMiniHud.ToolTip = "Restaurar Cabina completa"
         if ($script:CategoriaActiva -eq "Todos" -and $btnMiniTodos) { & $resaltarPestana $btnMiniTodos }
-        if ($script:EdictoSeleccionado) { & $script:RefrescarEstiloSeleccion $script:EdictoSeleccionado.Id }
+        & $script:RefrescarEstiloSeleccion $(if ($script:EdictoSeleccionado) { $script:EdictoSeleccionado.Id } else { "" })
     } else {
         $window.Width = 1260
         $window.Height = 840
@@ -2589,7 +2591,7 @@ $btnToggleMiniHud.Add_Click({
         $btnToggleMiniHud.Padding = New-Object System.Windows.Thickness(9, 5, 9, 5)
         $btnToggleMiniHud.ToolTip = "Modo Mini-HUD Compacto"
         if ($script:CategoriaActiva -eq "Todos" -and $btnCatTodos) { & $resaltarPestana $btnCatTodos }
-        if ($script:EdictoSeleccionado) { & $script:RefrescarEstiloSeleccion $script:EdictoSeleccionado.Id }
+        & $script:RefrescarEstiloSeleccion $(if ($script:EdictoSeleccionado) { $script:EdictoSeleccionado.Id } else { "" })
         $global:TxtEstado.Text = "Modo Cabina completa restaurado."
     }
 })
@@ -3228,25 +3230,15 @@ $script:RefrescarEstiloSeleccion = {
                 }
             }
             if ($refs.QuickRun) {
-                $refs.QuickRun.Visibility = [System.Windows.Visibility]::Visible
-                if ($script:IsMiniHud) {
-                    $refs.QuickRun.Width = 30
-                    $refs.QuickRun.Height = 30
-                    $refs.QuickRun.Padding = New-Object System.Windows.Thickness(0)
-                    $refs.QuickRun.Margin = New-Object System.Windows.Thickness(4, 0, 0, 0)
-                } else {
-                    $refs.QuickRun.Width = 26
-                    $refs.QuickRun.Height = 24
-                    $refs.QuickRun.Padding = New-Object System.Windows.Thickness(0)
-                    $refs.QuickRun.Margin = New-Object System.Windows.Thickness(2, 0, 0, 0)
-                }
+                $refs.QuickRun.Width = if ($script:IsMiniHud) { 30 } else { 26 }
+                $refs.QuickRun.Height = if ($script:IsMiniHud) { 30 } else { 26 }
                 if ($sel) {
                     $refs.QuickRun.Background = $bc.ConvertFromString("#68DBA9")
                     $refs.QuickRun.Foreground = $bc.ConvertFromString("#003825")
                     $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#68DBA9")
                 } else {
                     $refs.QuickRun.Background = $bc.ConvertFromString("#1B231E")
-                    $refs.QuickRun.Foreground = $bc.ConvertFromString("#5C6B62")
+                    $refs.QuickRun.Foreground = $bc.ConvertFromString("#5F6E65")
                     $refs.QuickRun.BorderBrush = $bc.ConvertFromString("#2E3B33")
                 }
             }
@@ -3379,24 +3371,22 @@ foreach ($item in $tools) {
         $bdgAdmRef = $bdgAdm
     }
 
-    # Boton QuickPlay fijo a la derecha (apagado por defecto, encendido al seleccionar)
+    # Boton QuickPlay Unificado (siempre a la derecha, apagado por defecto y encendido al seleccionar)
     $btnQuickRun = New-Object System.Windows.Controls.Button
-    $btnQuickRun.Style = $window.FindResource("RowPlayBtn")
-    $btnQuickRun.Foreground = $script:Bc.ConvertFromString("#5C6B62")
-    $btnQuickRun.Background = $script:Bc.ConvertFromString("#1B231E")
-    $btnQuickRun.BorderBrush = $script:Bc.ConvertFromString("#2E3B33")
+    $btnQuickRun.Style = $window.FindResource("QuickRunBtn")
+    $btnQuickRun.Content = "$([char]::ConvertFromUtf32(0x25B6))"
     $btnQuickRun.Width = 26
-    $btnQuickRun.Height = 24
-    $btnQuickRun.Margin = New-Object System.Windows.Thickness(2, 0, 0, 0)
+    $btnQuickRun.Height = 26
+    $btnQuickRun.Margin = New-Object System.Windows.Thickness(0)
     $btnQuickRun.VerticalAlignment = "Center"
-    $btnQuickRun.Visibility = [System.Windows.Visibility]::Visible
     $btnQuickRun.ToolTip = "Ejecutar módulo"
     $btnQuickRun.Tag = $item
     $btnQuickRun.Add_Click({
         try {
-            & $script:ActualizarInspector $this.Tag
-            & $script:RefrescarEstiloSeleccion $this.Tag.Id
-            Invoke-ToolExecution $this.Tag
+            $targetItem = $this.Tag
+            & $script:ActualizarInspector $targetItem
+            & $script:RefrescarEstiloSeleccion $targetItem.Id
+            Invoke-ToolExecution $targetItem
         } catch {
             Play-Sound "Hand"
             Write-SoftTechCrashLog -Context "btnQuickRun.Add_Click" -ErrorRecord $_
@@ -3480,8 +3470,8 @@ foreach ($item in $tools) {
         if (-not $isSel) {
             $this.Background = $script:Bc.ConvertFromString("#141B16")
             if ($this.UiRefs -and $this.UiRefs.QuickRun) {
-                $this.UiRefs.QuickRun.Foreground = $script:Bc.ConvertFromString("#89A696")
-                $this.UiRefs.QuickRun.BorderBrush = $script:Bc.ConvertFromString("#3D4E44")
+                $this.UiRefs.QuickRun.BorderBrush = $script:Bc.ConvertFromString("#68DBA9")
+                $this.UiRefs.QuickRun.Foreground = $script:Bc.ConvertFromString("#A4D0B8")
             }
         }
     })
@@ -3490,8 +3480,8 @@ foreach ($item in $tools) {
         if (-not $isSel) {
             $this.Background = [System.Windows.Media.Brushes]::Transparent
             if ($this.UiRefs -and $this.UiRefs.QuickRun) {
-                $this.UiRefs.QuickRun.Foreground = $script:Bc.ConvertFromString("#5C6B62")
                 $this.UiRefs.QuickRun.BorderBrush = $script:Bc.ConvertFromString("#2E3B33")
+                $this.UiRefs.QuickRun.Foreground = $script:Bc.ConvertFromString("#5F6E65")
             }
         }
     })
