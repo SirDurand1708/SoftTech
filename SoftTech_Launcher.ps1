@@ -1111,6 +1111,28 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
     $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#00f0ff")
 
     $psArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$archivoCompleto`""
+    try {
+        $hostExe = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        $isExeHost = ($hostExe -and ($hostExe -match '\.exe$') -and ($hostExe -notmatch '\\(powershell|pwsh)\.exe$'))
+        $pfList = @($env:ProgramFiles, $env:ProgramW6432) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+        $isInstalledMode = $false
+        foreach ($pf in $pfList) {
+            if (($scriptDir -and $scriptDir.StartsWith($pf, [System.StringComparison]::OrdinalIgnoreCase)) -or
+                ($isExeHost -and $hostExe.StartsWith($pf, [System.StringComparison]::OrdinalIgnoreCase))) {
+                $isInstalledMode = $true
+                break
+            }
+        }
+        $runModeVal = if ($isInstalledMode) { "Installed" } elseif ($isExeHost) { "Portable" } else { "Standalone" }
+        $env:SOFTTECH_HOST_EXE = $hostExe
+        $env:SOFTTECH_HOST_PID = "$PID"
+        $env:SOFTTECH_RUN_MODE = $runModeVal
+        if ($item.Id -eq "actualizador") {
+            $psArgs += " -RunMode $runModeVal -HostExe `"$hostExe`" -HostPid $PID"
+        }
+    } catch {
+        Write-SoftTechCrashLog -Context "Invoke-ToolExecution.HostEnv" -ErrorRecord $_
+    }
 
     $verb = if ($item.RequiereAdmin -and -not $isAdmin) { "RunAs" } else { "" }
     $runDeElevated = ($item.PSObject.Properties["NoAdmin"] -and $item.NoAdmin -and $isAdmin)
