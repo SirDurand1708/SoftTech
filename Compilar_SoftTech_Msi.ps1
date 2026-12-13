@@ -12,7 +12,7 @@ $iconFile = Join-Path $root "SoftTech_Icon.ico"
 $manifestFile = Join-Path $root "SoftTech_Manifest.json"
 $outputMsi = Join-Path $root "SoftTech_Setup.msi"
 
-$appVersion = "4.3.1.0"
+$appVersion = "4.5.0.0"
 if (Test-Path -LiteralPath $manifestFile) {
     try {
         $mf = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json

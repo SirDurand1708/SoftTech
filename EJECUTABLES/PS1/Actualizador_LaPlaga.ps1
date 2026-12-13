@@ -32,7 +32,7 @@ $scriptRoot = if ($PSScriptRoot) {
 } else {
     ""
 }
-$currentVersion = "v4.3.1"
+$currentVersion = "v4.5.0"
 $manifestCandidates = @()
 if ($scriptRoot) {
     $p1 = Split-Path -Parent $scriptRoot

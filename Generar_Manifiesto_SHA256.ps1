@@ -26,7 +26,7 @@ foreach ($s in $scripts) {
 }
 
 $manifest = [ordered]@{
-    version     = "4.3.1"
+    version     = "4.5.0"
     generatedAt = (Get-Date).ToString("o")
     algorithm   = "SHA256"
     count       = $filesMap.Count
