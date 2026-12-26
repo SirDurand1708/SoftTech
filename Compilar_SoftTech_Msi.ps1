@@ -1,28 +1,23 @@
-param(
-    [switch]$SkipSigning
+﻿param(
+    [switch]$SkipSigning,
+    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT
 )
 
 # ==============================================================================
 #   COMPILADOR DE INSTALADOR NATIVO WINDOWS (MSI): SoftTech_Setup.msi
 # ==============================================================================
 
+$ErrorActionPreference = "Stop"
+
 $root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/') }
+. (Join-Path $root "Build_Helpers.ps1")
+
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $iconFile = Join-Path $root "SoftTech_Icon.ico"
-$manifestFile = Join-Path $root "SoftTech_Manifest.json"
 $outputMsi = Join-Path $root "SoftTech_Setup.msi"
 
-$appVersion = "4.5.0.0"
-if (Test-Path -LiteralPath $manifestFile) {
-    try {
-        $mf = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($mf.version) {
-            $cleanVer = ($mf.version -replace '^v', '' -replace '-.*$', '').Trim()
-            if ($cleanVer -match '^\d+\.\d+\.\d+$') { $appVersion = "$cleanVer.0" }
-            elseif ($cleanVer -match '^\d+\.\d+\.\d+\.\d+$') { $appVersion = $cleanVer }
-        }
-    } catch {}
-}
+$semver = Get-SoftTechVersion -RootPath $root
+$appVersion = "$semver.0"
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "     COMPILADOR DE INSTALADOR NATIVO WINDOWS -> SoftTech_Setup.msi            " -ForegroundColor Cyan
@@ -62,6 +57,7 @@ $baseFiles = @(
     "SoftTech_Launcher.bat",
     "SoftTech_Icon.ico",
     "SoftTech_Manifest.json",
+    "VERSION",
     "README.md"
 )
 
@@ -204,23 +200,14 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outputMsi)) {
 if (-not $SkipSigning) {
     Write-Host "`n[*] Aplicando firma digital Authenticode al MSI..." -ForegroundColor Cyan
     try {
-        $certSubject = "CN=SoftTech Sovereign Code Signing"
-        $cert = Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -eq $certSubject -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
-        if (-not $cert) {
-            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $certSubject -FriendlyName "SoftTech Sovereign Enterprise Signing" -CertStoreLocation "Cert:\CurrentUser\My" -NotAfter (Get-Date).AddYears(5)
-        }
-        $sig = Set-AuthenticodeSignature -FilePath $outputMsi -Certificate $cert -HashAlgorithm SHA256
-        if (-not $sig -or ($sig.Status -notin @("Valid", "UnknownError"))) {
-            throw "Estado de firma invalido: $($sig.Status)"
-        }
-        Write-Host "  [OK] Firma aplicada a SoftTech_Setup.msi: Estado = $($sig.Status)" -ForegroundColor Green
+        Invoke-SoftTechAuthenticodeSign -FilePath $outputMsi -CertificateThumbprint $CertificateThumbprint | Out-Null
     } catch {
         Write-Host "[X] Error critico al firmar MSI: $($_.Exception.Message)" -ForegroundColor Red
         exit 1
     }
 }
 
-$tamKB = [math]::Round((Get-Item $outputMsi).Length / 1KB, 1)
+$tamKB = [math]::Round((Get-Item -LiteralPath $outputMsi).Length / 1KB, 1)
 Write-Host "`n==============================================================================" -ForegroundColor Green
 Write-Host "  INSTALADOR NATIVO WINDOWS GENERADO: SoftTech_Setup.msi ($tamKB KB)" -ForegroundColor Green
 Write-Host "==============================================================================" -ForegroundColor Green

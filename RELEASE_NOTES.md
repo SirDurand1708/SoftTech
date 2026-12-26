@@ -1,4 +1,23 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.3.0 PRO // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.5.0 // LA PLAGA EDITION
+### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
+
+## 🚀 Novedades en v4.5.0 (MSI Nativo, Actualizador Dual & Calidad CI)
+
+- **Instalador Nativo Windows MSI (`SoftTech_Setup.msi`):** Nuevo compilador `Compilar_SoftTech_Msi.ps1` basado en WiX Toolset (`MajorUpgrade`, `perMachine`, accesos directos e icono oficial).
+- **Actualizador Dual (`Actualizador_LaPlaga.ps1`):** Soporte para actualización vía MSI y reemplazo portable *in-place* desde GitHub Releases.
+- **Pipeline de Release & Fuente Única de Versión:** `VERSION` (`4.5.0`), `Build_Helpers.ps1` (firma Authenticode centralizada con soporte `SOFTTECH_CERT_THUMBPRINT`), `Package_Release.ps1` y `Generar_Manifiesto_SHA256.ps1 -CheckOnly`.
+- **Integridad CI/CD:** Workflow `.github/workflows/ci.yml` con validación AST, catálogo, manifiesto SHA-256, UTF-8 BOM y `PSScriptAnalyzer`.
+- **Mejoras de Interfaz (`SoftTech_Launcher.ps1`):** Botón Play unificado, favoritos visibles y barra responsiva.
+
+| Paquete | Archivo | Propósito |
+| :--- | :--- | :--- |
+| 🚀 **Portable Standalone** | `SoftTech_Suite.exe` | 1 solo ejecutable para soporte remoto/USB. |
+| 📦 **Instalador Nativo MSI** | `SoftTech_Setup.msi` | Despliegue gestionado/empresarial con `MajorUpgrade`. |
+| 🧰 **Instalador EXE** | `SoftTech_Setup.exe` | Instalador interactivo PS2EXE alternativo. |
+
+---
+
+# Historial Anterior: SOFTTECH SOVEREIGN v4.3.0 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
 ```

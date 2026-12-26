@@ -1,6 +1,13 @@
-# ==============================================================================
+﻿# ==============================================================================
 #   SOFTTECH SOVEREIGN - ENTERPRISE RELEASE PACKAGER & CODE SIGNING PIPELINE
 # ==============================================================================
+param(
+    [switch]$SkipSigning,
+    [switch]$RequireTrustedCert
+)
+
+$ErrorActionPreference = "Stop"
+
 $root = if ($PSScriptRoot) {
     $PSScriptRoot
 } elseif ($PSCommandPath) {
@@ -9,11 +16,17 @@ $root = if ($PSScriptRoot) {
     [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/')
 }
 
+. (Join-Path $root "Build_Helpers.ps1")
+$appVersion = Get-SoftTechVersion -RootPath $root
+
 function Invoke-BuildStep {
-    param([string]$ScriptName)
+    param(
+        [string]$ScriptName,
+        [hashtable]$Arguments = @{}
+    )
     $full = Join-Path $root $ScriptName
     $global:LASTEXITCODE = 0
-    & $full
+    & $full @Arguments
     if (-not $? -or ($LASTEXITCODE -and $LASTEXITCODE -ne 0)) {
         Write-Host "[X] Fallo en paso '$ScriptName' (codigo $LASTEXITCODE). Pipeline abortado." -ForegroundColor Red
         exit 1
@@ -21,8 +34,11 @@ function Invoke-BuildStep {
 }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "     SOFTTECH SOVEREIGN // ENTERPRISE RELEASE PACKAGER & CODE SIGNING         " -ForegroundColor Cyan
+Write-Host "   SOFTTECH SOVEREIGN v$appVersion // ENTERPRISE RELEASE PACKAGER & SIGNING   " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
+
+$signArgs = @{}
+if ($SkipSigning) { $signArgs["SkipSigning"] = $true }
 
 # 1. Generar Manifiesto Criptografico SHA-256
 Write-Host "`n[PASO 1/4] Sellando manifiesto criptografico SHA-256..." -ForegroundColor Yellow
@@ -30,12 +46,12 @@ Invoke-BuildStep "Generar_Manifiesto_SHA256.ps1"
 
 # 2. Compilar y Firmar SoftTech_Suite.exe
 Write-Host "`n[PASO 2/4] Compilando y firmando SoftTech_Suite.exe..." -ForegroundColor Yellow
-Invoke-BuildStep "Compilar_SoftTech_Exe.ps1"
+Invoke-BuildStep "Compilar_SoftTech_Exe.ps1" -Arguments $signArgs
 
 # 3. Compilar y Firmar SoftTech_Setup.exe + SoftTech_Setup.msi
 Write-Host "`n[PASO 3/4] Compilando y firmando instaladores (EXE + MSI nativo Windows)..." -ForegroundColor Yellow
-Invoke-BuildStep "Compilar_SoftTech_Setup.ps1"
-Invoke-BuildStep "Compilar_SoftTech_Msi.ps1"
+Invoke-BuildStep "Compilar_SoftTech_Setup.ps1" -Arguments $signArgs
+Invoke-BuildStep "Compilar_SoftTech_Msi.ps1" -Arguments $signArgs
 
 # 4. Verificacion de Firmas Digitales Authenticode
 Write-Host "`n[PASO 4/4] Verificando firmas digitales Authenticode..." -ForegroundColor Yellow
@@ -45,20 +61,27 @@ $bins = @(
     (Join-Path $root "SoftTech_Setup.msi")
 )
 
-$validStates = @("Valid", "UnknownError")
+$validStates = if ($RequireTrustedCert) { @("Valid") } else { @("Valid", "UnknownError") }
 foreach ($bin in $bins) {
     if (-not (Test-Path -LiteralPath $bin)) {
         Write-Host "  [X] Binario faltante: $bin" -ForegroundColor Red
         exit 1
+    }
+    if ($SkipSigning) {
+        Write-Host "  -> $(Split-Path -Leaf $bin) : firma omitida (-SkipSigning)" -ForegroundColor DarkGray
+        continue
     }
     $sig = Get-AuthenticodeSignature -FilePath $bin
     $name = Split-Path -Leaf $bin
     $thumb = if ($sig.SignerCertificate) { $sig.SignerCertificate.Thumbprint } else { "N/A" }
     Write-Host "  -> $name : Status=$($sig.Status) | Thumbprint=$thumb" -ForegroundColor Cyan
     if (-not $sig -or ($validStates -notcontains $sig.Status) -or -not $sig.SignerCertificate) {
-        Write-Host "  [X] Firma Authenticode invalida en $name" -ForegroundColor Red
+        Write-Host "  [X] Firma Authenticode invalida en $name (se esperaba: $($validStates -join '/'))" -ForegroundColor Red
         exit 1
+    }
+    if ($sig.Status -eq "UnknownError") {
+        Write-Host "  [!] Nota: firma autofirmada (no elimina SmartScreen en equipos externos)." -ForegroundColor Yellow
     }
 }
 
-Write-Host "`n[OK] Pipeline Enterprise completado." -ForegroundColor Green
+Write-Host "`n[OK] Pipeline Enterprise v$appVersion completado." -ForegroundColor Green

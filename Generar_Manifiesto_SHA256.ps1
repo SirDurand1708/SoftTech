@@ -1,6 +1,12 @@
-# ==============================================================================
+﻿# ==============================================================================
 #   SOFTTECH SOVEREIGN - GENERADOR DE MANIFIESTO CRIPTOGRAFICO SHA-256
 # ==============================================================================
+param(
+    [switch]$CheckOnly
+)
+
+$ErrorActionPreference = "Stop"
+
 $root = if ($PSScriptRoot) {
     $PSScriptRoot
 } elseif ($PSCommandPath) {
@@ -11,9 +17,22 @@ $root = if ($PSScriptRoot) {
 
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $manifestPath = Join-Path $root "SoftTech_Manifest.json"
+$versionPath = Join-Path $root "VERSION"
 
 if (-not (Test-Path -LiteralPath $ps1Dir)) {
     Write-Error "No se encontro el directorio de scripts: $ps1Dir"
+    exit 1
+}
+
+$version = "0.0.0"
+if (Test-Path -LiteralPath $versionPath) {
+    $version = (Get-Content -LiteralPath $versionPath -Raw -Encoding UTF8).Trim()
+    if ($version -notmatch '^\d+\.\d+\.\d+$') {
+        Write-Error "Formato de VERSION invalido: '$version' (se esperaba SemVer X.Y.Z)."
+        exit 1
+    }
+} else {
+    Write-Error "No se encontro el archivo VERSION en la raiz del repositorio."
     exit 1
 }
 
@@ -25,8 +44,37 @@ foreach ($s in $scripts) {
     $filesMap[$s.Name] = $hash
 }
 
+if ($CheckOnly) {
+    if (-not (Test-Path -LiteralPath $manifestPath)) {
+        Write-Error "Falta SoftTech_Manifest.json."
+        exit 1
+    }
+    $existing = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $issues = 0
+    if ($existing.version -ne $version) {
+        Write-Host "[FAIL] Version de manifiesto '$($existing.version)' != VERSION '$version'." -ForegroundColor Red
+        $issues++
+    }
+    if ($existing.count -ne $filesMap.Count) {
+        Write-Host "[FAIL] Cantidad de edictos en manifiesto ($($existing.count)) != disco ($($filesMap.Count))." -ForegroundColor Red
+        $issues++
+    }
+    foreach ($name in $filesMap.Keys) {
+        $prop = $existing.files.PSObject.Properties[$name]
+        if (-not $prop -or $prop.Value -ne $filesMap[$name]) {
+            Write-Host "[FAIL] Hash desincronizado: $name" -ForegroundColor Red
+            $issues++
+        }
+    }
+    if ($issues -gt 0) {
+        exit 1
+    }
+    Write-Host "[OK] SoftTech_Manifest.json verificado ($($filesMap.Count) edictos, v$version)." -ForegroundColor Green
+    exit 0
+}
+
 $manifest = [ordered]@{
-    version     = "4.5.0"
+    version     = $version
     generatedAt = (Get-Date).ToString("o")
     algorithm   = "SHA256"
     count       = $filesMap.Count
@@ -35,4 +83,4 @@ $manifest = [ordered]@{
 
 $json = $manifest | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText($manifestPath, $json, [System.Text.UTF8Encoding]::new($false))
-Write-Host "[OK] Manifiesto SHA-256 generado en: $manifestPath ($($filesMap.Count) edictos sellados)" -ForegroundColor Green
+Write-Host "[OK] Manifiesto SHA-256 generado en: $manifestPath ($($filesMap.Count) edictos sellados, v$version)" -ForegroundColor Green

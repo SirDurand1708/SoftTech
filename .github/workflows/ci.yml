@@ -1,0 +1,41 @@
+name: SoftTech CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: AST, Manifest, BOM & PSScriptAnalyzer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify PowerShell AST, Catalog, Manifest SHA-256 & UTF-8 BOM
+        shell: pwsh
+        run: |
+          ./Test_Suite_SoftTech.ps1 -SkipRuntime
+
+      - name: Verify Manifest via Generar_Manifiesto_SHA256 (-CheckOnly)
+        shell: pwsh
+        run: |
+          ./Generar_Manifiesto_SHA256.ps1 -CheckOnly
+
+      - name: Install & Run PSScriptAnalyzer (Error severity gate)
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Error |
+            Where-Object { $_.ScriptPath -notmatch '\\\.git\\' }
+          if ($results) {
+            $results | Format-Table RuleName, ScriptName, Line, Message -AutoSize
+            exit 1
+          }
+          Write-Host "[OK] PSScriptAnalyzer Error gate passed."
