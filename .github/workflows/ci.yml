@@ -32,9 +32,9 @@ jobs:
         shell: pwsh
         run: |
           Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
-          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Error |
-            Where-Object { $_.ScriptPath -notmatch '\\\.git\\' }
-          if ($results) {
+          $results = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Error |
+            Where-Object { $_.ScriptPath -notmatch '\\\.git\\' -and $_.Severity -eq 'Error' })
+          if ($results.Count -gt 0) {
             $results | Format-Table RuleName, ScriptName, Line, Message -AutoSize
             exit 1
           }

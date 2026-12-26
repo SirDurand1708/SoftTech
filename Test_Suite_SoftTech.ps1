@@ -161,16 +161,21 @@ if (Get-Module -ListAvailable -Name PSScriptAnalyzer) {
     $psaArgs = @{
         Path        = $root
         Recurse     = $true
-        Severity    = @("Error")
+        Severity    = @("Error", "Warning")
         ErrorAction = "SilentlyContinue"
     }
     if (Test-Path -LiteralPath $psaSettings) {
         $psaArgs["Settings"] = $psaSettings
     }
-    $psaFindings = @(Invoke-ScriptAnalyzer @psaArgs | Where-Object { $_.ScriptPath -notmatch '\\\.git\\' })
+    $psaAll = @(Invoke-ScriptAnalyzer @psaArgs | Where-Object { $_.ScriptPath -notmatch '\\\.git\\' })
+    $psaFindings = @($psaAll | Where-Object { $_.Severity -eq "Error" })
+    $psaWarnings = @($psaAll | Where-Object { $_.Severity -eq "Warning" })
     $psaErrors = $psaFindings.Count
     if ($psaErrors -eq 0) {
-        Write-Host "  [OK] PSScriptAnalyzer: 0 hallazgos de severidad Error." -ForegroundColor Green
+        Write-Host "  [OK] PSScriptAnalyzer: 0 errores criticos ($($psaWarnings.Count) advertencias informativas)." -ForegroundColor Green
+        if ($psaWarnings.Count -gt 0) {
+            $psaWarnings | Group-Object RuleName | Sort-Object Count -Descending | Select-Object Count, Name | Format-Table -AutoSize
+        }
     } else {
         Write-Host "  [FAIL] PSScriptAnalyzer: $psaErrors error(es) critico(s):" -ForegroundColor Red
         $psaFindings | Select-Object RuleName, ScriptName, Line, Message | Format-Table -AutoSize

@@ -1,8 +1,6 @@
 @{
-    # Severidades evaluadas por defecto en CI
-    Severity = @('Error', 'Warning')
-
-    # Reglas excluidas intencionalmente para herramientas de consola interactiva
+    # Reglas excluidas intencionalmente para herramientas de consola interactiva.
+    # La severidad bloqueante se controla desde el comando invocador (-Severity Error).
     ExcludeRules = @(
         'PSAvoidUsingWriteHost',
         'PSUseShouldProcessForStateChangingFunctions',
