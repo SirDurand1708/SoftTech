@@ -33,7 +33,8 @@ Write-Host ""
 
 # 1. Comprobación de comunicación exterior
 Write-Host "🌐 [1/2] Verificando vínculo con los reinos de Internet..." -ForegroundColor Yellow
-$conexion = Test-Connection -ComputerName "1.1.1.1" -Count 1 -Quiet -ErrorAction SilentlyContinue
+$probeHost = "1.1.1.1"
+$conexion = Test-Connection -ComputerName $probeHost -Count 1 -Quiet -ErrorAction SilentlyContinue
 
 if (-not $conexion) {
     Write-Host ""
