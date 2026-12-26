@@ -1,6 +1,8 @@
 ﻿param(
     [switch]$SkipSigning,
-    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT
+    [switch]$FailIfLocked,
+    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT,
+    [string]$TimestampServer = $env:SOFTTECH_TIMESTAMP_SERVER
 )
 
 # ==============================================================================
@@ -19,17 +21,11 @@ $iconFile = Join-Path $root "SoftTech_Icon.ico"
 $outputSetupExe = Join-Path $root "SoftTech_Setup.exe"
 
 # Comprobar si SoftTech_Setup.exe esta en ejecucion / bloqueado
-$isLocked = $false
-if (Test-Path -LiteralPath $outputSetupExe) {
-    try {
-        $stream = [System.IO.File]::Open($outputSetupExe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
-        $stream.Close()
-    } catch {
-        $isLocked = $true
+if (Test-FileLocked -FilePath $outputSetupExe) {
+    if ($FailIfLocked) {
+        Write-Host "[X] SoftTech_Setup.exe esta bloqueado o en ejecucion. Cierrelo antes de empaquetar un release." -ForegroundColor Red
+        exit 1
     }
-}
-
-if ($isLocked) {
     Write-Host "[!] SoftTech_Setup.exe esta en ejecucion o bloqueado. Compilando como SoftTech_Setup_pending.exe..." -ForegroundColor Yellow
     $outputSetupExe = Join-Path $root "SoftTech_Setup_pending.exe"
 }
@@ -46,25 +42,16 @@ if (-not (Get-Command Invoke-ps2exe -ErrorAction SilentlyContinue)) {
 # Construir mapa de archivos para incrustar en el instalador
 $embedMap = @{}
 
-# Archivos base
-$baseFiles = @(
-    "SoftTech_Suite.exe",
-    "SoftTech_Launcher.ps1",
-    "SoftTech_Launcher.bat",
-    "SoftTech_Icon.ico",
-    "SoftTech_Manifest.json",
-    "VERSION",
-    "Compilar_SoftTech_Exe.ps1",
-    "Desinstalar_SoftTech.ps1",
-    "README.md"
-)
-
+# Archivos base obligatorios desde Build_Helpers.ps1
+$baseFiles = Get-SoftTechBaseFiles -IncludeInstallerExtras
 foreach ($bf in $baseFiles) {
     $src = Join-Path $root $bf
-    if (Test-Path -LiteralPath $src) {
-        $embedMap["%TEMP%\SoftTech_Setup\$bf"] = $src
-        Write-Host "  -> Incrustando: $bf" -ForegroundColor Gray
+    if (-not (Test-Path -LiteralPath $src)) {
+        Write-Host "[X] Archivo base obligatorio faltante para Setup: $bf" -ForegroundColor Red
+        exit 1
     }
+    $embedMap["%TEMP%\SoftTech_Setup\$bf"] = $src
+    Write-Host "  -> Incrustando: $bf" -ForegroundColor Gray
 }
 
 # Incrustar los modulos PS1
@@ -113,7 +100,7 @@ if (-not (Test-Path -LiteralPath $outputSetupExe) -or ((Get-Item -LiteralPath $o
 if (-not $SkipSigning) {
     Write-Host "`n[*] Aplicando firma de codigo digital Authenticode al instalador..." -ForegroundColor Cyan
     try {
-        Invoke-SoftTechAuthenticodeSign -FilePath $outputSetupExe -CertificateThumbprint $CertificateThumbprint | Out-Null
+        Invoke-SoftTechAuthenticodeSign -FilePath $outputSetupExe -CertificateThumbprint $CertificateThumbprint -TimestampServer $TimestampServer | Out-Null
     } catch {
         Write-Host "[X] Error critico al firmar instalador: $($_.Exception.Message)" -ForegroundColor Red
         exit 1

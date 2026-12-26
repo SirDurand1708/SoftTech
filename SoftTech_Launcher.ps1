@@ -269,39 +269,51 @@ public static class SoftTechSqlite {
     private const int SQLITE_OPEN_CREATE = 4;
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_open_v2(byte[] filename, out IntPtr ppDb, int flags, IntPtr zVfs);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_close(IntPtr db);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_exec(IntPtr db, string sql, IntPtr cb, IntPtr arg, out IntPtr errmsg);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_prepare_v2(IntPtr db, string zSql, int nByte, out IntPtr ppStmt, IntPtr pzTail);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_step(IntPtr stmt);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_finalize(IntPtr stmt);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_bind_text(IntPtr stmt, int index, byte[] val, int nBytes, IntPtr destructor);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int sqlite3_bind_double(IntPtr stmt, int index, double val);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern IntPtr sqlite3_column_text(IntPtr stmt, int iCol);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern double sqlite3_column_double(IntPtr stmt, int iCol);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern long sqlite3_column_int64(IntPtr stmt, int iCol);
 
     [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern void sqlite3_free(IntPtr ptr);
 
     private static string PtrToUtf8(IntPtr ptr) {
@@ -524,10 +536,10 @@ if (Test-Path -LiteralPath $prefFile) {
         if ($json.Recents) {
             foreach ($rec in $json.Recents) { [void]$script:Recents.Add($rec) }
         }
-        if ($json.AutoRestore -ne $null) {
+        if ($null -ne $json.AutoRestore) {
             $script:AutoRestore = [bool]$json.AutoRestore
         }
-        if ($json.SoundEnabled -ne $null) {
+        if ($null -ne $json.SoundEnabled) {
             $script:SoundEnabled = [bool]$json.SoundEnabled
         }
         if ($json.PlaybookPostAction) {
@@ -623,7 +635,7 @@ function f([string]$str) {
                 -replace '~N', [char]0x00D1
 }
 
-# 5. Catalogo Oficial de Edictos Tecnicos (44 Herramientas)
+# 5. Catalogo Oficial de Edictos Tecnicos (28 Herramientas)
 $tools = @(
     # --- AUTOMATIZACION & MILAGRO EXPRES (3) ---
     [PSCustomObject]@{
@@ -2362,15 +2374,28 @@ $btnQuickActa.Add_Click({
     try {
         Play-Sound "Asterisk"
         $horaActa = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
-    $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
-    $actaFile = Join-Path $env:TEMP "SoftTech_Acta_Servicio_$($hostName).html"
+        $hostName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "Host Local" }
+        $safeHost = [System.Net.WebUtility]::HtmlEncode([string]$hostName)
+        $safeModelo = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaModelo)
+        $safeHora = [System.Net.WebUtility]::HtmlEncode([string]$horaActa)
+        $safeCpu = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaCpu)
+        $safeGpu = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaGPU)
+        $safeRam = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaRamGB)
+        $safeDisco = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaDisco)
+        $safeDiscoTotal = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaDiscoTotal)
+        $safeDiskType = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaDiskType)
+        $safeDiskHealth = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaDiskHealth)
+        $safeBateria = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaBateria)
+        $safeSO = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaSO)
+        $safeNet = [System.Net.WebUtility]::HtmlEncode([string]$global:telemetriaNet)
+        $actaFile = Join-Path $env:TEMP "SoftTech_Acta_Servicio_$($hostName -replace '[^A-Za-z0-9_-]', '_').html"
 
     $html = @"
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>Acta de Servicio Técnico // SoftTech Sovereign - $hostName</title>
+<title>Acta de Servicio Técnico // SoftTech Sovereign - $safeHost</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0b1120; color: #f1f5f9; margin: 0; padding: 24px; }
   .cert-container { max-width: 880px; margin: 0 auto; background: #131d31; border: 2px solid #00f0ff; border-radius: 12px; padding: 32px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
@@ -2416,22 +2441,22 @@ $btnQuickActa.Add_Click({
 
   <h2>1. Identificación del Equipo</h2>
   <table>
-    <tr><th>Equipo / Hostname</th><td>$hostName</td></tr>
-    <tr><th>Marca y Modelo</th><td>$global:telemetriaModelo</td></tr>
-    <tr><th>Fecha y Hora del Servicio</th><td>$horaActa</td></tr>
+    <tr><th>Equipo / Hostname</th><td>$safeHost</td></tr>
+    <tr><th>Marca y Modelo</th><td>$safeModelo</td></tr>
+    <tr><th>Fecha y Hora del Servicio</th><td>$safeHora</td></tr>
     <tr><th>Técnico Especialista</th><td>SoftTech Solutions // Sovereign Support Specialist</td></tr>
   </table>
 
   <h2>2. Auditoría Técnica de Componentes</h2>
   <table>
-    <tr><th>Procesador (CPU)</th><td>$global:telemetriaCpu</td></tr>
-    <tr><th>Placa de Video (GPU)</th><td>$global:telemetriaGPU</td></tr>
-    <tr><th>Memoria RAM Instalada</th><td>$global:telemetriaRamGB GB de Memoria Física</td></tr>
-    <tr><th>Unidad Principal C:</th><td>$global:telemetriaDisco GB Libres de $global:telemetriaDiscoTotal GB ($global:telemetriaDiskType)</td></tr>
-    <tr><th>Diagnóstico SMART Disco</th><td>$global:telemetriaDiskHealth</td></tr>
-    <tr><th>Alimentación / Batería</th><td>$global:telemetriaBateria</td></tr>
-    <tr><th>Sistema Operativo & Kernel</th><td>$global:telemetriaSO</td></tr>
-    <tr><th>Estado de Enlace WAN / Red</th><td>$global:telemetriaNet</td></tr>
+    <tr><th>Procesador (CPU)</th><td>$safeCpu</td></tr>
+    <tr><th>Placa de Video (GPU)</th><td>$safeGpu</td></tr>
+    <tr><th>Memoria RAM Instalada</th><td>$safeRam GB de Memoria Física</td></tr>
+    <tr><th>Unidad Principal C:</th><td>$safeDisco GB Libres de $safeDiscoTotal GB ($safeDiskType)</td></tr>
+    <tr><th>Diagnóstico SMART Disco</th><td>$safeDiskHealth</td></tr>
+    <tr><th>Alimentación / Batería</th><td>$safeBateria</td></tr>
+    <tr><th>Sistema Operativo & Kernel</th><td>$safeSO</td></tr>
+    <tr><th>Estado de Enlace WAN / Red</th><td>$safeNet</td></tr>
   </table>
 
   <h2>3. Protocolos de Mantenimiento Ejecutados</h2>

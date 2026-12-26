@@ -15,24 +15,20 @@ $root = if ($PSScriptRoot) {
     [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/')
 }
 
+. (Join-Path $root "Build_Helpers.ps1")
+
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $manifestPath = Join-Path $root "SoftTech_Manifest.json"
-$versionPath = Join-Path $root "VERSION"
 
 if (-not (Test-Path -LiteralPath $ps1Dir)) {
     Write-Error "No se encontro el directorio de scripts: $ps1Dir"
     exit 1
 }
 
-$version = "0.0.0"
-if (Test-Path -LiteralPath $versionPath) {
-    $version = (Get-Content -LiteralPath $versionPath -Raw -Encoding UTF8).Trim()
-    if ($version -notmatch '^\d+\.\d+\.\d+$') {
-        Write-Error "Formato de VERSION invalido: '$version' (se esperaba SemVer X.Y.Z)."
-        exit 1
-    }
-} else {
-    Write-Error "No se encontro el archivo VERSION en la raiz del repositorio."
+try {
+    $version = Get-SoftTechVersion -RootPath $root
+} catch {
+    Write-Error $_.Exception.Message
     exit 1
 }
 
@@ -46,7 +42,7 @@ foreach ($s in $scripts) {
 
 if ($CheckOnly) {
     if (-not (Test-Path -LiteralPath $manifestPath)) {
-        Write-Error "Falta SoftTech_Manifest.json."
+        Write-Host "[FAIL] Falta SoftTech_Manifest.json." -ForegroundColor Red
         exit 1
     }
     $existing = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -62,7 +58,14 @@ if ($CheckOnly) {
     foreach ($name in $filesMap.Keys) {
         $prop = $existing.files.PSObject.Properties[$name]
         if (-not $prop -or $prop.Value -ne $filesMap[$name]) {
-            Write-Host "[FAIL] Hash desincronizado: $name" -ForegroundColor Red
+            Write-Host "[FAIL] Hash desincronizado o faltante: $name" -ForegroundColor Red
+            $issues++
+        }
+    }
+    # Detectar claves huerfanas en el manifiesto que ya no existen en disco
+    foreach ($prop in $existing.files.PSObject.Properties) {
+        if (-not $filesMap.Contains($prop.Name)) {
+            Write-Host "[FAIL] Clave huerfana en manifiesto (no existe en disco): $($prop.Name)" -ForegroundColor Red
             $issues++
         }
     }

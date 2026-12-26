@@ -1,6 +1,9 @@
 ﻿param(
     [switch]$SkipSigning,
-    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT
+    [switch]$SkipManifestRegen,
+    [switch]$FailIfLocked,
+    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT,
+    [string]$TimestampServer = $env:SOFTTECH_TIMESTAMP_SERVER
 )
 
 # ================================================================================
@@ -25,17 +28,11 @@ $outputExe = Join-Path $root "SoftTech_Suite.exe"
 $purificadorExe = Join-Path $root "EJECUTABLES\Purificador_Descargas.exe"
 
 # Comprobar si SoftTech_Suite.exe esta en ejecucion / bloqueado
-$isLocked = $false
-if (Test-Path -LiteralPath $outputExe) {
-    try {
-        $stream = [System.IO.File]::Open($outputExe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
-        $stream.Close()
-    } catch {
-        $isLocked = $true
+if (Test-FileLocked -FilePath $outputExe) {
+    if ($FailIfLocked) {
+        Write-Host "[X] SoftTech_Suite.exe esta bloqueado o en ejecucion. Cierrelo antes de empaquetar un release." -ForegroundColor Red
+        exit 1
     }
-}
-
-if ($isLocked) {
     Write-Host "[!] SoftTech_Suite.exe esta abierto o bloqueado. Compilando como SoftTech_Suite_pending.exe..." -ForegroundColor Yellow
     $outputExe = Join-Path $root "SoftTech_Suite_pending.exe"
 }
@@ -50,13 +47,15 @@ if (-not (Get-Command Invoke-ps2exe -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-# Regenerar manifiesto criptografico SHA-256 antes de empaquetar
-$manifestGen = Join-Path $root "Generar_Manifiesto_SHA256.ps1"
-if (Test-Path -LiteralPath $manifestGen) {
-    & $manifestGen
-    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
-        Write-Host "[X] Error al regenerar el manifiesto SHA-256." -ForegroundColor Red
-        exit 1
+# Regenerar manifiesto criptografico SHA-256 antes de empaquetar (si no fue generado por el caller)
+if (-not $SkipManifestRegen) {
+    $manifestGen = Join-Path $root "Generar_Manifiesto_SHA256.ps1"
+    if (Test-Path -LiteralPath $manifestGen) {
+        & $manifestGen
+        if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
+            Write-Host "[X] Error al regenerar el manifiesto SHA-256." -ForegroundColor Red
+            exit 1
+        }
     }
 }
 
@@ -123,7 +122,7 @@ if (-not (Test-Path -LiteralPath $outputExe) -or ((Get-Item -LiteralPath $output
 if (-not $SkipSigning) {
     Write-Host "`n[*] Aplicando firma de codigo digital Authenticode..." -ForegroundColor Cyan
     try {
-        Invoke-SoftTechAuthenticodeSign -FilePath $outputExe -CertificateThumbprint $CertificateThumbprint | Out-Null
+        Invoke-SoftTechAuthenticodeSign -FilePath $outputExe -CertificateThumbprint $CertificateThumbprint -TimestampServer $TimestampServer | Out-Null
     } catch {
         Write-Host "[X] Error critico al firmar ejecutable: $($_.Exception.Message)" -ForegroundColor Red
         exit 1

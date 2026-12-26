@@ -17,11 +17,50 @@ function Get-SoftTechVersion {
     return $ver
 }
 
+function Get-SoftTechBaseFiles {
+    param(
+        [switch]$IncludeInstallerExtras
+    )
+    $files = @(
+        "SoftTech_Suite.exe",
+        "SoftTech_Launcher.ps1",
+        "SoftTech_Launcher.bat",
+        "SoftTech_Icon.ico",
+        "SoftTech_Manifest.json",
+        "VERSION",
+        "README.md"
+    )
+    if ($IncludeInstallerExtras) {
+        $files += @(
+            "Compilar_SoftTech_Exe.ps1",
+            "Desinstalar_SoftTech.ps1"
+        )
+    }
+    return $files
+}
+
+function Test-FileLocked {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath
+    )
+    if (-not (Test-Path -LiteralPath $FilePath)) {
+        return $false
+    }
+    try {
+        $stream = [System.IO.File]::Open($FilePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $stream.Close()
+        return $false
+    } catch {
+        return $true
+    }
+}
+
 function Invoke-SoftTechAuthenticodeSign {
     param(
         [Parameter(Mandatory = $true)][string]$FilePath,
         [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT,
-        [string]$CertSubject = "CN=SoftTech Sovereign Code Signing"
+        [string]$CertSubject = "CN=SoftTech Sovereign Code Signing",
+        [string]$TimestampServer = $env:SOFTTECH_TIMESTAMP_SERVER
     )
 
     if (-not (Test-Path -LiteralPath $FilePath)) {
@@ -54,7 +93,16 @@ function Invoke-SoftTechAuthenticodeSign {
         }
     }
 
-    $sig = Set-AuthenticodeSignature -FilePath $FilePath -Certificate $cert -HashAlgorithm SHA256
+    $signParams = @{
+        FilePath      = $FilePath
+        Certificate   = $cert
+        HashAlgorithm = "SHA256"
+    }
+    if (-not [string]::IsNullOrWhiteSpace($TimestampServer)) {
+        $signParams["TimestampServer"] = $TimestampServer.Trim()
+    }
+
+    $sig = Set-AuthenticodeSignature @signParams
     if (-not $sig -or ($sig.Status -notin @("Valid", "UnknownError")) -or -not $sig.SignerCertificate) {
         $statusText = if ($sig) { $sig.Status } else { "NULL" }
         throw "Estado de firma Authenticode invalido en '$(Split-Path -Leaf $FilePath)': $statusText"

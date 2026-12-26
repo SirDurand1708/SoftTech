@@ -25,21 +25,21 @@ Write-Host ""
 $root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { [System.AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\', '/') }
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
 $launcherFile = Join-Path $root "SoftTech_Launcher.ps1"
-$manifestFile = Join-Path $root "SoftTech_Manifest.json"
-$versionFile = Join-Path $root "VERSION"
+$manifestScript = Join-Path $root "Generar_Manifiesto_SHA256.ps1"
 
-$allModules = Get-ChildItem -Path "$ps1Dir\*.ps1" -File | Sort-Object Name
-$allRepoPs1 = Get-ChildItem -Path $root -Recurse -Filter "*.ps1" -File | Where-Object { $_.FullName -notmatch '\\\.git\\' } | Sort-Object FullName
+$allModules = @(Get-ChildItem -Path "$ps1Dir\*.ps1" -File | Sort-Object Name)
+$allRepoPs1 = @(Get-ChildItem -Path $root -Recurse -Filter "*.ps1" -File | Where-Object { $_.FullName -notmatch '\\\.git\\' } | Sort-Object FullName)
+$allAstTargets = @(Get-ChildItem -Path $root -Recurse -File | Where-Object { $_.FullName -notmatch '\\\.git\\' -and $_.Extension -in @('.ps1', '.psm1', '.psd1') } | Sort-Object FullName)
 Write-Host "[*] Modulos en EJECUTABLES\PS1 : $($allModules.Count)" -ForegroundColor White
-Write-Host "[*] Scripts .ps1 totales       : $($allRepoPs1.Count)" -ForegroundColor White
+Write-Host "[*] Scripts .ps1 totales       : $($allRepoPs1.Count) (AST total con psd1/psm1: $($allAstTargets.Count))" -ForegroundColor White
 
 # ------------------------------------------------------------------------------
-# FASE 1: ANALISIS SINTACTICO AST (TODOS LOS .PS1)
+# FASE 1: ANALISIS SINTACTICO AST (TODOS LOS .PS1 / .PSM1 / .PSD1)
 # ------------------------------------------------------------------------------
 Write-Host "`n[FASE 1] Verificacion Sintactica AST de PowerShell 5.1/7+..." -ForegroundColor Cyan
 $astFails = @()
 
-foreach ($s in $allRepoPs1) {
+foreach ($s in $allAstTargets) {
     $tokens = $null
     $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile($s.FullName, [ref]$tokens, [ref]$errors)
@@ -52,7 +52,7 @@ foreach ($s in $allRepoPs1) {
 }
 
 if ($astFails.Count -eq 0) {
-    Write-Host "  [OK] Todos los $($allRepoPs1.Count) scripts superaron el analisis sintactico (0 errores)." -ForegroundColor Green
+    Write-Host "  [OK] Todos los $($allAstTargets.Count) archivos superaron el analisis sintactico (0 errores)." -ForegroundColor Green
 } else {
     Write-Host "  [FAIL] Se detectaron errores de sintaxis en $($astFails.Count) archivo(s):" -ForegroundColor Red
     $astFails | Format-Table -AutoSize
@@ -61,80 +61,75 @@ if ($astFails.Count -eq 0) {
 # ------------------------------------------------------------------------------
 # FASE 2: ANALISIS DE EDICTOS EN EL LAUNCHER (CONTRATO DE ARSENAL)
 # ------------------------------------------------------------------------------
-Write-Host "`n[FASE 2] Verificacion de Enlaces del Catalogo de Edictos..." -ForegroundColor Cyan
+Write-Host "`n[FASE 2] Verificacion de Enlaces, Duplicados y Huerfanos del Catalogo..." -ForegroundColor Cyan
 
 $launcherCode = Get-Content -LiteralPath $launcherFile -Raw -Encoding UTF8
 $missingFiles = @()
-$scriptFiles = $allModules | ForEach-Object { $_.Name }
+$duplicateEntries = @()
+$orphanModules = @()
+$scriptFiles = @($allModules | ForEach-Object { $_.Name })
 
-$matches = [regex]::Matches($launcherCode, 'Archivo\s*=\s*"([^"]+)"')
-$catalogCount = $matches.Count
+$catalogMatches = [regex]::Matches($launcherCode, 'Archivo\s*=\s*"([^"]+)"')
+$catalogCount = $catalogMatches.Count
+$referencedScripts = @($catalogMatches | ForEach-Object { $_.Groups[1].Value })
 Write-Host "  -> Edictos registrados en el Launcher: $catalogCount" -ForegroundColor White
 
-foreach ($m in $matches) {
-    $targetScript = $m.Groups[1].Value
+foreach ($targetScript in $referencedScripts) {
     if ($scriptFiles -notcontains $targetScript) {
         $missingFiles += $targetScript
     }
 }
 
-if ($missingFiles.Count -eq 0) {
-    Write-Host "  [OK] El 100% de los $catalogCount edictos del Launcher existen en EJECUTABLES\PS1." -ForegroundColor Green
+$dupGroups = @($referencedScripts | Group-Object | Where-Object { $_.Count -gt 1 })
+foreach ($dg in $dupGroups) {
+    $duplicateEntries += "$($dg.Name) (x$($dg.Count))"
+}
+
+foreach ($sf in $scriptFiles) {
+    if ($referencedScripts -notcontains $sf) {
+        $orphanModules += $sf
+    }
+}
+
+$catalogIssues = $missingFiles.Count + $duplicateEntries.Count + $orphanModules.Count
+if ($catalogIssues -eq 0) {
+    Write-Host "  [OK] 100% alineado: $catalogCount edictos, 0 rotos, 0 duplicados, 0 huerfanos." -ForegroundColor Green
 } else {
-    Write-Host "  [FAIL] Edictos con enlaces rotos en el Launcher:" -ForegroundColor Red
-    $missingFiles | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+    if ($missingFiles.Count -gt 0) {
+        Write-Host "  [FAIL] Edictos con enlaces rotos en el Launcher:" -ForegroundColor Red
+        $missingFiles | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+    }
+    if ($duplicateEntries.Count -gt 0) {
+        Write-Host "  [FAIL] Entradas duplicadas en el catalogo del Launcher:" -ForegroundColor Red
+        $duplicateEntries | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+    }
+    if ($orphanModules.Count -gt 0) {
+        Write-Host "  [FAIL] Modulos huerfanos en EJECUTABLES\PS1 (no registrados en Launcher):" -ForegroundColor Red
+        $orphanModules | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+    }
 }
 
 # ------------------------------------------------------------------------------
-# FASE 3: INTEGRIDAD DEL MANIFIESTO SHA-256 & SINCRONIA DE VERSION
+# FASE 3: INTEGRIDAD DEL MANIFIESTO SHA-256 & VERSION (REUSA -CheckOnly)
 # ------------------------------------------------------------------------------
 Write-Host "`n[FASE 3] Verificacion de VERSION y SoftTech_Manifest.json (SHA-256)..." -ForegroundColor Cyan
-$manifestIssues = @()
-
-$expectedVersion = ""
-if (-not (Test-Path -LiteralPath $versionFile)) {
-    $manifestIssues += "Falta archivo VERSION en la raiz del repositorio."
+$manifestIssuesCount = 0
+if (-not (Test-Path -LiteralPath $manifestScript)) {
+    Write-Host "  [FAIL] No se encontro Generar_Manifiesto_SHA256.ps1." -ForegroundColor Red
+    $manifestIssuesCount = 1
 } else {
-    $expectedVersion = (Get-Content -LiteralPath $versionFile -Raw -Encoding UTF8).Trim()
-    if ($expectedVersion -notmatch '^\d+\.\d+\.\d+$') {
-        $manifestIssues += "Formato SemVer invalido en VERSION: '$expectedVersion'"
+    $psExe = (Get-Process -Id $PID).Path
+    $global:LASTEXITCODE = 0
+    & $psExe -NoProfile -ExecutionPolicy Bypass -File $manifestScript -CheckOnly
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
+        $manifestIssuesCount = 1
     }
-}
-
-if (-not (Test-Path -LiteralPath $manifestFile)) {
-    $manifestIssues += "Falta SoftTech_Manifest.json."
-} else {
-    $mf = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($expectedVersion -and $mf.version -ne $expectedVersion) {
-        $manifestIssues += "Version en manifiesto ('$($mf.version)') != VERSION ('$expectedVersion')."
-    }
-    if ($mf.count -ne $allModules.Count) {
-        $manifestIssues += "Conteo en manifiesto ($($mf.count)) != modulos en disco ($($allModules.Count))."
-    }
-    foreach ($s in $allModules) {
-        $prop = $mf.files.PSObject.Properties[$s.Name]
-        if (-not $prop -or [string]::IsNullOrWhiteSpace($prop.Value)) {
-            $manifestIssues += "Modulo sin hash en manifiesto: $($s.Name)"
-            continue
-        }
-        $actualHash = (Get-FileHash -LiteralPath $s.FullName -Algorithm SHA256).Hash.ToUpperInvariant()
-        if ($actualHash -ne $prop.Value) {
-            $manifestIssues += "Hash desincronizado en $($s.Name): manifiesto=$($prop.Value.Substring(0,8)) actual=$($actualHash.Substring(0,8))"
-        }
-    }
-}
-
-if ($manifestIssues.Count -eq 0) {
-    Write-Host "  [OK] VERSION ($expectedVersion) y $($allModules.Count) hashes SHA-256 coinciden al 100%." -ForegroundColor Green
-} else {
-    Write-Host "  [FAIL] Problemas de integridad detectados ($($manifestIssues.Count)):" -ForegroundColor Red
-    $manifestIssues | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
 }
 
 # ------------------------------------------------------------------------------
-# FASE 4: CODIFICACION UTF-8 BOM (COMPATIBILIDAD POWERSHELL 5.1)
+# FASE 4: CODIFICACION UTF-8 BOM & VALIDACION JSON
 # ------------------------------------------------------------------------------
-Write-Host "`n[FASE 4] Verificacion de codificacion UTF-8 con BOM..." -ForegroundColor Cyan
+Write-Host "`n[FASE 4] Verificacion de codificacion UTF-8 BOM y sintaxis JSON..." -ForegroundColor Cyan
 $bomMissing = @()
 foreach ($s in $allRepoPs1) {
     $bytes = [System.IO.File]::ReadAllBytes($s.FullName)
@@ -149,6 +144,23 @@ if ($bomMissing.Count -eq 0) {
 } else {
     Write-Host "  [FAIL] Scripts sin UTF-8 BOM ($($bomMissing.Count)):" -ForegroundColor Red
     $bomMissing | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
+}
+
+$jsonFails = @()
+$jsonFiles = @(Get-ChildItem -Path $root -Recurse -Filter "*.json" -File | Where-Object { $_.FullName -notmatch '\\\.git\\' })
+foreach ($jf in $jsonFiles) {
+    try {
+        [void](Get-Content -LiteralPath $jf.FullName -Raw -Encoding UTF8 | ConvertFrom-Json)
+    } catch {
+        $relJson = $jf.FullName.Replace("$root\", "")
+        $jsonFails += "${relJson}: $($_.Exception.Message)"
+    }
+}
+if ($jsonFails.Count -eq 0) {
+    Write-Host "  [OK] Todos los $($jsonFiles.Count) archivos JSON son validos." -ForegroundColor Green
+} else {
+    Write-Host "  [FAIL] Archivos JSON invalidos ($($jsonFails.Count)):" -ForegroundColor Red
+    $jsonFails | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
 }
 
 # ------------------------------------------------------------------------------
@@ -208,10 +220,11 @@ if ($SkipRuntime) {
         $scriptPath = Join-Path $ps1Dir $ds
         if (-not (Test-Path -LiteralPath $scriptPath)) { continue }
 
+        $escapedPath = $scriptPath.Replace("'", "''")
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = "powershell.exe"
-        $wrapperCmd = "function Pause {}; function pause {}; function Read-Host { param([object]`$p) return '0' }; `$raw = Get-Content -LiteralPath '$scriptPath' -Raw; `$clean = `$raw -replace '\`$Host\.UI\.RawUI\.ReadKey\([^)]*\)', '`$null'; Invoke-Expression `$clean"
+        $wrapperCmd = "function Pause {}; function pause {}; function Read-Host { param([object]`$p) return '0' }; `$raw = Get-Content -LiteralPath '$escapedPath' -Raw; `$clean = `$raw -replace '\`$Host\.UI\.RawUI\.ReadKey\([^)]*\)', '`$null'; Invoke-Expression `$clean"
         $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"$wrapperCmd`""
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
@@ -219,18 +232,22 @@ if ($SkipRuntime) {
         $psi.CreateNoWindow = $true
 
         $proc = [System.Diagnostics.Process]::Start($psi)
+        # Leer streams asincronamente para evitar deadlocks cuando se llena el buffer del pipe
+        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
         $completed = $proc.WaitForExit(25000)
         if (-not $completed) {
-            try { $proc.Kill() } catch {}
+            try { $proc.Kill() } catch { Write-Verbose "No se pudo terminar proceso timeout: $($_.Exception.Message)" }
             $stdout = "Timeout: El script tardo mas de 25 segundos."
             $stderr = ""
         } else {
-            $stdout = $proc.StandardOutput.ReadToEnd()
-            $stderr = $proc.StandardError.ReadToEnd()
+            $stdout = $stdoutTask.GetAwaiter().GetResult()
+            $stderr = $stderrTask.GetAwaiter().GetResult()
         }
+        $proc.Dispose()
         $sw.Stop()
 
-        $outLines = ($stdout -split "`r?`n") | Where-Object { $_.Trim() }
+        $outLines = @(($stdout -split "`r?`n") | Where-Object { $_.Trim() })
         $lineCount = $outLines.Count
 
         $calidad = "BUENA"
@@ -269,34 +286,37 @@ Write-Host "====================================================================
 Write-Host "                           VEREDICTO FINAL DE CALIDAD                         " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 
-$mojibakeCount = ($testResults | Where-Object { $_.Estado -eq "MOJIBAKE" }).Count
-$errorCount = ($testResults | Where-Object { $_.Estado -eq "ERROR" }).Count
-$deficienteCount = ($testResults | Where-Object { $_.Estado -eq "DEFICIENTE" -or $_.Estado -eq "TIMEOUT" }).Count
+$mojibakeCount = @($testResults | Where-Object { $_.Estado -eq "MOJIBAKE" }).Count
+$errorCount = @($testResults | Where-Object { $_.Estado -eq "ERROR" }).Count
+$timeoutCount = @($testResults | Where-Object { $_.Estado -eq "TIMEOUT" }).Count
+$deficienteCount = @($testResults | Where-Object { $_.Estado -eq "DEFICIENTE" }).Count
 
 $colorAst = if ($astFails.Count -eq 0) { "Green" } else { "Red" }
-$colorLinks = if ($missingFiles.Count -eq 0) { "Green" } else { "Red" }
-$colorMf = if ($manifestIssues.Count -eq 0) { "Green" } else { "Red" }
+$colorLinks = if ($catalogIssues -eq 0) { "Green" } else { "Red" }
+$colorMf = if ($manifestIssuesCount -eq 0) { "Green" } else { "Red" }
 $colorBom = if ($bomMissing.Count -eq 0) { "Green" } else { "Red" }
+$colorJson = if ($jsonFails.Count -eq 0) { "Green" } else { "Red" }
 $colorPsa = if ($psaErrors -eq 0) { "Green" } else { "Red" }
-$colorErr = if ($errorCount -eq 0) { "Green" } else { "Red" }
+$colorErr = if ($errorCount -eq 0 -and $timeoutCount -eq 0) { "Green" } else { "Red" }
 $colorMoji = if ($mojibakeCount -eq 0) { "Green" } else { "Yellow" }
 $colorDef = if ($deficienteCount -eq 0) { "Green" } else { "Yellow" }
 
 Write-Host "  -> Total Scripts .ps1         : $($allRepoPs1.Count) ($($allModules.Count) modulos)" -ForegroundColor White
 Write-Host "  -> Edictos en Launcher        : $catalogCount" -ForegroundColor White
 Write-Host "  -> Fallos de Sintaxis AST     : $($astFails.Count)" -ForegroundColor $colorAst
-Write-Host "  -> Enlaces Rotos en Catalogo  : $($missingFiles.Count)" -ForegroundColor $colorLinks
-Write-Host "  -> Fallos Manifiesto/VERSION  : $($manifestIssues.Count)" -ForegroundColor $colorMf
+Write-Host "  -> Problemas de Catalogo      : $catalogIssues" -ForegroundColor $colorLinks
+Write-Host "  -> Fallos Manifiesto/VERSION  : $manifestIssuesCount" -ForegroundColor $colorMf
 Write-Host "  -> Scripts sin UTF-8 BOM      : $($bomMissing.Count)" -ForegroundColor $colorBom
+Write-Host "  -> JSON Invalidos             : $($jsonFails.Count)" -ForegroundColor $colorJson
 Write-Host "  -> Errores PSScriptAnalyzer   : $psaErrors" -ForegroundColor $colorPsa
 if (-not $SkipRuntime) {
-    Write-Host "  -> Scripts con Errores        : $errorCount" -ForegroundColor $colorErr
+    Write-Host "  -> Errores / Timeouts Runtime : $errorCount / $timeoutCount" -ForegroundColor $colorErr
     Write-Host "  -> Scripts con Mojibake (??)  : $mojibakeCount" -ForegroundColor $colorMoji
-    Write-Host "  -> Scripts con Timeout/Poco   : $deficienteCount" -ForegroundColor $colorDef
+    Write-Host "  -> Scripts Salida Escasa      : $deficienteCount" -ForegroundColor $colorDef
 }
 Write-Host "==============================================================================" -ForegroundColor Cyan
 
-$failed = ($astFails.Count -gt 0) -or ($missingFiles.Count -gt 0) -or ($manifestIssues.Count -gt 0) -or ($bomMissing.Count -gt 0) -or ($psaErrors -gt 0) -or ($errorCount -gt 0)
+$failed = ($astFails.Count -gt 0) -or ($catalogIssues -gt 0) -or ($manifestIssuesCount -gt 0) -or ($bomMissing.Count -gt 0) -or ($jsonFails.Count -gt 0) -or ($psaErrors -gt 0) -or ($errorCount -gt 0) -or ($timeoutCount -gt 0)
 if ($failed) {
     Write-Host "[FAIL] La suite de pruebas detecto fallos bloqueantes." -ForegroundColor Red
     exit 1

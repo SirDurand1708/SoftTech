@@ -63,8 +63,12 @@ if ($opcInst -eq "2") {
                     if (Test-Path -LiteralPath $dlFile) { Move-Item -LiteralPath $dlFile -Destination $dest -Force }
                 } else {
                     $wc = New-Object System.Net.WebClient
-                    if ($ghToken) { $wc.Headers.Add("Authorization", "Bearer $ghToken") }
-                    $wc.DownloadFile($setupAsset.browser_download_url, $dest)
+                    try {
+                        $wc.Headers.Add("User-Agent", "SoftTech-Setup")
+                        $wc.DownloadFile($setupAsset.browser_download_url, $dest)
+                    } finally {
+                        $wc.Dispose()
+                    }
                 }
                 $sigSetup = Get-AuthenticodeSignature -FilePath $dest -ErrorAction SilentlyContinue
                 $validStates = @("Valid", "UnknownError")
@@ -138,6 +142,7 @@ $filesToCopy = @(
     "SoftTech_Launcher.bat",
     "SoftTech_Icon.ico",
     "SoftTech_Manifest.json",
+    "VERSION",
     "Compilar_SoftTech_Exe.ps1",
     "Desinstalar_SoftTech.ps1",
     "README.md"

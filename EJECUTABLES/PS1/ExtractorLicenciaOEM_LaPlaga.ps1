@@ -41,17 +41,7 @@ function Obtener-ClaveBIOS {
         }
     } catch {}
 
-    # Intento 2: WMI directo
-    if (-not $clave) {
-        try {
-            $wmi = Get-WmiObject -Query "SELECT OA3xOriginalProductKey FROM SoftwareLicensingService" -ErrorAction SilentlyContinue
-            if ($wmi -and $wmi.OA3xOriginalProductKey) {
-                $clave = $wmi.OA3xOriginalProductKey.Trim()
-            }
-        } catch {}
-    }
-
-    # Intento 3: ACPI MSDM Table directa en registro
+    # Intento 2: ACPI MSDM Table directa en registro
     if (-not $clave) {
         try {
             $acpi = (Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\mssmbios\Data" -ErrorAction SilentlyContinue).SMBiosData
@@ -148,11 +138,17 @@ do {
             if ($confirma -eq "S" -or $confirma -eq "s") {
                 Write-Host "`n  [*] Desplegando slmgr.vbs para inyección de clave..." -ForegroundColor Cyan
                 $procIpk = Start-Process -FilePath "cscript.exe" -ArgumentList "//nologo `"$env:SystemRoot\System32\slmgr.vbs`" /ipk $claveBIOS" -Wait -PassThru -NoNewWindow
-                
+                if ($procIpk.ExitCode -ne 0) {
+                    Write-Host "  [!] Advertencia: slmgr /ipk retorno codigo $($procIpk.ExitCode)." -ForegroundColor Yellow
+                }
+
                 Write-Host "  [*] Contactando servidores de activación de Microsoft (/ato)..." -ForegroundColor Cyan
                 $procAto = Start-Process -FilePath "cscript.exe" -ArgumentList "//nologo `"$env:SystemRoot\System32\slmgr.vbs`" /ato" -Wait -PassThru -NoNewWindow
-
-                Write-Host "`n  [✓] Proceso de activación finalizado." -ForegroundColor Green
+                if ($procAto.ExitCode -eq 0) {
+                    Write-Host "`n  [✓] Proceso de activación finalizado correctamente." -ForegroundColor Green
+                } else {
+                    Write-Host "`n  [!] slmgr /ato retorno codigo $($procAto.ExitCode). Revisa la conexión o licencia." -ForegroundColor Yellow
+                }
                 Write-Host "  Verificando estado inmediato..." -ForegroundColor Gray
                 Start-Sleep -Seconds 1
 

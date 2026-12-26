@@ -1,6 +1,8 @@
 ﻿param(
     [switch]$SkipSigning,
-    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT
+    [switch]$FailIfLocked,
+    [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT,
+    [string]$TimestampServer = $env:SOFTTECH_TIMESTAMP_SERVER
 )
 
 # ==============================================================================
@@ -51,25 +53,18 @@ $escXml = {
     return [System.Security.SecurityElement]::Escape($s)
 }
 
-$baseFiles = @(
-    "SoftTech_Suite.exe",
-    "SoftTech_Launcher.ps1",
-    "SoftTech_Launcher.bat",
-    "SoftTech_Icon.ico",
-    "SoftTech_Manifest.json",
-    "VERSION",
-    "README.md"
-)
-
+$baseFiles = Get-SoftTechBaseFiles
 $baseXml = New-Object System.Text.StringBuilder
 $idx = 0
 foreach ($bf in $baseFiles) {
     $src = Join-Path $root $bf
-    if (Test-Path -LiteralPath $src) {
-        $idx++
-        $kp = if ($bf -eq "SoftTech_Suite.exe") { ' KeyPath="yes"' } else { '' }
-        [void]$baseXml.AppendLine("        <File Id=`"BaseFile_$idx`" Source=`"$(& $escXml $src)`"$kp />")
+    if (-not (Test-Path -LiteralPath $src)) {
+        Write-Host "[X] Archivo base obligatorio faltante para MSI: $bf" -ForegroundColor Red
+        exit 1
     }
+    $idx++
+    $kp = if ($bf -eq "SoftTech_Suite.exe") { ' KeyPath="yes"' } else { '' }
+    [void]$baseXml.AppendLine("        <File Id=`"BaseFile_$idx`" Source=`"$(& $escXml $src)`"$kp />")
 }
 
 $purificadorExe = Join-Path $root "EJECUTABLES\Purificador_Descargas.exe"
@@ -189,6 +184,15 @@ if (-not (Test-Path -LiteralPath $workDir)) { New-Item -ItemType Directory -Path
 $wxsPath = Join-Path $workDir "SoftTech_Setup.wxs"
 [System.IO.File]::WriteAllText($wxsPath, $wxsContent, [System.Text.UTF8Encoding]::new($false))
 
+if (Test-FileLocked -FilePath $outputMsi) {
+    if ($FailIfLocked) {
+        Write-Host "[X] SoftTech_Setup.msi esta bloqueado o en ejecucion. Cierrelo antes de compilar." -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "[X] SoftTech_Setup.msi esta bloqueado por otro proceso." -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "`n[*] Compilando SoftTech_Setup.msi con WiX..." -ForegroundColor Cyan
 & $wixExe eula accept wix7 2>$null | Out-Null
 & $wixExe build $wxsPath -arch x64 -o $outputMsi
@@ -200,7 +204,7 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outputMsi)) {
 if (-not $SkipSigning) {
     Write-Host "`n[*] Aplicando firma digital Authenticode al MSI..." -ForegroundColor Cyan
     try {
-        Invoke-SoftTechAuthenticodeSign -FilePath $outputMsi -CertificateThumbprint $CertificateThumbprint | Out-Null
+        Invoke-SoftTechAuthenticodeSign -FilePath $outputMsi -CertificateThumbprint $CertificateThumbprint -TimestampServer $TimestampServer | Out-Null
     } catch {
         Write-Host "[X] Error critico al firmar MSI: $($_.Exception.Message)" -ForegroundColor Red
         exit 1

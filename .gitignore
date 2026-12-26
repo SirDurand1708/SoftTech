@@ -17,6 +17,7 @@ softtech_crash.log
 *.cache
 *.pdb
 *_v4.exe
+*_pending.exe
 codigo_completo.txt
 build/
 dist/

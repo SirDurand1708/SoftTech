@@ -52,9 +52,12 @@ try {
     $req = [System.Net.WebRequest]::Create("https://raw.githubusercontent.com")
     $req.Timeout = 4000
     $resp = $req.GetResponse()
-    $resp.Close()
-    $internetOk = $true
-    Write-Host "  [OK] Conectividad con servidores de GitHub verificada." -ForegroundColor Green
+    try {
+        $internetOk = $true
+        Write-Host "  [OK] Conectividad con servidores de GitHub verificada." -ForegroundColor Green
+    } finally {
+        if ($resp) { $resp.Close() }
+    }
 } catch {
     Write-Host "  [!] Advertencia: No se pudo verificar conexion directa a raw.githubusercontent.com." -ForegroundColor Yellow
 }

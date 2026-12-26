@@ -207,7 +207,7 @@ function Get-VerifiedAsset {
         $wc = New-Object System.Net.WebClient
         try {
             $wc.Headers.Add("User-Agent", "SoftTech-Downloader")
-            if ($ghToken) { $wc.Headers.Add("Authorization", "Bearer $ghToken") }
+            # No reenviar Authorization a browser_download_url para evitar fuga de token en redirecciones CDN
             $wc.DownloadFile($Url, $DestPath)
         } finally {
             $wc.Dispose()
