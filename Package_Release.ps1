@@ -3,6 +3,7 @@
 # ==============================================================================
 param(
     [switch]$SkipSigning,
+    [switch]$SkipMsi,
     [switch]$RequireTrustedCert,
     [string]$CertificateThumbprint = $env:SOFTTECH_CERT_THUMBPRINT,
     [string]$TimestampServer = $env:SOFTTECH_TIMESTAMP_SERVER
@@ -55,17 +56,23 @@ $exeArgs["SkipManifestRegen"] = $true
 Invoke-BuildStep "Compilar_SoftTech_Exe.ps1" -Arguments $exeArgs
 
 # 3. Compilar y Firmar SoftTech_Setup.exe + SoftTech_Setup.msi
-Write-Host "`n[PASO 3/4] Compilando y firmando instaladores (EXE + MSI nativo Windows)..." -ForegroundColor Yellow
+Write-Host "`n[PASO 3/4] Compilando y firmando instaladores..." -ForegroundColor Yellow
 Invoke-BuildStep "Compilar_SoftTech_Setup.ps1" -Arguments $commonBuildArgs
-Invoke-BuildStep "Compilar_SoftTech_Msi.ps1" -Arguments $commonBuildArgs
+if (-not $SkipMsi) {
+    Invoke-BuildStep "Compilar_SoftTech_Msi.ps1" -Arguments $commonBuildArgs
+} else {
+    Write-Host "  [SKIP] Compilacion MSI omitida (-SkipMsi)." -ForegroundColor DarkYellow
+}
 
 # 4. Verificacion de Firmas Digitales Authenticode y Checksums de Release
 Write-Host "`n[PASO 4/4] Verificando firmas Authenticode y generando SHA256SUMS.txt..." -ForegroundColor Yellow
 $bins = @(
     (Join-Path $root "SoftTech_Suite.exe"),
-    (Join-Path $root "SoftTech_Setup.exe"),
-    (Join-Path $root "SoftTech_Setup.msi")
+    (Join-Path $root "SoftTech_Setup.exe")
 )
+if (-not $SkipMsi) {
+    $bins += (Join-Path $root "SoftTech_Setup.msi")
+}
 
 $validStates = if ($RequireTrustedCert) { @("Valid") } else { @("Valid", "UnknownError") }
 $checksumLines = New-Object System.Collections.Generic.List[string]

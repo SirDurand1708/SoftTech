@@ -1,5 +1,26 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.5.0 // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.5.1 // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
+
+## 🛠️ Novedades en v4.5.1 (Fix Winget `0x8a15005e` / `msstore` en Equipos Sin Configurar)
+
+> [!IMPORTANT]
+> **Corrección crítica para servicio técnico en laptops recién formateadas o sin configurar:**
+> Se corrige el error `0x8a15005e : The server certificate did not match any of the expected values` (código `-1978335138`) que impedía instalar `.NET Desktop Runtime 8`, `SumatraPDF`, `Google Chrome`, `VLC`, `7-Zip` y asistentes de drivers cuando la fuente `msstore` fallaba por validación de certificado.
+
+- **Fuente explícita `--source winget`:** Aplicada en el **Modo Auto-Piloto (`[5/5]`)** y los **Packs A/B** de `AuditoriaSuministros_LaPlaga.ps1`, así como en los 3 instaladores de GPU/CPU de `InvocadorDrivers_LaPlaga.ps1`.
+- **Reintento automático inteligente:** Si `winget` devuelve `-1978335138`, actualiza automáticamente el índice `winget` (`source update --name winget`) y reintenta la instalación.
+- **Control de calidad y seguridad v4.5.x:** CI dual **PowerShell 7 + Windows PowerShell 5.1**, pruebas unitarias **Pester 5**, `PSScriptAnalyzer`, `DefaultDllImportSearchPaths(System32)` en SQLite, escape HTML en Acta de Servicio, eliminación de fuga de `GITHUB_TOKEN` en descargas `WebClient` y generación de `SHA256SUMS.txt`.
+
+| Paquete | Archivo | Propósito |
+| :--- | :--- | :--- |
+| 🚀 **Portable Standalone** | `SoftTech_Suite.exe` | 1 solo ejecutable para soporte remoto/USB. |
+| 📦 **Instalador Nativo MSI** | `SoftTech_Setup.msi` | Despliegue gestionado/empresarial con `MajorUpgrade`. |
+| 🧰 **Instalador EXE** | `SoftTech_Setup.exe` | Instalador interactivo PS2EXE alternativo. |
+| 🔐 **Checksums SHA-256** | `SHA256SUMS.txt` | Verificación de integridad de los artefactos del release. |
+
+---
+
+# Historial Anterior: SOFTTECH SOVEREIGN v4.5.0 // LA PLAGA EDITION
 
 ## 🚀 Novedades en v4.5.0 (MSI Nativo, Actualizador Dual & Calidad CI)
 

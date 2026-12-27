@@ -632,11 +632,22 @@ if ($algoPendiente) {
                     $installed = $false
                     if ($wingetPath) {
                         Write-Host "📦 Forjando: $($paquete.Nombre) [$($paquete.WingetId)]..." -ForegroundColor Yellow
-                        $argString = "install --id $($paquete.WingetId) -e --silent --accept-package-agreements --accept-source-agreements"
+                        # Usar --source winget evita el error 0x8a15005e (-1978335138) cuando msstore falla por certificado en equipos sin configurar
+                        $argString = "install --id $($paquete.WingetId) -e --source winget --silent --accept-package-agreements --accept-source-agreements"
                         $pInst = Start-Process -FilePath $wingetPath -ArgumentList $argString -Wait -PassThru -NoNewWindow
                         if ($pInst.ExitCode -eq 0 -or $pInst.ExitCode -eq 3010) {
                             $installed = $true
                             Write-Host "  [INSTALADO]: $($paquete.Nombre) anadido al arsenal." -ForegroundColor Green
+                        } elseif ($pInst.ExitCode -eq -1978335138) {
+                            Write-Host "  [AVISO]: Error de certificado/fuente Winget (0x8a15005e). Actualizando indice 'winget' y reintentando..." -ForegroundColor DarkYellow
+                            & $wingetPath source update --name winget | Out-Null
+                            $pRetry = Start-Process -FilePath $wingetPath -ArgumentList $argString -Wait -PassThru -NoNewWindow
+                            if ($pRetry.ExitCode -eq 0 -or $pRetry.ExitCode -eq 3010) {
+                                $installed = $true
+                                Write-Host "  [INSTALADO]: $($paquete.Nombre) anadido al arsenal." -ForegroundColor Green
+                            } else {
+                                Write-Host "  [AVISO]: Winget retorno codigo $($pRetry.ExitCode) para $($paquete.Nombre)." -ForegroundColor DarkYellow
+                            }
                         } else {
                             Write-Host "  [AVISO]: Winget retorno codigo $($pInst.ExitCode) para $($paquete.Nombre)." -ForegroundColor DarkYellow
                         }
@@ -675,7 +686,7 @@ if ($pingWeb) {
         if ($wingetPath) {
             foreach ($pkgId in $packIds) {
                 Write-Host "  -> Instalando $pkgId..." -ForegroundColor Cyan
-                & $wingetPath install --id $pkgId -e --silent --accept-package-agreements --accept-source-agreements
+                & $wingetPath install --id $pkgId -e --source winget --silent --accept-package-agreements --accept-source-agreements
                 if ($LASTEXITCODE -ne 0) {
                     Write-Host "  [AVISO] Winget retorno codigo $LASTEXITCODE para $pkgId." -ForegroundColor DarkYellow
                 }
