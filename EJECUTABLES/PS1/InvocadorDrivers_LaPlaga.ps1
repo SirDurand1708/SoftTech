@@ -238,7 +238,7 @@ function Gestionar-DriverGrafico ($gpus) {
     switch ($opGpu) {
         "1" {
             Write-Host " [*] Buscando aplicacion NVIDIA via Winget..." -ForegroundColor Cyan
-            winget install --id Nvidia.GeForceExperience -e --accept-package-agreements --accept-source-agreements
+            winget install --id Nvidia.GeForceExperience -e --source winget --accept-package-agreements --accept-source-agreements
             if ($LASTEXITCODE -ne 0) {
                 Write-Host " [!] Abriendo portal oficial de drivers NVIDIA..." -ForegroundColor Yellow
                 Start-Process "https://www.nvidia.com/Download/index.aspx"
@@ -246,7 +246,7 @@ function Gestionar-DriverGrafico ($gpus) {
         }
         "2" {
             Write-Host " [*] Buscando AMD Software via Winget..." -ForegroundColor Cyan
-            winget install --id AMD.RadeonSoftware -e --accept-package-agreements --accept-source-agreements
+            winget install --id AMD.RadeonSoftware -e --source winget --accept-package-agreements --accept-source-agreements
             if ($LASTEXITCODE -ne 0) {
                 Write-Host " [!] Abriendo portal oficial de drivers AMD..." -ForegroundColor Yellow
                 Start-Process "https://www.amd.com/es/support"
@@ -254,7 +254,7 @@ function Gestionar-DriverGrafico ($gpus) {
         }
         "3" {
             Write-Host " [*] Buscando Intel Driver Assistant via Winget..." -ForegroundColor Cyan
-            winget install --id Intel.DriverAndSupportAssistant -e --accept-package-agreements --accept-source-agreements
+            winget install --id Intel.DriverAndSupportAssistant -e --source winget --accept-package-agreements --accept-source-agreements
             if ($LASTEXITCODE -ne 0) {
                 Write-Host " [!] Abriendo portal oficial de Intel..." -ForegroundColor Yellow
                 Start-Process "https://www.intel.la/content/www/xl/es/support/detect.html"

@@ -32,7 +32,7 @@ $scriptRoot = if ($PSScriptRoot) {
 } else {
     ""
 }
-$currentVersion = "v4.5.0"
+$currentVersion = "v4.5.1"
 $manifestCandidates = @()
 if ($scriptRoot) {
     $p1 = Split-Path -Parent $scriptRoot
@@ -59,7 +59,7 @@ foreach ($mc in $manifestCandidates) {
 $repoOwner = "SirDurand1708"
 $repoName = "SoftTech"
 $apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases/latest"
-$expectedThumb = "E13C760131EA3DE19F7182AF5582148ABCA3211E"
+$expectedThumb = "D260F3272A8F3F35ADA246F52D3D2780293D5387"
 
 $Host.UI.RawUI.WindowTitle = "SOFTTECH // CENTINELA DE ACTUALIZACIONES SOBERANAS"
 Clear-Host

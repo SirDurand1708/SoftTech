@@ -5,8 +5,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [
 
 ## [Unreleased]
 
+## [4.5.1] - 2026-12-26
+
+### Fixed
+- **Error Winget `0x8a15005e` (`-1978335138`) en equipos sin configurar:** Todas las llamadas `winget install` en `AuditoriaSuministros_LaPlaga.ps1` (Auto-Piloto y Packs A/B) e `InvocadorDrivers_LaPlaga.ps1` ahora especifican `--source winget` para evitar el bloqueo cuando `msstore` falla por certificado del servidor.
+- **Reintento automático de índice `winget`:** Si `AuditoriaSuministros_LaPlaga.ps1` recibe `-1978335138`, actualiza el índice de la fuente `winget` y reintenta la instalación una vez.
+
 ### Added
-- Fuente única de versión en `VERSION` (`4.5.0`).
+- Fuente única de versión en `VERSION`, `Build_Helpers.ps1`, CI dual PS 7 + PS 5.1 (`.github/workflows/ci.yml`), `Pester 5` (`tests/Build.Tests.ps1`), `PSScriptAnalyzer 1.23.0` y archivos estándar (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`).
 - Helper compartido de build y firma Authenticode (`Build_Helpers.ps1`) con soporte para `SOFTTECH_CERT_THUMBPRINT`.
 - Modo `-CheckOnly` en `Generar_Manifiesto_SHA256.ps1`.
 - Workflow de CI en `.github/workflows/ci.yml` (AST, catálogo, manifiesto SHA-256, UTF-8 BOM y `PSScriptAnalyzer`).

@@ -1,4 +1,4 @@
-# SOFTTECH SOVEREIGN v4.5.0 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.5.1 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
@@ -12,7 +12,7 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.5.0** es una suite técnica y orquestador de mantenimiento para técnicos de soporte, administradores de sistemas y especialistas en diagnóstico de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), consolida **28 módulos unificados** (antes 44 scripts dispersos) en una interfaz gráfica **Split-Console Sovereign** nativa en WPF.
+**SoftTech Sovereign v4.5.1** es una suite técnica y orquestador de mantenimiento para técnicos de soporte, administradores de sistemas y especialistas en diagnóstico de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), consolida **28 módulos unificados** (antes 44 scripts dispersos) en una interfaz gráfica **Split-Console Sovereign** nativa en WPF.
 
 Ofrece tres modalidades oficiales de distribución:
 1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Binario único (~652 KB) para asistencias remotas o memorias USB. Extrae temporalmente los recursos en `%TEMP%\SoftTech` y los limpia al cerrar.
@@ -45,7 +45,7 @@ Ofrece tres modalidades oficiales de distribución:
 ```text
 SoftTech/
 ├── .github/workflows/ci.yml           # CI: AST, catálogo, manifiesto SHA-256, BOM y PSScriptAnalyzer
-├── VERSION                            # Fuente única de versión SemVer (4.5.0)
+├── VERSION                            # Fuente única de versión SemVer (4.5.1)
 ├── SoftTech_Manifest.json             # Manifiesto SHA-256 de los 28 módulos
 ├── PSScriptAnalyzerSettings.psd1      # Configuración de análisis estático
 ├── .editorconfig                      # Reglas de codificación y formato
