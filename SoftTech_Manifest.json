@@ -1,10 +1,10 @@
 {
-    "version":  "4.5.1",
-    "generatedAt":  "2026-12-28T08:59:06.9764535-05:00",
+    "version":  "4.6.0",
+    "generatedAt":  "2026-12-28T09:10:51.6440448-05:00",
     "algorithm":  "SHA256",
     "count":  28,
     "files":  {
-                  "Actualizador_LaPlaga.ps1":  "3FDA63B3E5CFA24FEDE518D568FDA9C14CD4BBD465EFD6CD1AFAE216B6EAFB5D",
+                  "Actualizador_LaPlaga.ps1":  "DB3FF7DBA0F0EA23C6850FCE9A548B19E32285269B5446F830052692E55C2A3A",
                   "AnalizadorBSOD_LaPlaga.ps1":  "C57C773CD24EFAB0CD01855023D9F8CFFB22660F9B3A2F949A3AF31DFA9C6849",
                   "AuditoriaSuministros_LaPlaga.ps1":  "FC62F6002AD4BC130ED752FB0D94DB0372BFE60BF4051DCEA1EF578CB3DDC709",
                   "AuditoriaWiFi_LaPlaga.ps1":  "BDB346B8057B1B56724335C0C6A0600333A45B97DE2DB88C7BBEB447FD5B0880",

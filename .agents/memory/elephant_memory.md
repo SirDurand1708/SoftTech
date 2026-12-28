@@ -1,5 +1,5 @@
 # Elephant Persistent Project Memory
-> last_verified_commit: `7690da0`
+> last_verified_commit: `5277402`
 > last_updated: `2026-12-28`
 
 ## 1. Arquitectura y Mapa de Verdad
@@ -11,9 +11,9 @@
   - `Build_Helpers.ps1`: helpers compartidos `Get-SoftTechVersion`, `Get-SoftTechBaseFiles` (incluye `Build_Helpers.ps1` en `-IncludeInstallerExtras`), `Test-FileLocked`, `Invoke-SoftTechAuthenticodeSign`.
   - `Generar_Manifiesto_SHA256.ps1`: genera o valida (`-CheckOnly`) `files` (28 módulos) y `libraries` (`EJECUTABLES/LIB/*.psm1`) en `SoftTech_Manifest.json`.
   - `Compilar_SoftTech_Exe.ps1`, `Compilar_SoftTech_Setup.ps1`, `Compilar_SoftTech_Msi.ps1`, `Package_Release.ps1` (con `-FailIfLocked`, `-SkipManifestRegen`, `-SkipMsi`, `SHA256SUMS.txt`).
-  - `Test_Suite_SoftTech.ps1`: AST (`*.ps1`/`*.psm1`/`*.psd1`), catálogo (rotos/duplicados/huérfanos), manifiesto SHA-256 vía `-CheckOnly`, UTF-8 BOM (`*.ps1`/`*.psm1`) + JSON válido, `PSScriptAnalyzer` y runtime opcional (`-SkipRuntime`).
-  - `tests/Build.Tests.ps1`, `tests/Common.Tests.ps1`, `tests/Stage2.Tests.ps1`, `tests/Stage3.Tests.ps1`, `tests/Stage4.Tests.ps1` y `tests/Stage5.Tests.ps1` (incluye invariante global 28/28 en `BeforeDiscovery`): pruebas unitarias Pester 5 ejecutadas en CI (`Invoke-Pester -Path ./tests -CI`).
-- **Archivos con Versión Sincronizada:** `VERSION` (`4.5.1`).
+  - `Test_Suite_SoftTech.ps1`: AST (`*.ps1`/`*.psm1`/`*.psd1`), catálogo (rotos/duplicados/huérfanos), manifiesto SHA-256 vía `-CheckOnly`, UTF-8 BOM (`*.ps1`/`*.psm1`) + JSON válido, `PSScriptAnalyzer` y Fase 6 en vivo real vía `-File` + `SOFTTECH_UNATTENDED=1` + JSON `SOFTTECH_RESULT_FILE` (cero `Invoke-Expression`).
+  - `tests/Build.Tests.ps1`, `tests/Common.Tests.ps1`, `tests/Stage2.Tests.ps1`, `tests/Stage3.Tests.ps1`, `tests/Stage4.Tests.ps1`, `tests/Stage5.Tests.ps1` (invariante global 28/28 en `BeforeDiscovery`) y `tests/Stage6.Tests.ps1` (aborto desatendido en vivo + sincronía de `VERSION`): pruebas unitarias Pester 5 ejecutadas en CI (`Invoke-Pester -Path ./tests -CI`).
+- **Archivos con Versión Sincronizada:** `VERSION` (`4.6.0`), `SoftTech_Manifest.json`, `SoftTech_Launcher.ps1`, `Instalar_SoftTech.ps1`, `Actualizador_LaPlaga.ps1`, `CHANGELOG.md`, `README.md`, `RELEASE_NOTES.md`.
 
 ## 2. Decisiones Arquitectónicas Vigentes (Mini-ADRs)
 - **[ADR-01] EOL determinista CRLF para `.ps1`/`.psm1` (`.gitattributes`):** Los hashes SHA-256 se calculan sobre bytes crudos en disco (`*.ps1 text eol=crlf`, `*.psm1 text eol=crlf`).

@@ -6,11 +6,12 @@ param(
 )
 
 try {
-    if ([System.Console]::Title) {
-        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        $OutputEncoding = [System.Text.Encoding]::UTF8
-    }
-} catch {}
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+    $global:OutputEncoding = [System.Text.Encoding]::UTF8
+} catch {
+    Write-Verbose "Init consola omitida: $($_.Exception.Message)"
+}
 
 try {
     $Host.UI.RawUI.WindowTitle = "SOFTTECH TEST SUITE // VERIFICACION DEL ARSENAL"
@@ -204,63 +205,119 @@ $testResults = @()
 if ($SkipRuntime) {
     Write-Host "`n[FASE 6] Pruebas funcionales en vivo omitidas (-SkipRuntime)." -ForegroundColor DarkGray
 } else {
-    Write-Host "`n[FASE 6] Evaluacion Funcional en Procesos Aislados..." -ForegroundColor Cyan
+    Write-Host "`n[FASE 6] Evaluacion Funcional en Procesos Aislados (-File + SOFTTECH_UNATTENDED=1)..." -ForegroundColor Cyan
 
-    $diagScripts = @(
-        "OraculoHardware_LaPlaga.ps1",
-        "AuditoriaWiFi_LaPlaga.ps1",
-        "AuditoriaSuministros_LaPlaga.ps1",
-        "ExtractorLicenciaOEM_LaPlaga.ps1",
-        "AnalizadorBSOD_LaPlaga.ps1",
-        "InvocadorDrivers_LaPlaga.ps1",
-        "InvocadorSpicetify_LaPlaga.ps1",
-        "Actualizador_LaPlaga.ps1"
+    $hostPsExe = (Get-Process -Id $PID).Path
+    $runtimeTargets = @(
+        @{ Script = "OraculoHardware_LaPlaga.ps1";      Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "AuditoriaWiFi_LaPlaga.ps1";        Expected = @(0, 1); TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "AuditoriaSuministros_LaPlaga.ps1"; Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "ExtractorLicenciaOEM_LaPlaga.ps1"; Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "AnalizadorBSOD_LaPlaga.ps1";       Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "InvocadorDrivers_LaPlaga.ps1";     Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "InvocadorSpicetify_LaPlaga.ps1";   Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "Actualizador_LaPlaga.ps1";         Expected = @(0, 1); TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "Purificador_Descargas_LaPlaga.ps1";Expected = @(0);    TimeoutMs = 30000; Kind = "ReadOnly" },
+        @{ Script = "EntrarBIOS_LaPlaga.ps1";           Expected = @(2);    TimeoutMs = 15000; Kind = "AbortOnly" },
+        @{ Script = "GestorCuentas_LaPlaga.ps1";        Expected = @(2);    TimeoutMs = 15000; Kind = "AbortOnly" },
+        @{ Script = "Invocar_Titus_LaPlaga.ps1";        Expected = @(2);    TimeoutMs = 15000; Kind = "AbortOnly" },
+        @{ Script = "InvocadorGodMode_LaPlaga.ps1";     Expected = @(2);    TimeoutMs = 15000; Kind = "AbortOnly" },
+        @{ Script = "ProbadorPerifericos_LaPlaga.ps1";  Expected = @(2);    TimeoutMs = 15000; Kind = "AbortOnly" }
     )
 
-    foreach ($ds in $diagScripts) {
+    foreach ($rt in $runtimeTargets) {
+        $ds = $rt.Script
         $scriptPath = Join-Path $ps1Dir $ds
         if (-not (Test-Path -LiteralPath $scriptPath)) { continue }
 
-        $escapedPath = $scriptPath.Replace("'", "''")
+        $tmpResultJson = Join-Path ([System.IO.Path]::GetTempPath()) ("softtech_rt_" + [guid]::NewGuid().ToString("N") + ".json")
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = "powershell.exe"
-        $wrapperCmd = "function Pause {}; function pause {}; function Read-Host { param([object]`$p) return '0' }; `$raw = Get-Content -LiteralPath '$escapedPath' -Raw; `$clean = `$raw -replace '\`$Host\.UI\.RawUI\.ReadKey\([^)]*\)', '`$null'; Invoke-Expression `$clean"
-        $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"$wrapperCmd`""
-        $psi.RedirectStandardOutput = $true
-        $psi.RedirectStandardError = $true
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
+        $proc = $null
+        $stdout = ""
+        $stderr = ""
+        $completed = $false
+        $exitCode = -1
+        $jsonObj = $null
+        $jsonValid = $false
 
-        $proc = [System.Diagnostics.Process]::Start($psi)
-        # Leer streams asincronamente para evitar deadlocks cuando se llena el buffer del pipe
-        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
-        $stderrTask = $proc.StandardError.ReadToEndAsync()
-        $completed = $proc.WaitForExit(25000)
-        if (-not $completed) {
-            try { $proc.Kill() } catch { Write-Verbose "No se pudo terminar proceso timeout: $($_.Exception.Message)" }
-            $stdout = "Timeout: El script tardo mas de 25 segundos."
-            $stderr = ""
-        } else {
-            $stdout = $stdoutTask.GetAwaiter().GetResult()
-            $stderr = $stderrTask.GetAwaiter().GetResult()
+        try {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $hostPsExe
+            $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.RedirectStandardInput = $true
+            $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.EnvironmentVariables["SOFTTECH_UNATTENDED"] = "1"
+            $psi.EnvironmentVariables["SOFTTECH_RESULT_FILE"] = $tmpResultJson
+
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            $proc.StandardInput.Close()
+            $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+            $stderrTask = $proc.StandardError.ReadToEndAsync()
+            $completed = $proc.WaitForExit($rt.TimeoutMs)
+            if (-not $completed) {
+                try {
+                    if ($PSVersionTable.PSVersion.Major -ge 7) { $proc.Kill($true) } else { $proc.Kill() }
+                    [void]$proc.WaitForExit(2000)
+                } catch { Write-Verbose "No se pudo terminar proceso timeout: $($_.Exception.Message)" }
+                $stdout = "Timeout: El script tardo mas de $($rt.TimeoutMs)ms."
+            } else {
+                $exitCode = $proc.ExitCode
+                if ($stdoutTask.Wait(2000)) { $stdout = $stdoutTask.GetAwaiter().GetResult() }
+                if ($stderrTask.Wait(2000)) { $stderr = $stderrTask.GetAwaiter().GetResult() }
+            }
+
+            if (Test-Path -LiteralPath $tmpResultJson) {
+                try {
+                    $expectedModId = [System.IO.Path]::GetFileNameWithoutExtension($ds)
+                    $jsonObj = Get-Content -LiteralPath $tmpResultJson -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($null -ne $jsonObj -and $jsonObj.moduleId -eq $expectedModId -and $null -ne $jsonObj.exitCode -and ([int]$jsonObj.exitCode -eq $exitCode) -and $jsonObj.status -and $jsonObj.timestamp) {
+                        $jsonValid = $true
+                    }
+                } catch {
+                    $jsonValid = $false
+                }
+            }
+        } catch {
+            $stderr = $_.Exception.Message
+        } finally {
+            if ($proc) { $proc.Dispose() }
+            if (Test-Path -LiteralPath $tmpResultJson) {
+                Remove-Item -LiteralPath $tmpResultJson -Force -ErrorAction SilentlyContinue
+            }
+            $sw.Stop()
         }
-        $proc.Dispose()
-        $sw.Stop()
 
         $outLines = @(($stdout -split "`r?`n") | Where-Object { $_.Trim() })
         $lineCount = $outLines.Count
+        $errTrim = if ($stderr) { $stderr.Trim() } else { "" }
 
         $calidad = "BUENA"
-        $detalles = "Ejecucion limpia ($lineCount lineas en $($sw.ElapsedMilliseconds)ms)"
+        $detalles = "OK (Exit=$exitCode, Status=$($jsonObj.status), $($sw.ElapsedMilliseconds)ms)"
 
         if (-not $completed) {
             $calidad = "TIMEOUT"
-            $detalles = "Excedio 25000ms"
-        } elseif ($stderr -and $stderr.Trim()) {
+            $detalles = "Excedio $($rt.TimeoutMs)ms"
+        } elseif ($rt.Expected -notcontains $exitCode) {
             $calidad = "ERROR"
-            $detalles = ($stderr -split "`r?`n")[0]
-        } elseif ($lineCount -lt 4) {
+            $detalles = "ExitCode inesperado: $exitCode (esperado: $($rt.Expected -join '/'))"
+        } elseif (-not $jsonValid) {
+            $calidad = "ERROR"
+            $detalles = "SOFTTECH_RESULT_FILE ausente o JSON invalido"
+        } elseif ($rt.Kind -eq "AbortOnly" -and $jsonObj.status -ne "ABORTED") {
+            $calidad = "ERROR"
+            $detalles = "Status esperado ABORTED, obtenido '$($jsonObj.status)'"
+        } elseif ($rt.Kind -eq "ReadOnly" -and $errTrim -and $errTrim -match '(?i)(?:CommandNotFound|ParserError|FullyQualifiedErrorId)') {
+            $calidad = "ERROR"
+            $detalles = ($errTrim -split "`r?`n")[0]
+        } elseif ($rt.Kind -eq "ReadOnly" -and $errTrim -and $exitCode -eq 0 -and $errTrim -match '(?i)Exception') {
+            $calidad = "ERROR"
+            $detalles = ($errTrim -split "`r?`n")[0]
+        } elseif ($rt.Kind -eq "ReadOnly" -and $lineCount -lt 2) {
             $calidad = "DEFICIENTE"
             $detalles = "Salida muy escasa ($lineCount lineas)"
         } elseif ($stdout -match "\?\?\s|\?\?\?") {

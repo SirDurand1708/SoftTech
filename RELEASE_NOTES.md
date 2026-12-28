@@ -1,4 +1,60 @@
-# ⚔️ SOFTTECH SOVEREIGN v4.5.1 // LA PLAGA EDITION
+# ⚔️ SOFTTECH SOVEREIGN v4.6.0 // LA PLAGA EDITION
+### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
+
+## 🚀 Novedades en v4.6.0 (Endurecimiento Integral 28/28, OWASP & Suite en Vivo)
+
+> [!IMPORTANT]
+> **Actualización mayor de calidad, seguridad y confiabilidad en las 28 herramientas:**
+> Todas las **28 herramientas** (`EJECUTABLES\PS1\*.ps1`) fueron auditadas y migradas a la micro-librería compartida `SoftTech.Common.psm1`, con soporte completo de modo desatendido (`SOFTTECH_UNATTENDED=1`), códigos de salida reales y verificación continua en **Windows PowerShell 5.1 + PowerShell 7 + Pester 5.6.1 + PSScriptAnalyzer 1.23.0**.
+
+> [!NOTE]
+> **Firma Authenticode fijada (pinning local):** Los artefactos de `v4.6.0` están firmados con el certificado autofirmado oficial `CN=SoftTech Sovereign Code Signing` (`D260F3272A8F3F35ADA246F52D3D2780293D5387`, vigente hasta `26/12/2031`). Tanto `Actualizador_LaPlaga.ps1` como `Instalar_SoftTech.ps1` exigen coincidencia de thumbprint/publicador y vigencia (`NotBefore`/`NotAfter`) en estados `UnknownError` y `Valid`. Para reputación SmartScreen pública se requiere un certificado de CA pública mediante `SOFTTECH_CERT_THUMBPRINT`.
+
+- **Micro-librería `SoftTech.Common.psm1` sellada en `SoftTech_Manifest.json`:** Consola UTF-8, UAC seguro, sonda WAN sin fuga de sockets, carpetas redirigidas (`OneDrive`/`Desktop`/`Downloads`) y contrato JSON `SOFTTECH_RESULT_FILE`.
+- **Seguridad OWASP & cadena de suministro:**
+  - `Actualizador_LaPlaga.ps1` exige verificación **`SHA256SUMS.txt`** + Authenticode endurecido antes de instalar o reemplazar ejecutables.
+  - Eliminados **todos** los `Invoke-Expression` / `iex` remotos (`ExtractorLicenciaOEM`, `InvocadorSpicetify`, `Invocar_Titus`): ahora descargan a directorio temporal con ACL privada, validan HTTPS/allowlist, muestran SHA-256, exigen confirmación, re-verifican anti-TOCTOU y ejecutan vía `-File`.
+  - `GestorCuentas_LaPlaga.ps1`: `Read-Host -AsSecureString`, `ZeroFreeBSTR`, comparación BSTR directa, `icacls /setowner` por SID `S-1-5-32-544` y confirmación explícita para cuentas Admin sin clave.
+  - `AuditoriaSuministros_LaPlaga.ps1`: `--source winget` en todas las llamadas `winget install` y firma anclada `^CN=Microsoft Corporation,\s`.
+- **Correcciones críticas de datos y diagnóstico (28/28):**
+  - Protección recursiva de OneDrive *Files On-Demand* (`LimpiarPC`), `attrib /L` y Restart Manager (`PurgaVirusProfunda`), C2R ARP (`PurgaUniversalOffice`), parada `Ctrl+C` segura (`TestEstresTermico`).
+  - `DISM`/`SFC` sin deadlocks (`RepararWindows`), GUID USB oficial y `Win32_PowerPlan` (`MaximoRendimiento`), regex anclada `^(?:conectado|connected)$` + XML UTF-8 (`AuditoriaWiFi`), SMART multi-disco + multi-batería (`OraculoHardware`), `SystemRestore` CIM (`BlindajeRestauracion`), UEFI real + aborto desatendido (`EntrarBIOS`), UAC (`RepararSpoolerImpresion`), WER 1001 + lectura acotada de 4 MB (`AnalizadorBSOD`).
+  - Alfabeto Base24 con `N` para claves OEM Windows 8/10/11 (`ExtractorLicenciaOEM`), `Win32_Volume.DriveLetter` raíz + Intel Winget ID (`InvocadorDrivers`), escape HTML completo (`GenerarInforme`), VBS UTF-16 LE y detección de daemons `powershell.exe` (`Purificador_Descargas`), `msiserver=Manual` (`RepararWindowsUpdate`), timeout `wsreset.exe` (`RepararBarraTareas`) y `hosts` fail-closed (`RepararConexion`).
+- **Suite de pruebas en vivo real:** `Test_Suite_SoftTech.ps1` Fase 6 reemplaza `Invoke-Expression` por ejecución real `-File` + `SOFTTECH_UNATTENDED=1` + validación JSON `SOFTTECH_RESULT_FILE`, respaldado por las suites Pester 5 (`Build`, `Common`, `Stage2`–`Stage6`).
+
+| Paquete | Archivo | Propósito |
+| :--- | :--- | :--- |
+| 🚀 **Portable Standalone** | `SoftTech_Suite.exe` | 1 solo ejecutable para soporte remoto/USB. |
+| 📦 **Instalador Nativo MSI** | `SoftTech_Setup.msi` | Despliegue gestionado/empresarial con `MajorUpgrade`. |
+| 🧰 **Instalador EXE** | `SoftTech_Setup.exe` | Instalador interactivo PS2EXE alternativo. |
+| 🔐 **Checksums SHA-256** | `SHA256SUMS.txt` | Verificación de integridad de los artefactos del release. |
+
+## 🔒 Sumas de Verificación Criptográfica (SHA-256)
+
+Descarga `SHA256SUMS.txt` junto con los artefactos y verifica cada hash en PowerShell:
+
+```powershell
+Get-Content .\SHA256SUMS.txt
+Get-FileHash -Algorithm SHA256 .\SoftTech_Suite.exe, .\SoftTech_Setup.msi, .\SoftTech_Setup.exe |
+    Format-Table -AutoSize Algorithm, Hash, @{Name='File';Expression={Split-Path $_.Path -Leaf}}
+```
+
+## 🛠️ Instrucciones de Despliegue Rápido
+
+### Modo AnyDesk / Asistencia Remota (Zero Traces)
+1. Descarga o copia `SoftTech_Suite.exe` al Escritorio del cliente.
+2. Haz doble clic y concede permisos UAC de Administrador si se solicita.
+3. Utiliza los **28 módulos unificados**, genera el **Acta de Entrega HTML** y ejecuta el mantenimiento desatendido.
+4. Al cerrar la ventana, SoftTech limpiará automáticamente su cripta temporal (`%TEMP%\SoftTech`).
+
+### Modo Taller / Instalación Permanente (MSI o EXE)
+- **MSI (Recomendado para despliegue gestionado):** Ejecuta `SoftTech_Setup.msi` o despliega silenciosamente con `msiexec /i SoftTech_Setup.msi /qn`.
+- **EXE interactivo:** Ejecuta `SoftTech_Setup.exe` como Administrador y selecciona `[1] Proceder con la instalacion en el sistema`.
+- Para desinstalar, usa *Agregar o quitar programas* o ejecuta `Desinstalar_SoftTech.ps1`.
+
+---
+
+## Historial Anterior: SOFTTECH SOVEREIGN v4.5.1 // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
 ## 🛠️ Novedades en v4.5.1 (Fix Winget `0x8a15005e` / `msstore` en Equipos Sin Configurar)
@@ -20,7 +76,7 @@
 
 ---
 
-# Historial Anterior: SOFTTECH SOVEREIGN v4.5.0 // LA PLAGA EDITION
+## Historial Anterior: SOFTTECH SOVEREIGN v4.5.0 // LA PLAGA EDITION
 
 ## 🚀 Novedades en v4.5.0 (MSI Nativo, Actualizador Dual & Calidad CI)
 
@@ -38,7 +94,7 @@
 
 ---
 
-# Historial Anterior: SOFTTECH SOVEREIGN v4.3.0 PRO // LA PLAGA EDITION
+## Historial Anterior: SOFTTECH SOVEREIGN v4.3.0 PRO // LA PLAGA EDITION
 ### *ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL DE WINDOWS*
 
 ```
@@ -183,34 +239,6 @@ flowchart LR
 
 ### 🗗 12. Modo Mini-HUD para AnyDesk & Always-On-Top
 * Reducción a control remoto vertical de 400x760 px para sesiones remotas sin obstruir la pantalla del cliente, con fijación Always-On-Top (`📌`).
-
----
-
-## 🔒 Sumas de Verificación Criptográfica (SHA-256)
-
-Para verificar la integridad y autenticidad de los binarios oficiales compilados en este release, ejecuta:
-
-```powershell
-Get-FileHash -Algorithm SHA256 .\SoftTech_Suite.exe
-Get-FileHash -Algorithm SHA256 .\SoftTech_Setup.exe
-```
-
----
-
-## 🛠️ Instrucciones de Despliegue Rápido
-
-### Modo AnyDesk / Asistencia Remota (Zero Traces)
-1. Descarga o copia `SoftTech_Suite.exe` directamente al Escritorio del cliente.
-2. Haz doble clic (conceder permisos UAC de Administrador si se solicita).
-3. Utiliza los 44 edictos, genera el **Acta de Entrega HTML** y ejecuta el mantenimiento desatendido.
-4. Al cerrar la ventana, SoftTech limpiará automáticamente su cripta temporal.
-5. Elimina `SoftTech_Suite.exe` del Escritorio. ¡El equipo queda impoluto sin rastros!
-
-### Modo Taller / Instalación Permanente
-1. Ejecuta `SoftTech_Setup.exe` con privilegios de Administrador.
-2. Selecciona la opción `[1] Proceder con la instalacion en el sistema`.
-3. SoftTech quedará desplegado en `C:\Program Files\SoftTech` con acceso directo oficial en Menú Inicio y Escritorio.
-4. Para removerlo en el futuro, ejecuta `Desinstalar_SoftTech.ps1` o desinstálalo desde *Agregar o quitar programas*.
 
 ---
 

@@ -7,13 +7,13 @@ try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
         $OutputEncoding = [System.Text.Encoding]::UTF8
     }
+    $Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - INSTALADOR DE SISTEMA"
 } catch {}
 
-$Host.UI.RawUI.WindowTitle = "SOFTTECH SOVEREIGN - INSTALADOR DE SISTEMA"
 Clear-Host
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.5.1 // LA PLAGA           " -ForegroundColor Cyan
+Write-Host "          INSTALADOR DE SOFTTECH SOVEREIGN SUITE v4.6.0 // LA PLAGA           " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "Iniciando despliegue de instalacion permanente en el sistema operativo..." -ForegroundColor DarkGray
 Write-Host ""
@@ -42,7 +42,7 @@ if ($opcInst -eq "2") {
             if ($ghCmd) {
                 $ghOut = & $ghCmd.Source api "repos/SirDurand1708/SoftTech/releases/latest" 2>$null
                 if ($LASTEXITCODE -eq 0 -and $ghOut) {
-                    $rel = $ghOut | ConvertFrom-Json
+                    $rel = ($ghOut -join "`n") | ConvertFrom-Json
                     $usedGh = $true
                 }
             }
@@ -73,7 +73,7 @@ if ($opcInst -eq "2") {
                 $sigSetup = Get-AuthenticodeSignature -FilePath $dest -ErrorAction SilentlyContinue
                 $validStates = @("Valid", "UnknownError")
                 $expectedThumb = "D260F3272A8F3F35ADA246F52D3D2780293D5387"
-                if (-not $sigSetup -or ($validStates -notcontains $sigSetup.Status) -or -not $sigSetup.SignerCertificate -or ($sigSetup.SignerCertificate.Thumbprint -ne $expectedThumb)) {
+                if (-not $sigSetup -or ($validStates -notcontains $sigSetup.Status) -or -not $sigSetup.SignerCertificate -or ($sigSetup.SignerCertificate.Thumbprint -ne $expectedThumb) -or ($sigSetup.SignerCertificate.NotAfter -le (Get-Date))) {
                     Write-Host "  [ALERTA]: El instalador descargado no supera la firma Authenticode ($($sigSetup.Status)). Abortando." -ForegroundColor Red
                     Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
                 } else {
@@ -210,8 +210,8 @@ try {
     $uninstScript = Join-Path $installDir "Desinstalar_SoftTech.ps1"
     $uninstCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$uninstScript`""
     
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.5.1 [La Plaga Edition]" -Force
-    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.5.1" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayName" -Value "SoftTech Sovereign Suite v4.6.0 [La Plaga Edition]" -Force
+    Set-ItemProperty -Path $uninstallReg -Name "DisplayVersion" -Value "4.6.0" -Force
     Set-ItemProperty -Path $uninstallReg -Name "Publisher" -Value "SoftTech Solutions // SirDurand1708" -Force
     Set-ItemProperty -Path $uninstallReg -Name "InstallLocation" -Value $installDir -Force
     Set-ItemProperty -Path $uninstallReg -Name "UninstallString" -Value $uninstCmd -Force
@@ -224,7 +224,7 @@ try {
 }
 
 Write-Host "`n==============================================================================" -ForegroundColor Green
-Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.5.1          " -ForegroundColor Green
+Write-Host "       INSTALACION COMPLETADA CON EXITO // SOFTTECH SOVEREIGN v4.6.0          " -ForegroundColor Green
 Write-Host "==============================================================================" -ForegroundColor Green
 Write-Host "  Ubicacion: $installDir" -ForegroundColor White
 Write-Host "  Accesos  : Menu Inicio y Escritorio con icono oficial." -ForegroundColor White
