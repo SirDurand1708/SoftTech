@@ -38,7 +38,9 @@ jobs:
         shell: pwsh
         run: |
           ./Test_Suite_SoftTech.ps1 -SkipRuntime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./Generar_Manifiesto_SHA256.ps1 -CheckOnly
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify AST, Catalog, Manifest SHA-256, JSON & UTF-8 BOM (PS 5.1)
         shell: powershell

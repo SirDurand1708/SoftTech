@@ -51,7 +51,7 @@ function Assert-SoftTechAdmin {
         $hostExe = (Get-Process -Id $PID).Path
         $quotedExtras = foreach ($arg in $PassThruArgs) {
             if ($null -eq $arg) { continue }
-            if ($arg -match '[\s"]') {
+            if ($arg.Length -eq 0 -or $arg -match '[\s"]') {
                 "`"$($arg.Replace('"', '\"'))`""
             } else {
                 $arg
