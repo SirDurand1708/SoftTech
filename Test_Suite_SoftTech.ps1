@@ -131,7 +131,8 @@ if (-not (Test-Path -LiteralPath $manifestScript)) {
 # ------------------------------------------------------------------------------
 Write-Host "`n[FASE 4] Verificacion de codificacion UTF-8 BOM y sintaxis JSON..." -ForegroundColor Cyan
 $bomMissing = @()
-foreach ($s in $allRepoPs1) {
+$allBomTargets = @($allRepoPs1) + @(Get-ChildItem -Path $root -Recurse -Filter "*.psm1" -File | Where-Object { $_.FullName -notmatch '\\\.git\\' } | Sort-Object FullName)
+foreach ($s in $allBomTargets) {
     $bytes = [System.IO.File]::ReadAllBytes($s.FullName)
     $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
     if (-not $hasBom) {
@@ -140,9 +141,9 @@ foreach ($s in $allRepoPs1) {
 }
 
 if ($bomMissing.Count -eq 0) {
-    Write-Host "  [OK] Todos los $($allRepoPs1.Count) scripts .ps1 tienen UTF-8 con BOM." -ForegroundColor Green
+    Write-Host "  [OK] Todos los $($allBomTargets.Count) archivos .ps1/.psm1 tienen UTF-8 con BOM." -ForegroundColor Green
 } else {
-    Write-Host "  [FAIL] Scripts sin UTF-8 BOM ($($bomMissing.Count)):" -ForegroundColor Red
+    Write-Host "  [FAIL] Archivos .ps1/.psm1 sin UTF-8 BOM ($($bomMissing.Count)):" -ForegroundColor Red
     $bomMissing | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
 }
 

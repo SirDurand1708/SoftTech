@@ -61,6 +61,16 @@ foreach ($s in $scripts) {
 }
 Write-Host "  -> Incrustando $($scripts.Count) modulos en EJECUTABLES\PS1" -ForegroundColor Gray
 
+# Incrustar librerias compartidas en EJECUTABLES\LIB
+$libDir = Join-Path $root "EJECUTABLES\LIB"
+if (Test-Path -LiteralPath $libDir) {
+    $libs = Get-ChildItem -Path "$libDir\*.psm1" -File | Sort-Object Name
+    foreach ($lib in $libs) {
+        $embedMap["%TEMP%\SoftTech_Setup\EJECUTABLES\LIB\$($lib.Name)"] = $lib.FullName
+        Write-Host "  -> Incrustando libreria: $($lib.Name)" -ForegroundColor Cyan
+    }
+}
+
 # Incrustar Purificador_Descargas.exe
 $purificadorExe = Join-Path $root "EJECUTABLES\Purificador_Descargas.exe"
 if (Test-Path -LiteralPath $purificadorExe) {

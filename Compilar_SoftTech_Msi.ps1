@@ -92,6 +92,29 @@ foreach ($s in $scripts) {
     [void]$ps1CompXml.AppendLine("      </Component>")
 }
 
+# Un componente por cada libreria .psm1 en EJECUTABLES\LIB
+$libDir = Join-Path $root "EJECUTABLES\LIB"
+$libGroupXml = ""
+$libFeatureRef = ""
+if (Test-Path -LiteralPath $libDir) {
+    $libs = @(Get-ChildItem -Path "$libDir\*.psm1" -File | Sort-Object Name)
+    if ($libs.Count -gt 0) {
+        $libCompXml = New-Object System.Text.StringBuilder
+        foreach ($lib in $libs) {
+            $safeLibId = ($lib.BaseName -replace '[^A-Za-z0-9_]', '_')
+            [void]$libCompXml.AppendLine("      <Component Id=`"CompLib_$safeLibId`" Guid=`"*`">")
+            [void]$libCompXml.AppendLine("        <File Id=`"FileLib_$safeLibId`" Source=`"$(& $escXml $lib.FullName)`" KeyPath=`"yes`" />")
+            [void]$libCompXml.AppendLine("      </Component>")
+        }
+        $libGroupXml = @"
+    <ComponentGroup Id="LibComponents" Directory="LIBFOLDER">
+$($libCompXml.ToString().TrimEnd())
+    </ComponentGroup>
+"@
+        $libFeatureRef = '      <ComponentGroupRef Id="LibComponents" />'
+    }
+}
+
 $iconXml = ""
 $arpIconXml = ""
 $shortcutIconAttr = ""
@@ -123,6 +146,7 @@ $arpIconXml
       <Directory Id="INSTALLFOLDER" Name="SoftTech">
         <Directory Id="EJECUTABLESFOLDER" Name="EJECUTABLES">
           <Directory Id="PS1FOLDER" Name="PS1" />
+          <Directory Id="LIBFOLDER" Name="LIB" />
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -144,6 +168,8 @@ $ejecutablesGroupXml
     <ComponentGroup Id="Ps1Components" Directory="PS1FOLDER">
 $($ps1CompXml.ToString().TrimEnd())
     </ComponentGroup>
+
+$libGroupXml
 
     <ComponentGroup Id="ShortcutComponents" Directory="ApplicationProgramsFolder">
       <Component Id="StartMenuShortcut" Guid="6C15A8B2-7D33-4F45-A1E9-5B2D48C73E04">
@@ -172,6 +198,7 @@ $($ps1CompXml.ToString().TrimEnd())
       <ComponentGroupRef Id="ProductComponents" />
 $ejecutablesFeatureRef
       <ComponentGroupRef Id="Ps1Components" />
+$libFeatureRef
       <ComponentGroupRef Id="ShortcutComponents" />
       <ComponentGroupRef Id="DesktopShortcutComponents" />
     </Feature>

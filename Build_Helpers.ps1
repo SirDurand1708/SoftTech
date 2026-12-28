@@ -32,6 +32,7 @@ function Get-SoftTechBaseFiles {
     )
     if ($IncludeInstallerExtras) {
         $files += @(
+            "Build_Helpers.ps1",
             "Compilar_SoftTech_Exe.ps1",
             "Desinstalar_SoftTech.ps1"
         )

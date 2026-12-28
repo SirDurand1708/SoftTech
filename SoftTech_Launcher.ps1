@@ -47,21 +47,17 @@ $localPs1      = Join-Path $scriptDir "EJECUTABLES\PS1"
 $installedPs1  = Join-Path $env:ProgramFiles "SoftTech\EJECUTABLES\PS1"
 $tempPs1       = "$env:TEMP\SoftTech\EJECUTABLES\PS1"
 
-# Resolucion limpia: en modo instalado ($env:ProgramFiles) o desarrollo usa $localPs1; en modo portable (.exe) usa $tempPs1 sin espejar scripts en LocalAppData
-$ps1Candidates = @($localPs1, $tempPs1, $installedPs1, (Join-Path $scriptDir "PS1"))
-$ps1Dir = $null
-$maxCount = 0
-foreach ($cand in $ps1Candidates) {
-    if ($cand -and (Test-Path -LiteralPath $cand)) {
-        $cnt = (Get-ChildItem -Path "$cand\*.ps1" -File -ErrorAction SilentlyContinue).Count
-        if ($cnt -gt $maxCount) {
-            $maxCount = $cnt
-            $ps1Dir = $cand
-        }
-    }
-}
-if (-not $ps1Dir) {
+# Resolucion determinista por modo (evita secuestro por carpetas %TEMP% residuales)
+$exeSelfInit = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+$isCompiledExeInit = ($exeSelfInit -like "*.exe" -and -not ($exeSelfInit -match '\\(powershell|pwsh)\.exe$'))
+$isProgramFilesInit = ($scriptDir -and $scriptDir.StartsWith($env:ProgramFiles, [System.StringComparison]::OrdinalIgnoreCase))
+
+if ($isProgramFilesInit) {
+    $ps1Dir = if (Test-Path -LiteralPath $localPs1) { $localPs1 } else { $installedPs1 }
+} elseif ($isCompiledExeInit) {
     $ps1Dir = if (Test-Path -LiteralPath $tempPs1) { $tempPs1 } else { $localPs1 }
+} else {
+    $ps1Dir = if (Test-Path -LiteralPath $localPs1) { $localPs1 } else { $tempPs1 }
 }
 
 # Funcion global de resolucion segura de edictos (sin rutas escribibles por usuario en modo Program Files)
@@ -151,6 +147,7 @@ $stack
 # 3A. MOTOR DE INTEGRIDAD CRIPTOGRAFICA SHA-256 (ANTI-TAMPERING)
 # ==============================================================================
 $script:ManifestCache = $null
+$script:ManifestLibsCache = $null
 
 function global:Get-SoftTechManifest {
     if ($script:ManifestCache) { return $script:ManifestCache }
@@ -173,9 +170,12 @@ function global:Get-SoftTechManifest {
                 $parsed = Get-Content -LiteralPath $cand -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($parsed -and $parsed.files) {
                     $script:ManifestCache = $parsed.files
+                    $script:ManifestLibsCache = $parsed.libraries
                     return $script:ManifestCache
                 }
-            } catch {}
+            } catch {
+                Write-Verbose "No se pudo leer manifiesto en '$cand': $($_.Exception.Message)"
+            }
         }
     }
     return $null
@@ -241,6 +241,70 @@ function global:Test-EdictoIntegrity {
     }
 
     return [PSCustomObject]@{ Valid = $true; DevBypass = $false; Reason = "Verified"; Expected = $expectedHash; Actual = $actualHash }
+}
+
+function global:Test-SoftTechLibrariesIntegrity {
+    param(
+        [string]$ScriptPath = ""
+    )
+    $isDevMode = Test-SoftTechDevMode
+    $null = Get-SoftTechManifest
+
+    $basePs1Dir = if (-not [string]::IsNullOrWhiteSpace($ScriptPath)) { Split-Path -Parent $ScriptPath } else { $ps1Dir }
+    $ejRoot = Split-Path -Parent $basePs1Dir
+    $libDirLocal = Join-Path $ejRoot "LIB"
+    $diskLibs = if (Test-Path -LiteralPath $libDirLocal) { @(Get-ChildItem -Path "$libDirLocal\*.psm1" -File | Sort-Object Name) } else { @() }
+
+    if (-not $script:ManifestLibsCache) {
+        if (-not $isDevMode -and $diskLibs.Count -gt 0) {
+            return [PSCustomObject]@{ Valid = $false; DevBypass = $false; FileName = "LIB"; Reason = "MissingLibrariesManifest"; Expected = "SECCION libraries"; Actual = "AUSENTE" }
+        }
+        return [PSCustomObject]@{ Valid = $true; DevBypass = $false; FileName = "LIB"; Reason = "NoLibrariesDeclared"; Expected = ""; Actual = "" }
+    }
+
+    $registeredNames = @()
+    foreach ($prop in $script:ManifestLibsCache.PSObject.Properties) {
+        $libName = [string]$prop.Name
+        if ([string]::IsNullOrWhiteSpace($libName) -or $libName -match '[\\/]' -or $libName -eq '..' -or $libName.Contains('..')) {
+            return [PSCustomObject]@{ Valid = $false; DevBypass = $false; FileName = "LIB\$libName"; Reason = "InvalidLibraryName"; Expected = "NOMBRE SIMPLE"; Actual = $libName }
+        }
+        $registeredNames += $libName
+        $expectedHash = ([string]$prop.Value).Trim().ToUpperInvariant()
+        $libPath = Join-Path $libDirLocal $libName
+        if (-not (Test-Path -LiteralPath $libPath)) {
+            if ($isDevMode) {
+                continue
+            }
+            return [PSCustomObject]@{ Valid = $false; DevBypass = $false; FileName = "LIB\$libName"; Reason = "MissingLibrary"; Expected = $expectedHash; Actual = "NO ENCONTRADO" }
+        }
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $stream = $null
+        $actualHash = ""
+        try {
+            $stream = [System.IO.File]::OpenRead($libPath)
+            $bytes = $sha.ComputeHash($stream)
+            $actualHash = ([System.BitConverter]::ToString($bytes) -replace '-', '').ToUpperInvariant()
+        } finally {
+            if ($stream) { $stream.Dispose() }
+            if ($sha) { $sha.Dispose() }
+        }
+        if ($actualHash -ne $expectedHash) {
+            if ($isDevMode) {
+                $prop.Value = $actualHash
+                continue
+            }
+            return [PSCustomObject]@{ Valid = $false; DevBypass = $false; FileName = "LIB\$libName"; Reason = "HashMismatch"; Expected = $expectedHash; Actual = $actualHash }
+        }
+    }
+
+    if (-not $isDevMode) {
+        foreach ($dl in $diskLibs) {
+            if ($registeredNames -notcontains $dl.Name) {
+                return [PSCustomObject]@{ Valid = $false; DevBypass = $false; FileName = "LIB\$($dl.Name)"; Reason = "UnregisteredLibrary"; Expected = "REGISTRADA"; Actual = "NO LISTADA" }
+            }
+        }
+    }
+    return [PSCustomObject]@{ Valid = $true; DevBypass = $false; FileName = "LIB"; Reason = "Verified"; Expected = ""; Actual = "" }
 }
 
 # ==============================================================================
@@ -512,6 +576,8 @@ $script:SoundEnabled = $true
 $script:PlaybookPostAction = "None" # "None", "Shutdown", "Restart"
 $script:IsQueueRunning = $false
 $script:QueueCurrentIndex = 0
+$script:QueueFailures = 0
+$script:NonPlaybookIds = @("uefi", "gestor_cuentas", "perifericos", "desinstalador_office", "actualizador")
 
 $script:DictBadgesRunning = @{}
 $script:CustomPresets = @{}
@@ -1042,7 +1108,10 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
             [System.Windows.MessageBoxButton]::OK, 
             [System.Windows.MessageBoxImage]::Warning
         )
-        if ($IsQueueStep -and $script:IsQueueRunning) { & $script:AdvanceQueueStep }
+        if ($IsQueueStep -and $script:IsQueueRunning) {
+            $script:QueueFailures++
+            & $script:AdvanceQueueStep
+        }
         return
     }
 
@@ -1057,7 +1126,10 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
             $global:TxtEstado.Foreground = $script:Bc.ConvertFromString("#FFB4AB")
         }
         Show-Sha256AlertModal -FileName $item.Archivo -Reason $integrity.Reason -Expected $integrity.Expected -Actual $integrity.Actual
-        if ($IsQueueStep -and $script:IsQueueRunning) { & $script:AdvanceQueueStep }
+        if ($IsQueueStep -and $script:IsQueueRunning) {
+            $script:QueueFailures++
+            & $script:AdvanceQueueStep
+        }
         return
     } elseif ($integrity.DevBypass) {
         Write-SoftTechCrashLog -Context "DevMode.SHA256.Bypass ($($item.Archivo))" -ErrorRecord "Hash recalculado dinamicamente en modo desarrollo ($($integrity.Reason)): $($integrity.Actual)"
@@ -1067,44 +1139,106 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
         }
     }
 
-    # Blindaje Preventivo Automatico (Ejecucion Asincrona en RunspacePool con IDs reales)
+    # Validacion Criptografica SHA-256 de Librerias Compartidas (EJECUTABLES\LIB)
+    $libIntegrity = Test-SoftTechLibrariesIntegrity -ScriptPath $archivoCompleto
+    if (-not $libIntegrity.Valid) {
+        Play-Sound "Hand"
+        $libAlertMsg = "ALERTA CRITICA DE SEGURIDAD: La libreria '$($libIntegrity.FileName)' no supero la validacion SHA-256 ($($libIntegrity.Reason))."
+        Write-SoftTechCrashLog -Context "AntiTampering.SHA256 ($($libIntegrity.FileName))" -ErrorRecord $libAlertMsg
+        if ($global:TxtEstado) {
+            $global:TxtEstado.Text = "[ALERTA CRITICA] Integridad SHA-256 comprometida en $($libIntegrity.FileName). Ejecucion abortada."
+            $global:TxtEstado.Foreground = $script:Bc.ConvertFromString("#FFB4AB")
+        }
+        Show-Sha256AlertModal -FileName $libIntegrity.FileName -Reason $libIntegrity.Reason -Expected $libIntegrity.Expected -Actual $libIntegrity.Actual
+        if ($IsQueueStep -and $script:IsQueueRunning) {
+            $script:QueueFailures++
+            & $script:AdvanceQueueStep
+        }
+        return
+    }
+
+    # Blindaje Preventivo Automatico (Sincrono con timeout acotado para evitar carrera)
     if ($script:AutoRestore -and $isAdmin) {
-        if ($item.Id -match "mantenimiento_expres|sanacion|limpieza_pc|desinfectante|desinstalador_office|gestor_cuentas|hibernacion|uefi|debloat|congelar_update|espejo_drivers") {
-            $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO EN RUNSPACE..."
+        if ($item.Id -match "^(mantenimiento_expres|sanacion|limpieza_pc|desinfectante|desinstalador_office|gestor_cuentas|uefi|espejo_drivers|reparar_update|taskbar|redes|reparar_spooler|rendimiento)$") {
+            $global:TxtEstado.Text = "CREANDO PUNTO DE RESTAURACION PREVENTIVO..."
+            $psRestore = $null
+            $disposeSync = $true
             try {
                 $psRestore = [powershell]::Create()
                 $psRestore.RunspacePool = $script:RunspacePool
                 [void]$psRestore.AddScript({
                     param($toolId)
-                    Enable-ComputerRestore -Drive "C:\" -ErrorAction SilentlyContinue
-                    Checkpoint-Computer -Description "SoftTech_Pre_$toolId" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
-                }).AddArgument($item.Id)
-                $asyncRestore = $psRestore.BeginInvoke()
-                $restoreTimer = New-Object System.Windows.Threading.DispatcherTimer
-                $restoreTimer.Interval = [System.TimeSpan]::FromMilliseconds(400)
-                $restoreTimer.Tag = [PSCustomObject]@{ PS = $psRestore; Async = $asyncRestore; ToolId = $item.Id }
-                $restoreTimer.Add_Tick({
-                    param($sender, $e)
-                    $rj = $sender.Tag
-                    if ($rj -and $rj.Async.IsCompleted) {
-                        $sender.Stop()
-                        [void]$script:ActiveTimers.Remove($sender)
-                        try {
-                            $null = $rj.PS.EndInvoke($rj.Async)
-                            if ($rj.PS.HadErrors -and $rj.PS.Streams.Error.Count -gt 0) {
-                                Write-SoftTechCrashLog -Context "RestoreRunspace.Stream ($($rj.ToolId))" -ErrorRecord $rj.PS.Streams.Error[0]
+                    $srKey = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore"
+                    $hadPrev = $false
+                    $prevVal = $null
+                    try {
+                        if (Test-Path -LiteralPath $srKey) {
+                            $prop = Get-ItemProperty -Path $srKey -Name "SystemRestorePointCreationFrequency" -ErrorAction SilentlyContinue
+                            if ($null -ne $prop) {
+                                $hadPrev = $true
+                                $prevVal = $prop.SystemRestorePointCreationFrequency
                             }
+                            Set-ItemProperty -Path $srKey -Name "SystemRestorePointCreationFrequency" -Value 0 -Type DWord -Force -ErrorAction SilentlyContinue
+                        }
+                        $sysDrive = if ($env:SystemDrive) { "$env:SystemDrive\" } else { "C:\" }
+                        $created = $false
+                        try {
+                            $res = Invoke-CimMethod -Namespace "root/default" -ClassName "SystemRestore" -MethodName "CreateRestorePoint" -Arguments @{
+                                Description      = "SoftTech_Pre_$toolId"
+                                RestorePointType = [uint32]12
+                                EventType        = [uint32]100
+                            } -ErrorAction Stop
+                            if ($res -and $res.ReturnValue -eq 0) { $created = $true }
                         } catch {
-                            Write-SoftTechCrashLog -Context "RestoreRunspace.EndInvoke ($($rj.ToolId))" -ErrorRecord $_
-                        } finally {
-                            $rj.PS.Dispose()
+                            Write-Verbose "Fallback a Checkpoint-Computer: $($_.Exception.Message)"
+                        }
+                        if (-not $created -and (Get-Command Enable-ComputerRestore -ErrorAction SilentlyContinue)) {
+                            Enable-ComputerRestore -Drive $sysDrive -ErrorAction SilentlyContinue
+                            Checkpoint-Computer -Description "SoftTech_Pre_$toolId" -RestorePointType "MODIFY_SETTINGS" -ErrorAction SilentlyContinue
+                        }
+                    } finally {
+                        if (Test-Path -LiteralPath $srKey) {
+                            if ($hadPrev) {
+                                Set-ItemProperty -Path $srKey -Name "SystemRestorePointCreationFrequency" -Value $prevVal -Type DWord -Force -ErrorAction SilentlyContinue
+                            } else {
+                                Remove-ItemProperty -Path $srKey -Name "SystemRestorePointCreationFrequency" -ErrorAction SilentlyContinue
+                            }
                         }
                     }
-                })
-                [void]$script:ActiveTimers.Add($restoreTimer)
-                $restoreTimer.Start()
+                }).AddArgument($item.Id)
+                $asyncRestore = $psRestore.BeginInvoke()
+                $doneRestore = $asyncRestore.AsyncWaitHandle.WaitOne(25000, $false)
+                $disposeSync = $true
+                if ($doneRestore) {
+                    $null = $psRestore.EndInvoke($asyncRestore)
+                    if ($psRestore.HadErrors -and $psRestore.Streams.Error.Count -gt 0) {
+                        Write-SoftTechCrashLog -Context "RestoreRunspace.Stream ($($item.Id))" -ErrorRecord $psRestore.Streams.Error[0]
+                    }
+                } else {
+                    $disposeSync = $false
+                    Write-SoftTechCrashLog -Context "RestoreRunspace.Timeout ($($item.Id))" -ErrorRecord "Punto de restauracion excedio 25s; solicitando parada asincrona."
+                    try { [void]$psRestore.BeginStop($null, $null) } catch { Write-Verbose $_.Exception.Message }
+                    $cleanupTimer = New-Object System.Windows.Threading.DispatcherTimer
+                    $cleanupTimer.Interval = [System.TimeSpan]::FromMilliseconds(1000)
+                    $cleanupTimer.Tag = [PSCustomObject]@{ PS = $psRestore; Async = $asyncRestore }
+                    $cleanupTimer.Add_Tick({
+                        param($sender, $e)
+                        $cj = $sender.Tag
+                        if ($cj -and $cj.Async.IsCompleted) {
+                            $sender.Stop()
+                            [void]$script:ActiveTimers.Remove($sender)
+                            try { $cj.PS.Dispose() } catch { Write-Verbose $_.Exception.Message }
+                        }
+                    })
+                    [void]$script:ActiveTimers.Add($cleanupTimer)
+                    $cleanupTimer.Start()
+                }
             } catch {
                 Write-SoftTechCrashLog -Context "RestoreRunspace.Start ($($item.Id))" -ErrorRecord $_
+            } finally {
+                if ($psRestore -and $disposeSync) {
+                    try { $psRestore.Dispose() } catch { Write-Verbose $_.Exception.Message }
+                }
             }
         }
     }
@@ -1139,6 +1273,7 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
         $env:SOFTTECH_HOST_EXE = $hostExe
         $env:SOFTTECH_HOST_PID = "$PID"
         $env:SOFTTECH_RUN_MODE = $runModeVal
+        $env:SOFTTECH_UNATTENDED = if ($IsQueueStep) { "1" } else { "0" }
         if ($item.Id -eq "actualizador") {
             $psArgs += " -RunMode $runModeVal -HostExe `"$hostExe`" -HostPid $PID"
         }
@@ -1167,6 +1302,7 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
             }
         }
         $proc = [System.Diagnostics.Process]::Start($pInfo)
+        $env:SOFTTECH_UNATTENDED = "0"
         if ($runDeElevated) {
             Start-Sleep -Milliseconds 350
             try {
@@ -1213,7 +1349,14 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
                 if ($pj.Proc.HasExited) {
                     $sender.Stop()
                     [void]$script:ActiveTimers.Remove($sender)
-                    try { $pj.Proc.Dispose() } catch {}
+                    $exitCode = 0
+                    try {
+                        $exitCode = [int]$pj.Proc.ExitCode
+                    } catch {
+                        $exitCode = -1
+                        Write-Verbose "No se pudo leer ExitCode de $($pj.Item.Id): $($_.Exception.Message)"
+                    }
+                    try { $pj.Proc.Dispose() } catch { Write-Verbose $_.Exception.Message }
                     $horaFin = (Get-Date).ToString("HH:mm:ss")
                     if ($script:ActiveProcess -eq $pj.Proc) {
                         $script:ActiveProcess = $null
@@ -1221,20 +1364,33 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
                     if ($script:DictBadgesRunning.ContainsKey($pj.Item.Id)) {
                         $script:DictBadgesRunning[$pj.Item.Id].Visibility = [System.Windows.Visibility]::Collapsed
                     }
-                    $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($pj.Item.Nombre)."
-                    $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
+                    if ($exitCode -ne 0 -and $exitCode -ne 3010) {
+                        $global:TxtEstado.Text = "[$horaFin] FINALIZADO CON ERROR (ExitCode=$exitCode): $($pj.Item.Nombre)."
+                        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#FFB4AB")
+                        Write-SoftTechCrashLog -Context "ModuleExit ($($pj.Item.Id))" -ErrorRecord "ExitCode=$exitCode"
+                        if ($pj.IsQueueStep) {
+                            $script:QueueFailures++
+                        }
+                    } elseif ($exitCode -eq 3010) {
+                        $global:TxtEstado.Text = "[$horaFin] FINALIZADO (Reinicio pendiente): $($pj.Item.Nombre)."
+                        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
+                    } else {
+                        $global:TxtEstado.Text = "[$horaFin] FINALIZADO: $($pj.Item.Nombre)."
+                        $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#68DBA9")
+                    }
 
                     if ($pj.IsQueueStep -and $script:IsQueueRunning) {
                         & $script:AdvanceQueueStep
                     }
                 }
             } catch {
-                try { $sender.Stop(); [void]$script:ActiveTimers.Remove($sender); $pj.Proc.Dispose() } catch {}
+                try { $sender.Stop(); [void]$script:ActiveTimers.Remove($sender); $pj.Proc.Dispose() } catch { Write-Verbose $_.Exception.Message }
                 if ($script:DictBadgesRunning.ContainsKey($pj.Item.Id)) {
                     $script:DictBadgesRunning[$pj.Item.Id].Visibility = [System.Windows.Visibility]::Collapsed
                 }
                 Write-SoftTechCrashLog -Context "DispatcherTimer.Add_Tick ($($pj.Item.Id))" -ErrorRecord $_
                 if ($pj.IsQueueStep -and $script:IsQueueRunning) {
+                    $script:QueueFailures++
                     & $script:AdvanceQueueStep
                 }
             }
@@ -1251,6 +1407,7 @@ function global:Invoke-ToolExecution ($item, [switch]$IsQueueStep) {
         }
 
         if ($IsQueueStep -and $script:IsQueueRunning) {
+            $script:QueueFailures++
             & $script:AdvanceQueueStep
         }
     }
@@ -2497,32 +2654,34 @@ $btnQuickActa.Add_Click({
     }
 })
 
-# 3. Exportador de Controladores OEM (DISM)
+# 3. Exportador de Controladores OEM (DISM via edicto verificado por SHA-256)
 $btnBackupDrivers.Add_Click({
     try {
-        $dst = "C:\SoftTech_Drivers_Backup_$($env:COMPUTERNAME)"
+        $drvScript = Resolve-EdictoPath "InvocadorDrivers_LaPlaga.ps1"
+        if (-not $drvScript) {
+            throw "No se encontro InvocadorDrivers_LaPlaga.ps1 en EJECUTABLES\PS1."
+        }
+        $integrity = Test-EdictoIntegrity -FilePath $drvScript -FileName "InvocadorDrivers_LaPlaga.ps1"
+        if (-not $integrity.Valid) {
+            Show-Sha256AlertModal -FileName "InvocadorDrivers_LaPlaga.ps1" -Reason $integrity.Reason -Expected $integrity.Expected -Actual $integrity.Actual
+            return
+        }
+        $libIntegrity = Test-SoftTechLibrariesIntegrity -ScriptPath $drvScript
+        if (-not $libIntegrity.Valid) {
+            Show-Sha256AlertModal -FileName $libIntegrity.FileName -Reason $libIntegrity.Reason -Expected $libIntegrity.Expected -Actual $libIntegrity.Actual
+            return
+        }
+        $env:SOFTTECH_UNATTENDED = "0"
         Play-Sound "Asterisk"
-        $global:TxtEstado.Text = "DESPLIEGUE DISM: Exportando controladores OEM a $dst..."
+        $global:TxtEstado.Text = "DESPLIEGUE DISM: Exportando controladores OEM via InvocadorDrivers..."
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#38bdf8")
 
-        $psScript = @"
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "   SOFTTECH SOVEREIGN // EXPORTADOR DE CONTROLADORES OEM (DISM KERNEL)        " -ForegroundColor Cyan
-Write-Host "==============================================================================" -ForegroundColor Cyan
-Write-Host "Destino: $dst" -ForegroundColor Yellow
-if (-not (Test-Path -LiteralPath "$dst")) { New-Item -ItemType Directory -Path "$dst" -Force | Out-Null }
-Write-Host "[*] Exportando controladores instalados en este equipo..." -ForegroundColor Green
-dism.exe /online /export-driver /destination:"$dst"
-Write-Host "`n[✓] Operacion completada. Los drivers se han respaldado en: $dst" -ForegroundColor Green
-explorer.exe "$dst"
-Write-Host "`nPresione cualquier tecla para cerrar esta consola..." -ForegroundColor Gray
-`$null = `$Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
-"@
-        $tmpDir = Join-Path $env:TEMP "SoftTech"
-        if (-not (Test-Path -LiteralPath $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
-        $tmpPs = Join-Path $tmpDir "SoftTech_BackupDrivers.ps1"
-        Set-Content -LiteralPath $tmpPs -Value $psScript -Encoding UTF8 -Force
-        Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$tmpPs`""
+        $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$drvScript`" -BackupOem"
+        if ($isAdmin) {
+            Start-Process -FilePath "powershell.exe" -ArgumentList $argList -WorkingDirectory (Split-Path -Parent $drvScript)
+        } else {
+            Start-Process -FilePath "powershell.exe" -ArgumentList $argList -Verb RunAs -WorkingDirectory (Split-Path -Parent $drvScript)
+        }
     } catch {
         Play-Sound "Hand"
         Write-SoftTechCrashLog -Context "btnBackupDrivers.Add_Click" -ErrorRecord $_
@@ -2916,6 +3075,10 @@ $script:RenderQueueUI = {
         $delBtn.Cursor = [System.Windows.Input.Cursors]::Hand
         $delBtn.Tag = $item
         $delBtn.Add_Click({
+            if ($script:IsQueueRunning) {
+                $global:TxtEstado.Text = "No puedes modificar la cola mientras el Playbook esta en ejecucion."
+                return
+            }
             $target = $this.Tag
             [void]$script:Queue.Remove($target)
             & $script:RenderQueueUI
@@ -2930,12 +3093,20 @@ $script:RenderQueueUI = {
 }
 
 $btnLimpiarCola.Add_Click({
+    if ($script:IsQueueRunning) {
+        $global:TxtEstado.Text = "No puedes limpiar la cola mientras el Playbook esta en ejecucion."
+        return
+    }
     $script:Queue.Clear()
     & $script:RenderQueueUI
 })
 
 # Presets de 1 Clic
 function Load-Preset ($edictIds) {
+    if ($script:IsQueueRunning) {
+        $global:TxtEstado.Text = "No puedes cargar presets mientras el Playbook esta en ejecucion."
+        return
+    }
     $script:Queue.Clear()
     foreach ($id in $edictIds) {
         $found = $tools | Where-Object { $_.Id -eq $id } | Select-Object -First 1
@@ -3104,14 +3275,22 @@ $script:AdvanceQueueStep = {
         $txtQueueStatus.Text = "Paso [$($script:QueueCurrentIndex + 1)/$($script:Queue.Count)]: $($nextItem.Nombre)..."
         Invoke-ToolExecution $nextItem -IsQueueStep
     } else {
+        $env:SOFTTECH_UNATTENDED = "0"
         $progressQueue.Value = 100
         $script:IsQueueRunning = $false
+        if ($script:QueueFailures -gt 0) {
+            $txtQueueStatus.Text = "Cola Playbook finalizada con $($script:QueueFailures) error(es). Accion post-Playbook cancelada."
+            $global:TxtEstado.Text = "PLAYBOOK FINALIZADO CON $($script:QueueFailures) ERROR(ES). APAGADO/REINICIO AUTOMATICO CANCELADO."
+            $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
+            Play-Sound "Hand"
+            return
+        }
         $txtQueueStatus.Text = (f "Cola Playbook completada con exito ($($script:Queue.Count) tareas)!")
         $global:TxtEstado.Text = (f "Mantenimiento automatizado Playbook concluido con exito.")
         $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#34d399")
         Play-Sound "Exclamation"
 
-        # Accion Post-Playbook Desatendida
+        # Accion Post-Playbook Desatendida (solo si 0 errores)
         if ($script:PlaybookPostAction -eq "Shutdown") {
             $global:TxtEstado.Text = "PLAYBOOK FINALIZADO. APAGANDO EQUIPO EN 60 SEGUNDOS..."
             $global:TxtEstado.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#ef4444")
@@ -3134,6 +3313,21 @@ $btnEjecutarCola.Add_Click({
             [System.Windows.MessageBox]::Show("La cola esta vacia. Anade tareas antes de ejecutar.", "Playbook Vacio")
             return
         }
+        $interactiveItems = @($script:Queue | Where-Object { $script:NonPlaybookIds -contains $_.Id })
+        if ($interactiveItems.Count -gt 0) {
+            $namesList = ($interactiveItems | ForEach-Object { "- $($_.Nombre)" }) -join "`n"
+            $ans = [System.Windows.MessageBox]::Show(
+                "La cola contiene herramientas interactivas o destructivas que requieren intervencion manual:`n`n$namesList`n`n¿Deseas continuar con la ejecucion?",
+                "SoftTech Playbook - Confirmacion",
+                [System.Windows.MessageBoxButton]::YesNo,
+                [System.Windows.MessageBoxImage]::Warning
+            )
+            if ($ans -ne [System.Windows.MessageBoxResult]::Yes) {
+                $global:TxtEstado.Text = "Ejecucion de cola Playbook cancelada por el usuario."
+                return
+            }
+        }
+        $script:QueueFailures = 0
         $script:IsQueueRunning = $true
         $script:QueueCurrentIndex = 0
         $progressQueue.Value = 0
