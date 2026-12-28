@@ -61,6 +61,7 @@ jobs:
         shell: pwsh
         run: |
           Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.23.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Force
           $results = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Error |
             Where-Object { $_.ScriptPath -notmatch '\\\.git\\' -and $_.Severity -eq 'Error' })
           if ($results.Count -gt 0) {

@@ -1,4 +1,4 @@
-# SOFTTECH SOVEREIGN v4.5.1 // KERNEL ORCHESTRATOR
+# SOFTTECH SOVEREIGN v4.6.0 // KERNEL ORCHESTRATOR
 ### *LA PLAGA EDITION — ARSENAL TÁCTICO FORENSE & CIRUGÍA DEL KERNEL*
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-00f0ff?style=for-the-badge&logo=windows)
@@ -12,10 +12,10 @@
 
 ## ⚡ Descripción General
 
-**SoftTech Sovereign v4.5.1** es una suite técnica y orquestador de mantenimiento para técnicos de soporte, administradores de sistemas y especialistas en diagnóstico de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), consolida **28 módulos unificados** (antes 44 scripts dispersos) en una interfaz gráfica **Split-Console Sovereign** nativa en WPF.
+**SoftTech Sovereign v4.6.0** es una suite técnica y orquestador de mantenimiento para técnicos de soporte, administradores de sistemas y especialistas en diagnóstico de Windows. Diseñada bajo la estética **Stitch Dark Forest** (`#0F1511`, `#121814`, `#68DBA9` Mint), consolida **28 módulos unificados** (antes 44 scripts dispersos) en una interfaz gráfica **Split-Console Sovereign** nativa en WPF.
 
 Ofrece tres modalidades oficiales de distribución:
-1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Binario único (~652 KB) para asistencias remotas o memorias USB. Extrae temporalmente los recursos en `%TEMP%\SoftTech` y los limpia al cerrar.
+1. **Edición Portable Standalone (`SoftTech_Suite.exe`)**: Binario único (~889 KB) para asistencias remotas o memorias USB. Extrae temporalmente los recursos en `%TEMP%\SoftTech` y los limpia al cerrar.
 2. **Instalador Nativo Windows (`SoftTech_Setup.msi`)**: Paquete MSI generado con WiX Toolset (`Scope="perMachine"`) con soporte de `MajorUpgrade` limpio, accesos directos e integración nativa en *Aplicaciones instaladas*.
 3. **Instalador Script/EXE (`SoftTech_Setup.exe` / `Instalar_SoftTech.ps1`)**: Despliega en `Program Files` o `LocalAppData` según privilegios, registra desinstalador (`Desinstalar_SoftTech.ps1`) y conserva opcionalmente `softtech_telemetry.db`.
 
@@ -45,8 +45,10 @@ Ofrece tres modalidades oficiales de distribución:
 ```text
 SoftTech/
 ├── .github/workflows/ci.yml           # CI: AST, catálogo, manifiesto SHA-256, BOM y PSScriptAnalyzer
-├── VERSION                            # Fuente única de versión SemVer (4.5.1)
-├── SoftTech_Manifest.json             # Manifiesto SHA-256 de los 28 módulos
+├── VERSION                            # Fuente única de versión SemVer (4.6.0)
+├── SoftTech_Manifest.json             # Manifiesto SHA-256 de los 28 módulos y librerías
+├── SHA256SUMS.txt                     # Checksums SHA-256 de los artefactos de release
+├── tests/                             # Suites Pester 5 (Build, Common, Stage2..Stage6)
 ├── PSScriptAnalyzerSettings.psd1      # Configuración de análisis estático
 ├── .editorconfig                      # Reglas de codificación y formato
 ├── .gitattributes                     # Normalización CRLF/LF determinista para hashes
@@ -69,6 +71,8 @@ SoftTech/
 ├── Test_Suite_SoftTech.ps1            # Suite de verificación AST, catálogo, SHA-256, BOM y runtime
 │
 ├── EJECUTABLES/
+│   ├── LIB/
+│   │   └── SoftTech.Common.psm1       # Micro-librería compartida (consola, UAC, red, JSON)
 │   ├── Purificador_Descargas.exe      # Binario centinela en segundo plano
 │   └── PS1/                           # 28 módulos unificados
 │

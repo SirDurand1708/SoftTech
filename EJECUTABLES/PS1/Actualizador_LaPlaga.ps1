@@ -62,7 +62,11 @@ function ConvertFrom-Sha256SumsText {
             $rawName = $matches[2].Trim() -replace '^\./', ''
             $baseName = [System.IO.Path]::GetFileName($rawName)
             if (-not [string]::IsNullOrWhiteSpace($baseName)) {
-                $map[$baseName.ToLowerInvariant()] = $hash
+                $k = $baseName.ToLowerInvariant()
+                if ($map.ContainsKey($k)) {
+                    throw "Entrada duplicada en SHA256SUMS.txt para '$baseName'."
+                }
+                $map[$k] = $hash
             }
         }
     }
@@ -103,7 +107,7 @@ function Exit-Updater {
     exit $ExitCode
 }
 
-$currentVersion = "v4.5.1"
+$currentVersion = "v4.6.0"
 $manifestCandidates = @()
 if ($scriptRoot) {
     $p1 = Split-Path -Parent $scriptRoot
@@ -394,7 +398,13 @@ function Get-VerifiedAsset {
             throw "Firma Authenticode no confiable (NotTrusted) en '$FileName'. Ejecución abortada."
         }
         "Valid" {
-            Write-Host " [OK] Firma Authenticode válida ($($sig.SignerCertificate.Thumbprint))." -ForegroundColor DarkCyan
+            $now = Get-Date
+            $cert = $sig.SignerCertificate
+            if (-not $cert -or $cert.NotBefore -gt $now -or $cert.NotAfter -le $now -or ($cert.Thumbprint -ne $expectedThumb -and $cert.Subject -notmatch '^CN=SoftTech Sovereign Code Signing(?:,|\z)')) {
+                Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+                throw "Firma Authenticode valida pero NO coincide con el publicador esperado en '$FileName'. Ejecución abortada."
+            }
+            Write-Host " [OK] Firma Authenticode válida y verificada ($($cert.Thumbprint))." -ForegroundColor DarkCyan
         }
         "UnknownError" {
             if (-not $sig.SignerCertificate -or $sig.SignerCertificate.Thumbprint -ne $expectedThumb -or $sig.SignerCertificate.NotAfter -le (Get-Date)) {
@@ -444,11 +454,15 @@ function Invoke-InstalledMsiUpgrade {
         }
         if (Get-Command Assert-SoftTechAdmin -ErrorAction SilentlyContinue) {
             [void](Assert-SoftTechAdmin -ScriptPath $selfPath -PassThruArgs $passArgs)
+        } else {
+            $hostExec = (Get-Process -Id $PID).Path
+            $quotedPass = foreach ($a in $passArgs) {
+                if ($a -match '[\s"]') { "`"$($a.Replace('"', '\"'))`"" } else { $a }
+            }
+            $elevArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$selfPath`"") + @($quotedPass)
+            $pElev = Start-Process -FilePath $hostExec -ArgumentList $elevArgs -Verb RunAs -Wait -PassThru
+            exit $(if ($pElev) { $pElev.ExitCode } else { 2 })
         }
-        $hostExec = (Get-Process -Id $PID).Path
-        $elevArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$selfPath`"") + $passArgs
-        $pElev = Start-Process -FilePath $hostExec -ArgumentList $elevArgs -Verb RunAs -Wait -PassThru
-        exit $(if ($pElev) { $pElev.ExitCode } else { 2 })
     }
 
     $workDir = New-UpdaterWorkDir
