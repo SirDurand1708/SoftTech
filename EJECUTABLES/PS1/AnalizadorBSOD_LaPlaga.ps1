@@ -2,29 +2,39 @@
 ================================================================================
   PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TÉCNICO "LA PLAGA"
   HERRAMIENTA: AnalizadorBSOD_LaPlaga.ps1
-  PROPÓSITO: Análisis forense de pantallas azules (BSOD), lectura de minidumps,
-             código de BugCheck, driver causante y reporte al técnico.
+  PROPÓSITO: Análisis forense de pantallas azules (BSOD), lectura acotada de
+             minidumps, código BugCheck, driver causante y reporte al técnico.
   AUTOR: La Plaga / SoftTech Solutions
 ================================================================================
 #>
 
-# Forzar consola UTF-8
-try {
-    $OutputEncoding = [System.Text.Encoding]::UTF8
-    if ([System.Console]::Title) {
-        try {
-            if ([System.Console]::Title) {
-                [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-            }
-        } catch {}
+$scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { "" }
+$commonLibPath = if ($scriptRoot) { Join-Path (Split-Path -Parent $scriptRoot) "LIB\SoftTech.Common.psm1" } else { "" }
+if ($commonLibPath -and (Test-Path -LiteralPath $commonLibPath)) {
+    Import-Module -Name $commonLibPath -Force -ErrorAction SilentlyContinue
+}
+
+if (Get-Command Initialize-SoftTechConsole -ErrorAction SilentlyContinue) {
+    Initialize-SoftTechConsole -Title "LA PLAGA: FORENSE DE PANTALLAS AZULES (BSOD)"
+} else {
+    try {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+        $global:OutputEncoding = [System.Text.Encoding]::UTF8
+        if ([System.Console]::Title) { $Host.UI.RawUI.WindowTitle = "LA PLAGA: FORENSE DE PANTALLAS AZULES (BSOD)" }
+    } catch {
+        Write-Verbose "Init consola omitida: $($_.Exception.Message)"
     }
-} catch {}
+}
 
-# Verificación de privilegios de Administrador
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) { Write-Host "  [AVISO]: Ejecutando con permisos estandar. Los datos se recolectaran con normalidad." -ForegroundColor DarkYellow }
+$isUnattended = ($env:SOFTTECH_UNATTENDED -eq "1" -or [Console]::IsInputRedirected)
+$isAdmin = if (Get-Command Test-SoftTechAdmin -ErrorAction SilentlyContinue) {
+    Test-SoftTechAdmin
+} else {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
 
-Clear-Host
+if (-not $isUnattended) { Clear-Host }
 Write-Host ""
 Write-Host " ====================================================================" -ForegroundColor Cyan
 Write-Host "       🔍 LA PLAGA: FORENSE DE PANTALLAS AZULES (BSOD) 🔍            " -ForegroundColor White
@@ -33,7 +43,28 @@ Write-Host "   Diagnostica reinicios repentinos, códigos STOP, drivers fallidos
 Write-Host "   (Nvidia, AMD, Wi-Fi, Realtek) y estado de memorias RAM o discos.   " -ForegroundColor DarkGray
 Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
 
-# Diccionario de Códigos de Parada Comunes
+if (-not $isAdmin) {
+    Write-Host "  [AVISO]: La lectura de $env:windir\Minidump normalmente requiere privilegios de Administrador." -ForegroundColor Yellow
+    if (-not $isUnattended) {
+        $elevar = Read-Host "  ¿Deseas elevar a Administrador para analizar los volcados físicos? (S/N)"
+        if ($elevar -match '^[sSyY]') {
+            $selfPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Path }
+            if (Get-Command Assert-SoftTechAdmin -ErrorAction SilentlyContinue) {
+                [void](Assert-SoftTechAdmin -ScriptPath $selfPath)
+            } else {
+                try {
+                    $hostExe = (Get-Process -Id $PID).Path
+                    $pElev = Start-Process -FilePath $hostExe -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$selfPath`"") -Verb RunAs -Wait -PassThru
+                    exit $(if ($pElev) { $pElev.ExitCode } else { 2 })
+                } catch {
+                    Write-Host "  [!] Elevación cancelada; continuando con permisos estándar." -ForegroundColor DarkYellow
+                }
+            }
+        }
+    }
+}
+
+# Diccionario de Códigos de Parada Comunes (prefijo 0x en minúscula, cuerpo hex en mayúscula)
 $tablaBugChecks = @{
     "0x0000000A" = @{ Nombre = "IRQL_NOT_LESS_OR_EQUAL"; Causa = "Conflicto de driver con memoria o hardware inestable (RAM/Driver)." }
     "0x0000001E" = @{ Nombre = "KMODE_EXCEPTION_NOT_HANDLED"; Causa = "Controlador defectuoso o software de bajo nivel incompatible." }
@@ -52,96 +83,229 @@ $tablaBugChecks = @{
     "0x000000C2" = @{ Nombre = "BAD_POOL_CALLER"; Causa = "Fallo en reserva de memoria por parte de un driver defectuoso." }
 }
 
-$colapsos = @()
+$coreDriversExclude = @(
+    "ntfs.sys", "fltmgr.sys", "wdf01000.sys", "ndis.sys", "tcpip.sys",
+    "ntoskrnl.exe", "hal.dll", "pci.sys", "acpi.sys", "storport.sys",
+    "volmgr.sys", "partmgr.sys", "ci.dll", "win32k.sys", "win32kbase.sys", "win32kfull.sys"
+)
 
-# 1. Búsqueda en el Visor de Eventos del Sistema (ID 1001 - BugCheck)
-Write-Host "`n [*] Consultando el historial de eventos críticos de Windows (Event ID 1001)..." -ForegroundColor Cyan
+function Format-BugCheckHex {
+    param([string]$RawCode)
+    if ([string]::IsNullOrWhiteSpace($RawCode)) { return "Desconocido" }
+    $clean = $RawCode.Trim()
+    if ($clean -match '^0[xX]([0-9a-fA-F]+)$') {
+        $hexBody = $matches[1].ToUpperInvariant().PadLeft(8, '0')
+        if ($hexBody.Length -gt 8) { $hexBody = $hexBody.Substring($hexBody.Length - 8) }
+        return "0x" + $hexBody
+    }
+    return $clean
+}
+
+function Get-SuspiciousDriverFromDump {
+    param([string]$DumpPath)
+    $maxBytes = 4 * 1024 * 1024 # Tope estricto de 4 MB
+    $fs = $null
+    try {
+        $fs = New-Object System.IO.FileStream($DumpPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $toRead = [int][math]::Min($maxBytes, $fs.Length)
+        if ($toRead -le 0) { return $null }
+        $buffer = New-Object byte[] $toRead
+        $totalRead = 0
+        while ($totalRead -lt $toRead) {
+            $n = $fs.Read($buffer, $totalRead, ($toRead - $totalRead))
+            if ($n -le 0) { break }
+            $totalRead += $n
+        }
+
+        $sysCount = @{}
+        $asciiText = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $totalRead)
+        $utf16Text = [System.Text.Encoding]::Unicode.GetString($buffer, 0, $totalRead - ($totalRead % 2))
+
+        foreach ($txt in @($asciiText, $utf16Text)) {
+            $matchesSys = [regex]::Matches($txt, '([a-zA-Z0-9_\-]{3,25}\.sys)\b', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            foreach ($m in $matchesSys) {
+                $name = $m.Groups[1].Value.ToLowerInvariant()
+                if ($coreDriversExclude -notcontains $name) {
+                    if (-not $sysCount.ContainsKey($name)) { $sysCount[$name] = 0 }
+                    $sysCount[$name]++
+                }
+            }
+        }
+
+        $topSys = $sysCount.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1
+        if ($topSys) { return $topSys.Key }
+        return $null
+    } catch [System.UnauthorizedAccessException] {
+        throw
+    } catch {
+        Write-Verbose "No se pudo leer dump '$DumpPath': $($_.Exception.Message)"
+        return $null
+    } finally {
+        if ($fs) { $fs.Dispose() }
+    }
+}
+
+$colapsos = @()
+$dumpAccessDenied = $false
+
+# 1. Búsqueda en el Visor de Eventos (filtrada por proveedor WER-SystemErrorReporting e ID 1001)
+Write-Host "`n [*] Consultando eventos de BSOD (Microsoft-Windows-WER-SystemErrorReporting, ID 1001)..." -ForegroundColor Cyan
 try {
-    $eventos = Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001} -MaxEvents 10 -ErrorAction SilentlyContinue |
-               Where-Object { $_.Message -match "0x[0-9a-fA-F]{8}" -or $_.Message -match "comprobación de errores" -or $_.Message -match "bugcheck" }
+    $eventos = @(Get-WinEvent -FilterHashtable @{
+        LogName      = 'System'
+        ProviderName = 'Microsoft-Windows-WER-SystemErrorReporting'
+        Id           = 1001
+    } -MaxEvents 15 -ErrorAction SilentlyContinue)
 
     foreach ($ev in $eventos) {
-        $msg = $ev.Message
         $codigoHex = "Desconocido"
-        if ($msg -match "(0x[0-9a-fA-F]{8})") {
-            $codigoHex = $matches[1].ToUpper()
+        $dumpRef = ""
+
+        # Extracción agnóstica de idioma vía XML / Properties
+        try {
+            if ($ev.Properties -and $ev.Properties.Count -ge 1) {
+                $p0 = [string]$ev.Properties[0].Value
+                if ($p0 -match '(0[xX][0-9a-fA-F]{1,16})') {
+                    $codigoHex = Format-BugCheckHex -RawCode $matches[1]
+                }
+            }
+            if ($ev.Properties -and $ev.Properties.Count -ge 2) {
+                $p1 = [string]$ev.Properties[1].Value
+                if ($p1 -match '\.dmp') { $dumpRef = $p1.Trim() }
+            }
+            if ($codigoHex -eq "Desconocido" -or [string]::IsNullOrWhiteSpace($dumpRef)) {
+                [xml]$evXml = $ev.ToXml()
+                $dataNodes = @($evXml.Event.EventData.Data)
+                foreach ($dn in $dataNodes) {
+                    $val = [string]$dn.'#text'
+                    if ($codigoHex -eq "Desconocido" -and $val -match '(0[xX][0-9a-fA-F]{1,16})') {
+                        $codigoHex = Format-BugCheckHex -RawCode $matches[1]
+                    }
+                    if ([string]::IsNullOrWhiteSpace($dumpRef) -and $val -match '\.dmp') {
+                        $dumpRef = $val.Trim()
+                    }
+                }
+            }
+        } catch {
+            Write-Verbose "Fallo parseo estructurado de evento 1001: $($_.Exception.Message)"
         }
-        
+
+        $msg = [string]$ev.Message
+        if ($codigoHex -eq "Desconocido" -and $msg -match '(0[xX][0-9a-fA-F]{6,16})') {
+            $codigoHex = Format-BugCheckHex -RawCode $matches[1]
+        }
+
         $nombreBsod = if ($tablaBugChecks.ContainsKey($codigoHex)) { $tablaBugChecks[$codigoHex].Nombre } else { "STOP $codigoHex" }
         $causaDiag  = if ($tablaBugChecks.ContainsKey($codigoHex)) { $tablaBugChecks[$codigoHex].Causa } else { "Consultar código STOP." }
-        
-        # Buscar driver culpable en el mensaje
+
         $modulo = "Kernel / NTOSKRNL"
-        if ($msg -match "([a-zA-Z0-9_\-]+\.sys)") {
-            $modulo = $matches[1].ToLower()
+        if ($msg -match '([a-zA-Z0-9_\-]+\.sys)\b') {
+            $cand = $matches[1].ToLowerInvariant()
+            if ($coreDriversExclude -notcontains $cand) {
+                $modulo = $cand
+            }
+        }
+
+        $dumpFileName = ""
+        if ($dumpRef) {
+            try {
+                $dumpFileName = [System.IO.Path]::GetFileName($dumpRef)
+            } catch {
+                if ($dumpRef -match '([^\\/:*?"<>|\r\n]+\.dmp)') {
+                    $dumpFileName = $matches[1]
+                }
+            }
         }
 
         $colapsos += [PSCustomObject]@{
+            "FechaObj"    = [datetime]$ev.TimeCreated
             "Fecha"       = $ev.TimeCreated.ToString("yyyy-MM-dd HH:mm:ss")
             "Codigo"      = $codigoHex
             "Nombre"      = $nombreBsod
             "Modulo"      = $modulo
             "Diagnostico" = $causaDiag
             "Origen"      = "Registro de Eventos"
+            "DumpFile"    = $dumpFileName
         }
     }
 } catch {
-    # Continuar con Minidumps
+    Write-Verbose "Fallo consulta Visor de Eventos: $($_.Exception.Message)"
 }
 
-# 2. Búsqueda de archivos Minidump en C:\Windows\Minidump
-$minidumpDir = "$env:windir\Minidump"
+# 2. Análisis de archivos Minidump en C:\Windows\Minidump (ENRIQUECE eventos existentes)
+$minidumpDir = Join-Path $env:windir "Minidump"
 if (Test-Path -LiteralPath $minidumpDir) {
-    Write-Host " [*] Analizando volcados físicos en $minidumpDir..." -ForegroundColor Cyan
-    $dumps = Get-ChildItem -Path $minidumpDir -Filter "*.dmp" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 5
-    
-    foreach ($d in $dumps) {
-        $yaEsta = $colapsos | Where-Object { [math]::Abs(((Get-Date $_.Fecha) - $d.LastWriteTime).TotalMinutes) -lt 3 }
-        if (-not $yaEsta) {
-            # Extraer strings del dump para buscar drivers .sys sospechosos
-            $driverSospechoso = "ntoskrnl.exe"
+    Write-Host " [*] Analizando volcados físicos en $minidumpDir (máx. 4 MB por archivo)..." -ForegroundColor Cyan
+    try {
+        $dumps = @(Get-ChildItem -LiteralPath $minidumpDir -Filter "*.dmp" -ErrorAction Stop | Sort-Object LastWriteTime -Descending | Select-Object -First 5)
+        foreach ($d in $dumps) {
+            $driverSospechoso = $null
             try {
-                $rawBytes = [System.IO.File]::ReadAllBytes($d.FullName)
-                $ascii = [System.Text.Encoding]::ASCII.GetString($rawBytes)
-                $matchesSys = [regex]::Matches($ascii, "([a-zA-Z0-9_\-]{3,25}\.sys)")
-                $sysCount = @{}
-                foreach ($m in $matchesSys) {
-                    $name = $m.Groups[1].Value.ToLower()
-                    if ($name -notmatch "ntfs\.sys|fltmgr\.sys|wdf01000\.sys") {
-                        if (-not $sysCount.ContainsKey($name)) { $sysCount[$name] = 0 }
-                        $sysCount[$name]++
-                    }
-                }
-                $topSys = $sysCount.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1
-                if ($topSys) { $driverSospechoso = $topSys.Key }
-            } catch {}
+                $driverSospechoso = Get-SuspiciousDriverFromDump -DumpPath $d.FullName
+            } catch [System.UnauthorizedAccessException] {
+                $dumpAccessDenied = $true
+                continue
+            }
 
-            $colapsos += [PSCustomObject]@{
-                "Fecha"       = $d.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss")
-                "Codigo"      = "Volcado Minidump"
-                "Nombre"      = $d.Name
-                "Modulo"      = $driverSospechoso
-                "Diagnostico" = "Archivo de memoria física (.dmp) registrado."
-                "Origen"      = "Minidump"
+            $coincidencia = $colapsos | Where-Object {
+                ($_.DumpFile -and $_.DumpFile -ieq $d.Name) -or
+                ([math]::Abs(($_.FechaObj - $d.LastWriteTime).TotalMinutes) -lt 3)
+            } | Select-Object -First 1
+
+            if ($coincidencia) {
+                # Enriquecer la entrada del Evento 1001 existente con el driver detectado en el .dmp
+                if ($driverSospechoso -and $coincidencia.Modulo -eq "Kernel / NTOSKRNL") {
+                    $coincidencia.Modulo = $driverSospechoso
+                }
+                if (-not $coincidencia.DumpFile) {
+                    $coincidencia.DumpFile = $d.Name
+                }
+                if ($coincidencia.Origen -notmatch 'Minidump') {
+                    $coincidencia.Origen = "Evento 1001 + Minidump"
+                }
+            } else {
+                $colapsos += [PSCustomObject]@{
+                    "FechaObj"    = [datetime]$d.LastWriteTime
+                    "Fecha"       = $d.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss")
+                    "Codigo"      = "Volcado Minidump"
+                    "Nombre"      = $d.Name
+                    "Modulo"      = if ($driverSospechoso) { $driverSospechoso } else { "ntoskrnl.exe" }
+                    "Diagnostico" = "Archivo de memoria física (.dmp) registrado."
+                    "Origen"      = "Minidump"
+                    "DumpFile"    = $d.Name
+                }
             }
         }
+    } catch [System.UnauthorizedAccessException] {
+        $dumpAccessDenied = $true
+        Write-Host "  [!] Acceso denegado a $minidumpDir. Ejecuta como Administrador para inspeccionar minidumps." -ForegroundColor Yellow
+    } catch {
+        Write-Verbose "Error enumerando minidumps: $($_.Exception.Message)"
     }
 }
+
+# Ordenar siempre por [datetime] real descendente antes de seleccionar el último colapso
+$colapsos = @($colapsos | Sort-Object -Property FechaObj -Descending)
 
 # 3. Presentación de Resultados
 Write-Host "`n ====================================================================" -ForegroundColor Green
 Write-Host "       📊 REPORTE DE INCIDENCIAS BSOD Y COLAPSOS DEL KERNEL         " -ForegroundColor White
 Write-Host " ====================================================================" -ForegroundColor Green
 
+if ($dumpAccessDenied) {
+    Write-Host "`n  [AVISO]: Algunos o todos los volcados en $minidumpDir no pudieron leerse por falta de permisos de Administrador." -ForegroundColor Yellow
+}
+
 if ($colapsos.Count -gt 0) {
-    $colapsos | Format-Table Fecha, Codigo, Nombre, Modulo -AutoSize
+    $colapsos | Format-Table Fecha, Codigo, Nombre, Modulo, Origen -AutoSize
 
     Write-Host "`n [!] DIAGNÓSTICO DETALLADO DEL ÚLTIMO COLAPSO:" -ForegroundColor Yellow
     $ult = $colapsos[0]
-    Write-Host "   • Fecha y Hora : $($ult.Fecha)" -ForegroundColor White
-    Write-Host "   • Error STOP   : $($ult.Nombre) ($($ult.Codigo))" -ForegroundColor Red
+    Write-Host "   • Fecha y Hora    : $($ult.Fecha)" -ForegroundColor White
+    Write-Host "   • Error STOP      : $($ult.Nombre) ($($ult.Codigo))" -ForegroundColor Red
     Write-Host "   • Driver Culpable : $($ult.Modulo)" -ForegroundColor Cyan
-    Write-Host "   • Diagnóstico  : $($ult.Diagnostico)" -ForegroundColor DarkYellow
+    Write-Host "   • Origen          : $($ult.Origen)" -ForegroundColor Gray
+    Write-Host "   • Diagnóstico     : $($ult.Diagnostico)" -ForegroundColor DarkYellow
 
     Write-Host "`n [💡] RECOMENDACIÓN TÉCNICA:" -ForegroundColor Green
     if ($ult.Modulo -match "nvlddmkm|amdkmdag|atikmdag|igdkmd|dxgkrnl") {
@@ -163,27 +327,49 @@ if ($colapsos.Count -gt 0) {
     Write-Host "`n ✨ Estado Impoluto: No se encontraron registros de pantallas azules recientes en este equipo." -ForegroundColor Green
 }
 
-Write-Host "`n --------------------------------------------------------------------" -ForegroundColor DarkCyan
-$exportar = Read-Host " ¿Deseas exportar este informe a un archivo TXT en el Escritorio? (S/N)"
-if ($exportar -match "^[sSyY]") {
-    $rutaTxt = Join-Path ([Environment]::GetFolderPath("Desktop")) "Reporte_BSOD_LaPlaga.txt"
-    $lineas = @(
-        "==============================================================================",
-        "        REPORTE FORENSE DE PANTALLAS AZULES (BSOD) - LA PLAGA",
-        "        Equipo: $env:COMPUTERNAME | Fecha: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
-        "==============================================================================",
-        ""
-    )
-    foreach ($c in $colapsos) {
-        $lineas += "Fecha    : $($c.Fecha)"
-        $lineas += "Error    : $($c.Nombre) ($($c.Codigo))"
-        $lineas += "Modulo   : $($c.Modulo)"
-        $lineas += "Diagnostico : $($c.Diagnostico)"
-        $lineas += "------------------------------------------------------------------------------"
+if ($colapsos.Count -gt 0 -and -not $isUnattended) {
+    Write-Host "`n --------------------------------------------------------------------" -ForegroundColor DarkCyan
+    $exportar = Read-Host " ¿Deseas exportar este informe a un archivo TXT en el Escritorio? (S/N)"
+    if ($exportar -match '^[sSyY]') {
+        $desktopDir = if (Get-Command Get-SoftTechFolder -ErrorAction SilentlyContinue) {
+            Get-SoftTechFolder -Name "Desktop"
+        } else {
+            [Environment]::GetFolderPath("Desktop")
+        }
+        $rutaTxt = Join-Path $desktopDir "Reporte_BSOD_LaPlaga.txt"
+        $lineas = @(
+            "==============================================================================",
+            "        REPORTE FORENSE DE PANTALLAS AZULES (BSOD) - LA PLAGA",
+            "        Equipo: $env:COMPUTERNAME | Fecha: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
+            "==============================================================================",
+            ""
+        )
+        foreach ($c in $colapsos) {
+            $lineas += "Fecha       : $($c.Fecha)"
+            $lineas += "Error       : $($c.Nombre) ($($c.Codigo))"
+            $lineas += "Modulo      : $($c.Modulo)"
+            $lineas += "Origen      : $($c.Origen)"
+            $lineas += "Diagnostico : $($c.Diagnostico)"
+            $lineas += "------------------------------------------------------------------------------"
+        }
+        $lineas | Out-File -FilePath $rutaTxt -Encoding UTF8
+        Write-Host " [OK] Informe exportado en: $rutaTxt" -ForegroundColor Green
     }
-    $lineas | Out-File -FilePath $rutaTxt -Encoding UTF8
-    Write-Host " [OK] Informe exportado en: $rutaTxt" -ForegroundColor Green
 }
 
-Write-Host "`n Presiona cualquier tecla para finalizar..." -ForegroundColor Gray
-$null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+    Write-SoftTechModuleResult -ModuleId "AnalizadorBSOD_LaPlaga" -ExitCode 0 -Status "OK" -Data @{
+        isAdmin          = $isAdmin
+        crashCount       = $colapsos.Count
+        dumpAccessDenied = $dumpAccessDenied
+        latestCode       = if ($colapsos.Count -gt 0) { $colapsos[0].Codigo } else { $null }
+    }
+}
+
+if (Get-Command Wait-SoftTechExit -ErrorAction SilentlyContinue) {
+    Wait-SoftTechExit -Prompt "`n Presiona Enter para finalizar..." -ExitCode 0
+} elseif (-not $isUnattended) {
+    [void](Read-Host "`n Presiona Enter para finalizar...")
+}
+
+exit 0
