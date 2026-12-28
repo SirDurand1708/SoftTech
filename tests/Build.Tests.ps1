@@ -48,8 +48,9 @@ Describe "Get-SoftTechBaseFiles" {
         $files | Should -Contain "SoftTech_Manifest.json"
     }
 
-    It "Incluye Desinstalar_SoftTech.ps1 cuando se usa -IncludeInstallerExtras" {
+    It "Incluye Build_Helpers.ps1 y Desinstalar_SoftTech.ps1 cuando se usa -IncludeInstallerExtras" {
         $files = Get-SoftTechBaseFiles -IncludeInstallerExtras
+        $files | Should -Contain "Build_Helpers.ps1"
         $files | Should -Contain "Desinstalar_SoftTech.ps1"
         $files | Should -Contain "Compilar_SoftTech_Exe.ps1"
     }
@@ -60,5 +61,13 @@ Describe "Generar_Manifiesto_SHA256.ps1 -CheckOnly" {
         $scriptPath = Join-Path $script:RepoRoot "Generar_Manifiesto_SHA256.ps1"
         & $scriptPath -CheckOnly
         $LASTEXITCODE | Should -Be 0
+    }
+
+    It "Sella libraries.SoftTech.Common.psm1 con hash SHA-256 valido de 64 hex" {
+        $manifestPath = Join-Path $script:RepoRoot "SoftTech_Manifest.json"
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $manifest.libraries | Should -Not -BeNullOrEmpty
+        $hash = $manifest.libraries."SoftTech.Common.psm1"
+        $hash | Should -Match '^[A-F0-9]{64}$'
     }
 }

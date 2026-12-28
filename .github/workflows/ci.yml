@@ -48,12 +48,12 @@ jobs:
           ./Generar_Manifiesto_SHA256.ps1 -CheckOnly
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Run Pester Unit Tests (build & manifest helpers)
+      - name: Run Pester Unit Tests (build & common helpers)
         shell: pwsh
         run: |
           Install-Module -Name Pester -RequiredVersion 5.6.1 -Scope CurrentUser -Force -SkipPublisherCheck
           Import-Module Pester -RequiredVersion 5.6.1 -Force
-          Invoke-Pester -Path ./tests/Build.Tests.ps1 -CI
+          Invoke-Pester -Path ./tests -CI
 
       - name: Install & Run PSScriptAnalyzer (Error severity gate)
         shell: pwsh

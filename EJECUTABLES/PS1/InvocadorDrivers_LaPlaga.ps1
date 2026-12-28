@@ -1,4 +1,8 @@
-﻿# ==============================================================================
+﻿param(
+    [switch]$BackupOem
+)
+
+# ==============================================================================
 # PROYECTO: SOFTTECH - SUITE DE MANTENIMIENTO TECNICO "LA PLAGA"
 # HERRAMIENTA: InvocadorDrivers_LaPlaga.ps1
 # PROPOSITO: Deteccion forense de drivers faltantes, errores PnP (Codigo 28/43/10),
@@ -7,14 +11,74 @@
 # AUTOR: La Plaga / SoftTech Solutions
 # ==============================================================================
 
-try {
-    if ([System.Console]::Title) {
-        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        $OutputEncoding = [System.Text.Encoding]::UTF8
-    }
-} catch {}
+$scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { "" }
+$commonLibPath = if ($scriptRoot) { Join-Path (Split-Path -Parent $scriptRoot) "LIB\SoftTech.Common.psm1" } else { "" }
+if ($commonLibPath -and (Test-Path -LiteralPath $commonLibPath)) {
+    Import-Module -Name $commonLibPath -Force -ErrorAction SilentlyContinue
+}
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (Get-Command Initialize-SoftTechConsole -ErrorAction SilentlyContinue) {
+    Initialize-SoftTechConsole -Title "LA PLAGA // INVOCADOR DE DRIVERS"
+} else {
+    try {
+        if ([System.Console]::Title) {
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+            [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+            $OutputEncoding = [System.Text.Encoding]::UTF8
+        }
+    } catch {
+        Write-Verbose "No se pudo configurar UTF-8 de consola: $($_.Exception.Message)"
+    }
+}
+
+$isAdmin = if (Get-Command Test-SoftTechAdmin -ErrorAction SilentlyContinue) {
+    Test-SoftTechAdmin
+} else {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+if ($BackupOem) {
+    if (-not $isAdmin) {
+        $selfPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Path }
+        if (Get-Command Assert-SoftTechAdmin -ErrorAction SilentlyContinue) {
+            $okAdmin = Assert-SoftTechAdmin -ScriptPath $selfPath -PassThruArgs @("-BackupOem")
+            if (-not $okAdmin) { exit 2 }
+        } else {
+            Write-Host " [ERROR] Se requieren privilegios de Administrador para exportar controladores OEM con DISM." -ForegroundColor Red
+            exit 2
+        }
+    }
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    Write-Host "   SOFTTECH SOVEREIGN // EXPORTADOR DE CONTROLADORES OEM (DISM KERNEL)        " -ForegroundColor Cyan
+    Write-Host "==============================================================================" -ForegroundColor Cyan
+    $safeHost = ($env:COMPUTERNAME -replace '[^A-Za-z0-9_-]', '_')
+    $dst = Join-Path "$env:SystemDrive\" "SoftTech_Drivers_Backup_$safeHost"
+    Write-Host " Destino: $dst" -ForegroundColor Yellow
+    if (-not (Test-Path -LiteralPath $dst)) {
+        New-Item -ItemType Directory -Path $dst -Force | Out-Null
+    }
+    Write-Host " [*] Exportando controladores instalados en este equipo..." -ForegroundColor Green
+    & dism.exe /online /export-driver /destination:"$dst"
+    $dismExit = $LASTEXITCODE
+    if ($dismExit -eq 0) {
+        Write-Host "`n [OK] Operacion completada. Drivers respaldados en: $dst" -ForegroundColor Green
+        if ($env:SOFTTECH_UNATTENDED -ne "1") {
+            Start-Process "explorer.exe" -ArgumentList "`"$dst`""
+        }
+    } else {
+        Write-Host "`n [AVISO] DISM retorno codigo $dismExit." -ForegroundColor Yellow
+    }
+    if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+        Write-SoftTechModuleResult -ModuleId "espejo_drivers" -ExitCode $dismExit -Status $(if ($dismExit -eq 0) { "OK" } else { "ERROR" }) -Data @{ destination = $dst }
+    }
+    if (Get-Command Wait-SoftTechExit -ErrorAction SilentlyContinue) {
+        Wait-SoftTechExit -Prompt "Presiona Enter para cerrar esta consola..."
+    } elseif ($env:SOFTTECH_UNATTENDED -ne "1" -and -not [Console]::IsInputRedirected) {
+        [void](Read-Host "Presiona Enter para cerrar esta consola...")
+    }
+    exit $dismExit
+}
+
 if (-not $isAdmin) {
     Write-Host " [AVISO]: Ejecutando con permisos estandar. El escaneo de dispositivos y busqueda de drivers operara con normalidad." -ForegroundColor DarkYellow
 }

@@ -18,6 +18,7 @@ $root = if ($PSScriptRoot) {
 . (Join-Path $root "Build_Helpers.ps1")
 
 $ps1Dir = Join-Path $root "EJECUTABLES\PS1"
+$libDir = Join-Path $root "EJECUTABLES\LIB"
 $manifestPath = Join-Path $root "SoftTech_Manifest.json"
 
 if (-not (Test-Path -LiteralPath $ps1Dir)) {
@@ -38,6 +39,15 @@ $scripts = Get-ChildItem -Path "$ps1Dir\*.ps1" -File | Sort-Object Name
 foreach ($s in $scripts) {
     $hash = (Get-FileHash -LiteralPath $s.FullName -Algorithm SHA256).Hash.ToUpperInvariant()
     $filesMap[$s.Name] = $hash
+}
+
+$libsMap = [ordered]@{}
+if (Test-Path -LiteralPath $libDir) {
+    $libs = Get-ChildItem -Path "$libDir\*.psm1" -File | Sort-Object Name
+    foreach ($lib in $libs) {
+        $libHash = (Get-FileHash -LiteralPath $lib.FullName -Algorithm SHA256).Hash.ToUpperInvariant()
+        $libsMap[$lib.Name] = $libHash
+    }
 }
 
 if ($CheckOnly) {
@@ -69,10 +79,29 @@ if ($CheckOnly) {
             $issues++
         }
     }
+    # Validar librerias compartidas en EJECUTABLES\LIB\*.psm1
+    if ($libsMap.Count -gt 0 -and -not $existing.libraries) {
+        Write-Host "[FAIL] Falta la seccion 'libraries' en SoftTech_Manifest.json." -ForegroundColor Red
+        $issues++
+    } elseif ($existing.libraries) {
+        foreach ($libName in $libsMap.Keys) {
+            $libProp = $existing.libraries.PSObject.Properties[$libName]
+            if (-not $libProp -or $libProp.Value -ne $libsMap[$libName]) {
+                Write-Host "[FAIL] Hash de libreria desincronizado o faltante: $libName" -ForegroundColor Red
+                $issues++
+            }
+        }
+        foreach ($libProp in $existing.libraries.PSObject.Properties) {
+            if (-not $libsMap.Contains($libProp.Name)) {
+                Write-Host "[FAIL] Clave huerfana de libreria en manifiesto: $($libProp.Name)" -ForegroundColor Red
+                $issues++
+            }
+        }
+    }
     if ($issues -gt 0) {
         exit 1
     }
-    Write-Host "[OK] SoftTech_Manifest.json verificado ($($filesMap.Count) edictos, v$version)." -ForegroundColor Green
+    Write-Host "[OK] SoftTech_Manifest.json verificado ($($filesMap.Count) edictos, $($libsMap.Count) libreria(s), v$version)." -ForegroundColor Green
     exit 0
 }
 
@@ -82,8 +111,9 @@ $manifest = [ordered]@{
     algorithm   = "SHA256"
     count       = $filesMap.Count
     files       = $filesMap
+    libraries   = $libsMap
 }
 
 $json = $manifest | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText($manifestPath, $json, [System.Text.UTF8Encoding]::new($false))
-Write-Host "[OK] Manifiesto SHA-256 generado en: $manifestPath ($($filesMap.Count) edictos sellados, v$version)" -ForegroundColor Green
+Write-Host "[OK] Manifiesto SHA-256 generado en: $manifestPath ($($filesMap.Count) edictos, $($libsMap.Count) libreria(s) selladas, v$version)" -ForegroundColor Green

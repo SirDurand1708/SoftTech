@@ -69,6 +69,16 @@ foreach ($s in $scripts) {
 }
 Write-Host "  -> Total de modulos incrustados: $($scripts.Count)" -ForegroundColor Cyan
 
+# Incrustar librerias compartidas en EJECUTABLES\LIB
+$libDir = Join-Path $root "EJECUTABLES\LIB"
+if (Test-Path -LiteralPath $libDir) {
+    $libs = Get-ChildItem -Path "$libDir\*.psm1" -File | Sort-Object Name
+    foreach ($lib in $libs) {
+        $embedMap["%TEMP%\SoftTech\EJECUTABLES\LIB\$($lib.Name)"] = $lib.FullName
+        Write-Host "  -> Incrustando Libreria: $($lib.Name)" -ForegroundColor Cyan
+    }
+}
+
 # Incrustar el Manifiesto SHA-256 si existe
 $manifestFile = Join-Path $root "SoftTech_Manifest.json"
 if (Test-Path -LiteralPath $manifestFile) {

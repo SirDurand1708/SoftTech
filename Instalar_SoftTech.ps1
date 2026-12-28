@@ -143,6 +143,7 @@ $filesToCopy = @(
     "SoftTech_Icon.ico",
     "SoftTech_Manifest.json",
     "VERSION",
+    "Build_Helpers.ps1",
     "Compilar_SoftTech_Exe.ps1",
     "Desinstalar_SoftTech.ps1",
     "README.md"
