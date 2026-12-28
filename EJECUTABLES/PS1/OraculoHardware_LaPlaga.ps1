@@ -2,24 +2,38 @@
 # ORACULO SUPREMO DE HARDWARE REAL - REINO DE LA PLAGA (ANTI-FRAUDE)
 # ==============================================================================
 
-try {
-    if ([System.Console]::Title) {
+$scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { "" }
+$commonLibPath = if ($scriptRoot) { Join-Path (Split-Path -Parent $scriptRoot) "LIB\SoftTech.Common.psm1" } else { "" }
+if ($commonLibPath -and (Test-Path -LiteralPath $commonLibPath)) {
+    Import-Module -Name $commonLibPath -Force -ErrorAction SilentlyContinue
+}
+
+if (Get-Command Initialize-SoftTechConsole -ErrorAction SilentlyContinue) {
+    Initialize-SoftTechConsole -Title "ORACULO DE SILICIO SUPREMO - ARTHAS MENETHIL"
+} else {
+    try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        $OutputEncoding = [System.Text.Encoding]::UTF8
+        [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+        $global:OutputEncoding = [System.Text.Encoding]::UTF8
+        if ([System.Console]::Title) { $Host.UI.RawUI.WindowTitle = "ORACULO DE SILICIO SUPREMO - ARTHAS MENETHIL" }
+    } catch {
+        Write-Verbose "Init consola omitida: $($_.Exception.Message)"
     }
 }
-catch {}
 
-$Host.UI.RawUI.WindowTitle = "ORACULO DE SILICIO SUPREMO - ARTHAS MENETHIL"
-Clear-Host
+$isUnattended = ($env:SOFTTECH_UNATTENDED -eq "1" -or [Console]::IsInputRedirected)
+if (-not $isUnattended) { Clear-Host }
 
-# 0. Elevacion de corona (Administrador obligatorio para registros y sensores)
-$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
-$isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# 0. Verificacion de privilegios
+$isAdmin = if (Get-Command Test-SoftTechAdmin -ErrorAction SilentlyContinue) {
+    Test-SoftTechAdmin
+} else {
+    $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    ([Security.Principal.WindowsPrincipal]$currentIdentity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
 
 if (-not $isAdmin) {
-    Write-Host "  [AVISO]: Ejecutando con permisos estandar. Los sensores WMI/CIM seran leidos con normalidad." -ForegroundColor DarkYellow
+    Write-Host "  [AVISO]: Ejecutando con permisos estandar. Secure Boot, TPM, sensores ACPI y SMART predictivo requieren Administrador." -ForegroundColor DarkYellow
 }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -30,44 +44,66 @@ Write-Host ""
 
 # 1. MODELO DE EQUIPO (DMI), PLACA BASE, BIOS Y SEGURIDAD CRIPTOGRAFICA
 Write-Host "[1/8] IDENTIDAD DMI, PLACA BASE, FIRMWARE Y TPM" -ForegroundColor Yellow
-$csDmi = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemSKUNumber -ErrorAction SilentlyContinue
+$csDmi = Get-CimInstance Win32_ComputerSystem -Property Manufacturer, Model, SystemSKUNumber, TotalPhysicalMemory -ErrorAction SilentlyContinue
 if ($csDmi) {
     Write-Host "  Equipo/Modelo  : $($csDmi.Manufacturer) $($csDmi.Model) (SKU: $($csDmi.SystemSKUNumber))" -ForegroundColor White
 }
 $board = Get-CimInstance Win32_BaseBoard -Property Manufacturer, Product, SerialNumber -ErrorAction SilentlyContinue
 $bios = Get-CimInstance Win32_BIOS -Property SMBIOSBIOSVersion, ReleaseDate -ErrorAction SilentlyContinue
 
-$secBoot = $null
-try {
-    $secBoot = Confirm-SecureBootUEFI 2>$null
-}
-catch {
-    $secBoot = $null
+$sbStatus = "Requiere Administrador"
+$sbColor = "DarkYellow"
+if ($isAdmin) {
+    try {
+        $secBoot = Confirm-SecureBootUEFI -ErrorAction Stop
+        if ($secBoot -eq $true) {
+            $sbStatus = "Habilitado [OK]"
+            $sbColor = "Green"
+        } else {
+            $sbStatus = "Deshabilitado"
+            $sbColor = "Yellow"
+        }
+    } catch [System.PlatformNotSupportedException] {
+        $sbStatus = "No soportado / Modo Legacy"
+        $sbColor = "DarkYellow"
+    } catch {
+        $sbStatus = "No disponible ($($_.Exception.Message))"
+        $sbColor = "DarkYellow"
+    }
 }
 
-# Consulta rápida de TPM vía CIM nativo (evita latencia pesada de Get-Tpm)
-$tpmCim = Get-CimInstance -Namespace "Root\CIMv2\Security\MicrosoftTpm" -ClassName Win32_Tpm -ErrorAction SilentlyContinue
-$tpmStatus = "Ausente o Deshabilitado en BIOS (fTPM OFF)"
+$tpmStatus = "Requiere Administrador"
 $tpmColor = "DarkYellow"
-
-if ($tpmCim) {
-    $verTpm = if ($tpmCim.SpecVersion) { " (Version $($tpmCim.SpecVersion))" } else { "" }
-    $tpmStatus = "Habilitado y Listo [OK]$verTpm"
-    $tpmColor = "Green"
-} else {
-    $tpmInfo = Get-Tpm -ErrorAction SilentlyContinue
-    if ($tpmInfo -and $tpmInfo.TpmPresent) {
-        if ($tpmInfo.TpmEnabled) {
-            $tpmStatus = "Habilitado y Listo [OK]"
+if ($isAdmin) {
+    $tpmStatus = "Ausente o Deshabilitado en BIOS (fTPM OFF)"
+    $tpmCim = Get-CimInstance -Namespace "Root\CIMv2\Security\MicrosoftTpm" -ClassName Win32_Tpm -ErrorAction SilentlyContinue
+    if ($tpmCim) {
+        $verTpm = if ($tpmCim.SpecVersion) { " (Version $($tpmCim.SpecVersion))" } else { "" }
+        if ($tpmCim.IsEnabled_InitialValue -and $tpmCim.IsActivated_InitialValue) {
+            $tpmStatus = "Habilitado y Activo [OK]$verTpm"
             $tpmColor = "Green"
         } else {
-            $tpmStatus = "Presente pero Deshabilitado en Firmware"
+            $tpmStatus = "Presente pero NO Habilitado/Activo (Enabled=$($tpmCim.IsEnabled_InitialValue), Activated=$($tpmCim.IsActivated_InitialValue))$verTpm"
             $tpmColor = "Yellow"
+        }
+    } else {
+        $tpmInfo = Get-Tpm -ErrorAction SilentlyContinue
+        if ($tpmInfo -and $tpmInfo.TpmPresent) {
+            if ($tpmInfo.TpmEnabled -and $tpmInfo.TpmReady) {
+                $tpmStatus = "Habilitado y Listo [OK]"
+                $tpmColor = "Green"
+            } elseif ($tpmInfo.TpmEnabled) {
+                $tpmStatus = "Habilitado pero no inicializado/listo"
+                $tpmColor = "Yellow"
+            } else {
+                $tpmStatus = "Presente pero Deshabilitado en Firmware"
+                $tpmColor = "Yellow"
+            }
         }
     }
 }
 
-$fechaBios = if ($bios -and $bios.ReleaseDate) { 
+$fechaBios = if ($bios -and $bios.ReleaseDate) {
     if ($bios.ReleaseDate -is [System.DateTime]) {
         $bios.ReleaseDate.ToString('yyyy-MM-dd')
     } else {
@@ -79,8 +115,7 @@ Write-Host "  Fabricante Placa : $($board.Manufacturer)" -ForegroundColor White
 Write-Host "  Modelo Real      : $($board.Product)" -ForegroundColor Cyan
 Write-Host "  Serial Chasis    : $($board.SerialNumber)" -ForegroundColor Gray
 Write-Host "  Version de BIOS  : $($bios.SMBIOSBIOSVersion) (Fecha: $fechaBios)" -ForegroundColor Gray
-$sbStatus = if ($secBoot -eq $true) { "Habilitado [OK]" } else { "Deshabilitado / Modo Legacy" }
-Write-Host "  Secure Boot      : $sbStatus" -ForegroundColor $(if ($secBoot -eq $true) { "Green" } else { "DarkYellow" })
+Write-Host "  Secure Boot      : $sbStatus" -ForegroundColor $sbColor
 Write-Host "  Modulo TPM       : $tpmStatus" -ForegroundColor $tpmColor
 Write-Host ""
 
@@ -88,8 +123,8 @@ Write-Host ""
 Write-Host "[2/8] UNIDAD CENTRAL DE PROCESAMIENTO (CPU)" -ForegroundColor Yellow
 $cpu = Get-CimInstance Win32_Processor -Property Name, ProcessorId, SocketDesignation, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L2CacheSize, L3CacheSize -ErrorAction SilentlyContinue | Select-Object -First 1
 $cpuName = if ($cpu -and $cpu.Name) { $cpu.Name.Trim() } else { "CPU no identificada" }
-$l2MB = if ($cpu.L2CacheSize) { [math]::Round($cpu.L2CacheSize / 1024, 1) } else { 0 }
-$l3MB = if ($cpu.L3CacheSize) { [math]::Round($cpu.L3CacheSize / 1024, 1) } else { 0 }
+$l2MB = if ($cpu -and $cpu.L2CacheSize) { [math]::Round($cpu.L2CacheSize / 1024, 1) } else { 0 }
+$l3MB = if ($cpu -and $cpu.L3CacheSize) { [math]::Round($cpu.L3CacheSize / 1024, 1) } else { 0 }
 
 Write-Host "  Procesador       : $cpuName" -ForegroundColor Cyan
 Write-Host "  Identificador ID : $($cpu.ProcessorId)" -ForegroundColor DarkGray
@@ -101,19 +136,27 @@ Write-Host ""
 
 # 3. MEMORIA RAM FISICA (GENERACION DDR, FRECUENCIA Y ANALISIS XMP)
 Write-Host "[3/8] MEMORIA RAM FISICA Y ARQUITECTURA SPD" -ForegroundColor Yellow
-$dimms = Get-CimInstance Win32_PhysicalMemory -Property Capacity, Manufacturer, SMBIOSMemoryType, ConfiguredClockSpeed, Speed, DeviceLocator -ErrorAction SilentlyContinue
-$csInfo = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
-$totalRamGB = if ($csInfo.TotalPhysicalMemory) { [math]::Round(($csInfo.TotalPhysicalMemory / 1GB), 2) } else { 0 }
+$dimms = @(Get-CimInstance Win32_PhysicalMemory -Property Capacity, Manufacturer, SMBIOSMemoryType, MemoryType, ConfiguredClockSpeed, Speed, DeviceLocator -ErrorAction SilentlyContinue)
+$totalRamGB = if ($csDmi -and $csDmi.TotalPhysicalMemory) { [math]::Round(($csDmi.TotalPhysicalMemory / 1GB), 2) } else { 0 }
 Write-Host "  Memoria Utilizable : $totalRamGB GB" -ForegroundColor Cyan
 
-function Get-DdrType($type) {
-    switch ($type) {
-        20 { "DDR2" }
-        21 { "DDR2 FB-DIMM" }
+function Get-DdrType {
+    param(
+        [object]$SmbiosType,
+        [object]$LegacyType
+    )
+    $code = if ($SmbiosType -and [int]$SmbiosType -gt 0) { [int]$SmbiosType } elseif ($LegacyType -and [int]$LegacyType -gt 0) { [int]$LegacyType } else { 0 }
+    switch ($code) {
+        18 { "DDR" }
+        19 { "DDR2" }
+        20 { "DDR2 FB-DIMM" }
         24 { "DDR3" }
         26 { "DDR4" }
+        29 { "LPDDR3" }
+        30 { "LPDDR4" }
         34 { "DDR5" }
-        default { "DDR / Desconocido ($type)" }
+        35 { "LPDDR5" }
+        default { "DDR / Desconocido ($code)" }
     }
 }
 
@@ -121,7 +164,7 @@ $slotNum = 1
 foreach ($dimm in $dimms) {
     $tamGB = if ($dimm.Capacity) { [math]::Round($dimm.Capacity / 1GB, 2) } else { 0 }
     $fab = if ($dimm.Manufacturer) { $dimm.Manufacturer.Trim() } else { "Generico" }
-    $genDDR = Get-DdrType $dimm.SMBIOSMemoryType
+    $genDDR = Get-DdrType -SmbiosType $dimm.SMBIOSMemoryType -LegacyType $dimm.MemoryType
     $confSpeed = if ($dimm.ConfiguredClockSpeed) { $dimm.ConfiguredClockSpeed } else { $dimm.Speed }
     $avisoXMP = ""
     if ($dimm.Speed -and $confSpeed -and ($dimm.Speed -gt $confSpeed)) {
@@ -133,37 +176,65 @@ foreach ($dimm in $dimms) {
 }
 Write-Host ""
 
-# 4. GRAFICA / GPU (VRAM REAL DE 64-BITS)
+# 4. GRAFICA / GPU (VRAM REAL DE 64-BITS CON CACHE UNICA DE REGISTRO)
 Write-Host "[4/8] PROCESADOR GRAFICO Y MONITORES" -ForegroundColor Yellow
-$gpus = Get-CimInstance Win32_VideoController -Property Name, DriverVersion, DriverDate, AdapterRAM, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate, PNPDeviceID -ErrorAction SilentlyContinue
+$gpuClassPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+$gpuRegEntries = @()
+Get-ChildItem -Path $gpuClassPath -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+    $p = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+    if ($p) { $gpuRegEntries += $p }
+}
+
+function ConvertTo-VramBytes {
+    param([object]$RawVal)
+    if ($null -eq $RawVal) { return 0 }
+    if ($RawVal -is [byte[]]) {
+        if ($RawVal.Length -ge 8) { return [double][BitConverter]::ToUInt64($RawVal, 0) }
+        if ($RawVal.Length -ge 4) { return [double][BitConverter]::ToUInt32($RawVal, 0) }
+        return 0
+    }
+    if ($RawVal -is [int] -and $RawVal -lt 0) {
+        return [double][BitConverter]::ToUInt32([BitConverter]::GetBytes($RawVal), 0)
+    }
+    $parsed = 0.0
+    if ([double]::TryParse([string]$RawVal, [ref]$parsed) -and $parsed -gt 0) {
+        return $parsed
+    }
+    return 0
+}
+
+$gpus = @(Get-CimInstance Win32_VideoController -Property Name, DriverVersion, DriverDate, AdapterRAM, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate, PNPDeviceID -ErrorAction SilentlyContinue)
 
 foreach ($g in $gpus) {
-    $regPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
     $vramRealGB = 0
-    $subclaves = Get-ChildItem -Path $regPath -ErrorAction SilentlyContinue
+    $vramNote = ""
 
-    foreach ($sk in $subclaves) {
-        $prop = Get-ItemProperty -Path $sk.PSPath -ErrorAction SilentlyContinue
-        if ($prop.DriverDesc -eq $g.Name) {
-            $qwMem = $prop."HardwareInformation.qwMemorySize"
-            if ($qwMem) {
-                $memBytes = if ($qwMem -is [byte[]]) {
-                    if ($qwMem.Length -ge 8) { [BitConverter]::ToUInt64($qwMem, 0) }
-                    elseif ($qwMem.Length -ge 4) { [BitConverter]::ToUInt32($qwMem, 0) }
-                    else { 0 }
-                } else {
-                    [double]$qwMem
-                }
-                if ($memBytes -gt 0) {
-                    $vramRealGB = [math]::Round($memBytes / 1GB, 2)
-                    break
-                }
-            }
+    # Emparejar por MatchingDeviceId contra PNPDeviceID, o DriverDesc como fallback
+    $regMatch = $null
+    if ($g.PNPDeviceID) {
+        $regMatch = $gpuRegEntries | Where-Object {
+            $_.MatchingDeviceId -and $g.PNPDeviceID.StartsWith($_.MatchingDeviceId, [System.StringComparison]::OrdinalIgnoreCase)
+        } | Select-Object -First 1
+    }
+    if (-not $regMatch -and $g.Name) {
+        $regMatch = $gpuRegEntries | Where-Object { $_.DriverDesc -eq $g.Name } | Select-Object -First 1
+    }
+
+    if ($regMatch) {
+        $memBytes = ConvertTo-VramBytes -RawVal $regMatch."HardwareInformation.qwMemorySize"
+        if ($memBytes -le 0) {
+            $memBytes = ConvertTo-VramBytes -RawVal $regMatch."HardwareInformation.MemorySize"
+        }
+        if ($memBytes -gt 0) {
+            $vramRealGB = [math]::Round($memBytes / 1GB, 2)
         }
     }
 
-    if ($vramRealGB -eq 0 -and $g.AdapterRAM -gt 0) {
+    if ($vramRealGB -eq 0 -and $g.AdapterRAM -and $g.AdapterRAM -gt 0) {
         $vramRealGB = [math]::Round($g.AdapterRAM / 1GB, 2)
+        if ($g.AdapterRAM -ge 4293918720) {
+            $vramNote = " (limite UInt32 >= 4 GB)"
+        }
     }
 
     $fechaDriver = if ($g.DriverDate) {
@@ -177,18 +248,20 @@ foreach ($g in $gpus) {
     Write-Host "  Adaptador        : $($g.Name)" -ForegroundColor Cyan
     Write-Host "  Controlador Ver. : $($g.DriverVersion) (Fecha: $fechaDriver)" -ForegroundColor Gray
     if ($vramRealGB -gt 0) {
-        Write-Host "  Memoria VRAM     : $vramRealGB GB dedicados" -ForegroundColor White
+        Write-Host "  Memoria VRAM     : $vramRealGB GB dedicados$vramNote" -ForegroundColor White
     }
-    Write-Host "  Resolucion Actual: $($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution) @ $($g.CurrentRefreshRate) Hz" -ForegroundColor White
+    if ($g.CurrentHorizontalResolution -and $g.CurrentVerticalResolution -and $g.CurrentHorizontalResolution -gt 0 -and $g.CurrentVerticalResolution -gt 0) {
+        Write-Host "  Resolucion Actual: $($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution) @ $($g.CurrentRefreshRate) Hz" -ForegroundColor White
+    }
     Write-Host "  Hardware ID      : $($g.PNPDeviceID)" -ForegroundColor DarkGray
     Write-Host ""
 }
 
-# 5. ALMACENAMIENTO FISICO Y SMART
+# 5. ALMACENAMIENTO FISICO Y SMART (una sola consulta reutilizada)
 Write-Host "[5/8] DISCOS FISICOS Y SALUD OPERATIVA (SMART)" -ForegroundColor Yellow
-$physDisks = Get-PhysicalDisk -ErrorAction SilentlyContinue
+$physDisks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
 
-if ($physDisks) {
+if ($physDisks.Count -gt 0) {
     foreach ($d in $physDisks) {
         $tamGB = [math]::Round($d.Size / 1GB, 2)
         $saludColor = if ($d.HealthStatus -eq "Healthy") { "Green" } else { "Red" }
@@ -198,9 +271,8 @@ if ($physDisks) {
         Write-Host "    Salud Fisica   : $($d.HealthStatus)" -ForegroundColor $saludColor
         Write-Host "    Estado Operat. : $($d.OperationalStatus)" -ForegroundColor Gray
     }
-}
-else {
-    $drives = Get-CimInstance Win32_DiskDrive -ErrorAction SilentlyContinue
+} else {
+    $drives = @(Get-CimInstance Win32_DiskDrive -ErrorAction SilentlyContinue)
     foreach ($dr in $drives) {
         $tamGB = [math]::Round($dr.Size / 1GB, 2)
         Write-Host "  Disco $($dr.Index): $($dr.Model) ($tamGB GB) - Estado: $($dr.Status)" -ForegroundColor White
@@ -208,15 +280,20 @@ else {
 }
 Write-Host ""
 
-# VOLUMENES LOGICOS
+# VOLUMENES LOGICOS (protegido contra volumenes bloqueados por BitLocker)
 Write-Host "  VOLUMENES LOGICOS (ESPACIO DISPONIBLE)" -ForegroundColor Yellow
-$volumes = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -Property DeviceID, VolumeName, Size, FreeSpace -ErrorAction SilentlyContinue
+$volumes = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" -Property DeviceID, VolumeName, Size, FreeSpace -ErrorAction SilentlyContinue)
 foreach ($vol in $volumes) {
+    if ($null -eq $vol.Size -or $vol.Size -le 0) {
+        Write-Host "    Unidad $($vol.DeviceID) [$($vol.VolumeName)] -> Tamanio no disponible (posible bloqueo BitLocker o sin montar)" -ForegroundColor DarkYellow
+        continue
+    }
     $total = [math]::Round($vol.Size / 1GB, 2)
-    $libre = [math]::Round($vol.FreeSpace / 1GB, 2)
-    $usado = [math]::Round($total - $libre, 2)
+    $libreRaw = if ($null -ne $vol.FreeSpace) { [double]$vol.FreeSpace } else { 0.0 }
+    $libre = [math]::Round($libreRaw / 1GB, 2)
+    $usado = [math]::Round([math]::Max(0, $total - $libre), 2)
     $porcentajeLibre = if ($total -gt 0) { [math]::Round(($libre / $total) * 100, 1) } else { 0 }
-    
+
     $colorEspacio = if ($porcentajeLibre -lt 15) { "Red" } else { "Green" }
     Write-Host "    Unidad $($vol.DeviceID) [$($vol.VolumeName)]" -ForegroundColor Cyan
     Write-Host "      Total: $total GB | Usado: $usado GB | Libre: $libre GB ($porcentajeLibre% libre)" -ForegroundColor $colorEspacio
@@ -225,12 +302,11 @@ Write-Host ""
 
 # 6. ESTADO TERMICO (SENSORES ACPI, NVIDIA Y AMD)
 Write-Host "[6/8] TERMOMETRIA Y REFRIGERACION" -ForegroundColor Yellow
-
 $sensoresDetectados = $false
 
-# Intento 1: Sensores genericos ACPI
-$thermal = Get-CimInstance -Namespace "root/wmi" -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue
-if ($thermal) {
+# Intento 1: Sensores genericos ACPI (requiere Admin)
+if ($isAdmin) {
+    $thermal = @(Get-CimInstance -Namespace "root/wmi" -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue)
     foreach ($zone in $thermal) {
         $tempC = [math]::Round(($zone.CurrentTemperature / 10) - 273.15, 1)
         if ($tempC -gt 0 -and $tempC -lt 125) {
@@ -239,37 +315,42 @@ if ($thermal) {
             $sensoresDetectados = $true
         }
     }
+} else {
+    Write-Host "  Zona ACPI: Requiere Administrador" -ForegroundColor DarkYellow
 }
 
-# Intento 2: Detección rápida para NVIDIA GPUs (ruta directa antes de búsqueda PATH)
+# Intento 2: NVIDIA GPUs
 $nvidiaSmi = if (Test-Path "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe") {
     "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe"
 } elseif (Get-Command "nvidia-smi" -ErrorAction SilentlyContinue) {
     "nvidia-smi"
 } else { $null }
+
 if ($nvidiaSmi) {
     try {
         $nvTemp = & $nvidiaSmi --query-gpu=temperature.gpu,name --format=csv,noheader,nounits 2>$null
         if ($nvTemp) {
-            foreach ($line in $nvTemp) {
+            foreach ($line in @($nvTemp)) {
                 $parts = $line -split ','
                 if ($parts.Count -ge 2) {
-                    $tVal = [int]($parts[0].Trim())
-                    $gName = $parts[1].Trim()
-                    $colorNv = if ($tVal -ge 85) { "Red" } elseif ($tVal -ge 70) { "Yellow" } else { "Green" }
-                    Write-Host "  GPU NVIDIA ($gName) : $tVal °C" -ForegroundColor $colorNv
-                    $sensoresDetectados = $true
+                    $tVal = 0
+                    if ([int]::TryParse($parts[0].Trim(), [ref]$tVal)) {
+                        $gName = $parts[1].Trim()
+                        $colorNv = if ($tVal -ge 85) { "Red" } elseif ($tVal -ge 70) { "Yellow" } else { "Green" }
+                        Write-Host "  GPU NVIDIA ($gName) : $tVal °C" -ForegroundColor $colorNv
+                        $sensoresDetectados = $true
+                    }
                 }
             }
         }
-    } catch {}
+    } catch {
+        Write-Verbose "Fallo lectura nvidia-smi: $($_.Exception.Message)"
+    }
 }
 
-# Intento 3: Consulta de registro térmico AMD / Radeon
-$amdTempPath = "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
-$gpuKeys = Get-ChildItem -Path $amdTempPath -ErrorAction SilentlyContinue
-foreach ($k in $gpuKeys) {
-    $curTemp = (Get-ItemProperty -Path $k.PSPath -Name "Thermal_CurrentTemp" -ErrorAction SilentlyContinue)."Thermal_CurrentTemp"
+# Intento 3: AMD / Radeon usando cache de subclaves de GPU ya cargada
+foreach ($k in $gpuRegEntries) {
+    $curTemp = $k.Thermal_CurrentTemp
     if ($curTemp -and $curTemp -gt 0) {
         $tempGpuC = [math]::Round($curTemp / 1000, 1)
         $colorGpu = if ($tempGpuC -ge 85) { "Red" } elseif ($tempGpuC -ge 70) { "Yellow" } else { "Green" }
@@ -280,64 +361,125 @@ foreach ($k in $gpuKeys) {
 
 if (-not $sensoresDetectados) {
     Write-Host "  [BLOQUEO DE FIRMWARE]: Los diodos termicos de la placa y CPU operan en Ring-0." -ForegroundColor DarkYellow
-    Write-Host "  El bus SMBus/MSR no expone WMI directo en muchas placas modernas por seguridad OEM." -ForegroundColor DarkGray
-    Write-Host "  Para monitoreo de nucleos bajo estres, se sugiere herramienta de bajo nivel (HWiNFO / CoreTemp)." -ForegroundColor DarkGray
+    Write-Host "  Para monitoreo de nucleos bajo estres, se sugiere HWiNFO o CoreTemp." -ForegroundColor DarkGray
 }
 Write-Host ""
 
-# 7. ENERGIA Y DESGASTE DE BATERIA (WEAR LEVEL REAL)
+# 7. ENERGIA Y DESGASTE DE BATERIA (SOPORTE MULTI-BATERIA)
 Write-Host "[7/8] ENERGIA Y SALUD DE BATERIA" -ForegroundColor Yellow
-$batStatic = Get-CimInstance -Namespace "root/wmi" -ClassName BatteryStaticData -ErrorAction SilentlyContinue
-$batFull = Get-CimInstance -Namespace "root/wmi" -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue
-$batLive = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
+$batLiveList = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+$batStaticList = @(Get-CimInstance -Namespace "root/wmi" -ClassName BatteryStaticData -ErrorAction SilentlyContinue)
+$batFullList = @(Get-CimInstance -Namespace "root/wmi" -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue)
 
-if ($batLive) {
-    Write-Host "  Dispositivo      : Portatil / Bateria Presente" -ForegroundColor White
-    Write-Host "  Carga Actual     : $($batLive.EstimatedChargeRemaining)%" -ForegroundColor $(if ($batLive.EstimatedChargeRemaining -lt 20) { "Red" } else { "Green" })
-    
-    if ($batStatic -and $batFull -and $batStatic.DesignedCapacity -gt 0) {
-        $saludReal = [math]::Round(($batFull.FullChargedCapacity / $batStatic.DesignedCapacity) * 100, 1)
-        $desgaste = [math]::Max(0, [math]::Round(100 - $saludReal, 1))
-        $colorBat = if ($saludReal -ge 80) { "Green" } elseif ($saludReal -ge 50) { "Yellow" } else { "Red" }
-        Write-Host "  Capacidad Diseno : $($batStatic.DesignedCapacity) mWh" -ForegroundColor Gray
-        Write-Host "  Carga Max Actual : $($batFull.FullChargedCapacity) mWh" -ForegroundColor Gray
-        Write-Host "  Salud Real Celdas: $saludReal% (Desgaste: $desgaste%)" -ForegroundColor $colorBat
-    } else {
-        $batRep = Join-Path $env:TEMP "softtech_bat_rep.html"
-        $null = powercfg /batteryreport /output $batRep /duration 1 2>&1
-        if (Test-Path -LiteralPath $batRep) {
-            $bHtml = Get-Content -LiteralPath $batRep -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
-            $dCap = if ($bHtml -match '(?:DESIGN CAPACITY|Capacidad de dise.o).*?(\d[\d\s,\.]*)\s*mWh') { [int]($matches[1] -replace '[^\d]', '') } else { 0 }
-            $fCap = if ($bHtml -match '(?:FULL CHARGE CAPACITY|Capacidad de carga completa).*?(\d[\d\s,\.]*)\s*mWh') { [int]($matches[1] -replace '[^\d]', '') } else { 0 }
-            $cyc  = if ($bHtml -match '(?:CYCLE COUNT|Recuento de ciclos).*?(\d+)') { $matches[1] } else { "N/A" }
-            if ($dCap -gt 0 -and $fCap -gt 0) {
-                $sPct = [math]::Round(($fCap / $dCap) * 100, 1)
-                Write-Host "  Capacidad Diseno : $dCap mWh | Carga Max: $fCap mWh | Ciclos: $cyc | Salud: $sPct%" -ForegroundColor Cyan
-            }
-            Remove-Item -LiteralPath $batRep -Force -ErrorAction SilentlyContinue
+if ($batLiveList.Count -gt 0) {
+    Write-Host "  Dispositivo      : Portatil / $($batLiveList.Count) bateria(s) detectada(s)" -ForegroundColor White
+    $idxBat = 1
+    foreach ($bl in $batLiveList) {
+        $chg = $bl.EstimatedChargeRemaining
+        $chgCol = if ($null -ne $chg -and $chg -lt 20) { "Red" } else { "Green" }
+        Write-Host "  Bateria #$idxBat Carga : $chg%" -ForegroundColor $chgCol
+        $idxBat++
+    }
+
+    $wmiMatched = $false
+    foreach ($bs in $batStaticList) {
+        $bf = $batFullList | Where-Object { $_.InstanceName -eq $bs.InstanceName } | Select-Object -First 1
+        if ($bf -and $bs.DesignedCapacity -gt 0 -and $bf.FullChargedCapacity -gt 0) {
+            $wmiMatched = $true
+            $saludReal = [math]::Round(($bf.FullChargedCapacity / $bs.DesignedCapacity) * 100, 1)
+            $desgaste = [math]::Max(0, [math]::Round(100 - $saludReal, 1))
+            $colorBat = if ($saludReal -ge 80) { "Green" } elseif ($saludReal -ge 50) { "Yellow" } else { "Red" }
+            Write-Host "  [$($bs.InstanceName)] Diseno: $($bs.DesignedCapacity) mWh | Max Actual: $($bf.FullChargedCapacity) mWh | Salud: $saludReal% (Desgaste: $desgaste%)" -ForegroundColor $colorBat
         }
     }
-}
-else {
+
+    if (-not $wmiMatched) {
+        $batRep = Join-Path ([System.IO.Path]::GetTempPath()) "softtech_bat_$([guid]::NewGuid().ToString('N')).html"
+        try {
+            $null = & powercfg.exe /batteryreport /output "$batRep" /duration 1 2>&1
+            if (Test-Path -LiteralPath $batRep) {
+                $bHtml = Get-Content -LiteralPath $batRep -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+                $dCap = if ($bHtml -match '(?si)(?:DESIGN CAPACITY|Capacidad de dise.o)\s*(?:</span>)?\s*</td>\s*<td[^>]*>\s*([\d\s,\.\u00A0]+)\s*mWh') { [int]($matches[1] -replace '[^\d]', '') } else { 0 }
+                $fCap = if ($bHtml -match '(?si)(?:FULL CHARGE CAPACITY|Capacidad de carga completa)\s*(?:</span>)?\s*</td>\s*<td[^>]*>\s*([\d\s,\.\u00A0]+)\s*mWh') { [int]($matches[1] -replace '[^\d]', '') } else { 0 }
+                $cyc  = if ($bHtml -match '(?si)(?:CYCLE COUNT|Recuento de ciclos)\s*(?:</span>)?\s*</td>\s*<td[^>]*>\s*(\d+)') { $matches[1] } else { "N/A" }
+                if ($dCap -gt 0 -and $fCap -gt 0) {
+                    $sPct = [math]::Round(($fCap / $dCap) * 100, 1)
+                    Write-Host "  Capacidad Diseno : $dCap mWh | Carga Max: $fCap mWh | Ciclos: $cyc | Salud: $sPct%" -ForegroundColor Cyan
+                }
+            }
+        } finally {
+            if (Test-Path -LiteralPath $batRep) {
+                Remove-Item -LiteralPath $batRep -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+} else {
     Write-Host "  Dispositivo      : Sistema de Escritorio / Sin Bateria de ion de litio" -ForegroundColor Gray
 }
 Write-Host ""
 
-# 7B. SEMAFORO SMART FISICO DE DISCOS
+# 7B. SEMAFORO SMART FISICO DE DISCOS (multi-disco, sin bloqueo de unidad unica)
 Write-Host "[SMART] VEREDICTO FISICO DE UNIDADES" -ForegroundColor Yellow
-try {
-    $smartPredict = @{}
-    Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictStatus -ErrorAction SilentlyContinue | ForEach-Object {
-        $smartPredict[$_.InstanceName] = $_.PredictFailure
+if (-not $isAdmin) {
+    Write-Host "  [AVISO]: PredictFailure SMART (root\wmi) requiere Administrador; se muestra HealthStatus y contadores disponibles." -ForegroundColor DarkYellow
+}
+
+$smartPredictList = @()
+$diskPnpByIndex = @{}
+if ($isAdmin) {
+    $smartPredictList = @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictStatus -ErrorAction SilentlyContinue)
+    @(Get-CimInstance -ClassName Win32_DiskDrive -Property Index, PNPDeviceID, Model -ErrorAction SilentlyContinue) | ForEach-Object {
+        if ($null -ne $_.Index -and $_.PNPDeviceID) {
+            $diskPnpByIndex[[string]$_.Index] = $_.PNPDeviceID
+        }
     }
-    $pDisks = @(Get-PhysicalDisk -ErrorAction SilentlyContinue)
-    foreach ($pd in $pDisks) {
-        $fail = ($smartPredict.Values -contains $true) -and ($pDisks.Count -eq 1)
-        $salud = $pd.HealthStatus
-        $col = if ($fail -or $salud -eq "Unhealthy") { "Red" } elseif ($salud -eq "Warning") { "Yellow" } else { "Green" }
-        Write-Host "  * $($pd.FriendlyName) [$([math]::Round($pd.Size/1GB,1)) GB] -> Estado SMART: $salud $(if ($fail) { '(FALLO PREDICHO)' })" -ForegroundColor $col
+}
+
+$failingInstances = @($smartPredictList | Where-Object { $_.PredictFailure -eq $true })
+foreach ($pd in $physDisks) {
+    $failDisk = $false
+    if ($smartPredictList.Count -gt 0) {
+        $pnpId = if ($null -ne $pd.DeviceId -and $diskPnpByIndex.ContainsKey([string]$pd.DeviceId)) { $diskPnpByIndex[[string]$pd.DeviceId] } else { "" }
+        $matchPredict = @()
+        if ($pnpId) {
+            $escPnp = [System.Management.Automation.WildcardPattern]::Escape($pnpId)
+            $matchPredict = @($smartPredictList | Where-Object { $_.InstanceName -like "$escPnp*" })
+        }
+        if ($matchPredict.Count -eq 0 -and $pd.FriendlyName) {
+            $escModel = [System.Management.Automation.WildcardPattern]::Escape($pd.FriendlyName.Trim())
+            $matchPredict = @($smartPredictList | Where-Object { $_.InstanceName -like "*$escModel*" })
+        }
+        if ($matchPredict.Count -gt 0) {
+            $failDisk = (@($matchPredict | Where-Object { $_.PredictFailure -eq $true }).Count -gt 0)
+        }
     }
-} catch {}
+
+    $rel = $null
+    try {
+        $rel = Get-StorageReliabilityCounter -PhysicalDisk $pd -ErrorAction SilentlyContinue
+    } catch {
+        Write-Verbose "Sin contadores de fiabilidad para $($pd.FriendlyName): $($_.Exception.Message)"
+    }
+
+    $salud = $pd.HealthStatus
+    $col = if ($failDisk -or $salud -eq "Unhealthy") { "Red" } elseif ($salud -eq "Warning") { "Yellow" } else { "Green" }
+    $extra = ""
+    if ($rel) {
+        $partsRel = @()
+        if ($null -ne $rel.Temperature -and $rel.Temperature -gt 0) { $partsRel += "Temp: $($rel.Temperature)°C" }
+        if ($null -ne $rel.Wear) { $partsRel += "Desgaste: $($rel.Wear)%" }
+        if ($null -ne $rel.ReadErrorsTotal) { $partsRel += "ErrLect: $($rel.ReadErrorsTotal)" }
+        if ($partsRel.Count -gt 0) { $extra = " | " + ($partsRel -join ", ") }
+    }
+    Write-Host "  * $($pd.FriendlyName) [$([math]::Round($pd.Size/1GB,1)) GB] -> Estado SMART: $salud$(if ($failDisk) { ' (FALLO PREDICHO)' })$extra" -ForegroundColor $col
+}
+
+if ($failingInstances.Count -gt 0) {
+    Write-Host "  [ALERTA SMART CRITICA] Instancias con fallo inminente predicho por el firmware:" -ForegroundColor Red
+    foreach ($fi in $failingInstances) {
+        Write-Host "    - $($fi.InstanceName)" -ForegroundColor Red
+    }
+}
 Write-Host ""
 
 # 8. LA REALIDAD DE LA FUENTE DE PODER (PSU)
@@ -351,4 +493,20 @@ Write-Host "====================================================================
 Write-Host "     EL VEREDICTO DE LA PLAGA ES INAPELABLE. JUICIO CONCLUIDO.                " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host ""
-Read-Host "Presiona Enter para disolver el oraculo..."
+
+if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+    Write-SoftTechModuleResult -ModuleId "OraculoHardware_LaPlaga" -ExitCode 0 -Status "OK" -Data @{
+        isAdmin     = $isAdmin
+        diskCount   = $physDisks.Count
+        gpuCount    = $gpus.Count
+        smartAlerts = $failingInstances.Count
+    }
+}
+
+if (Get-Command Wait-SoftTechExit -ErrorAction SilentlyContinue) {
+    Wait-SoftTechExit -Prompt "Presiona Enter para disolver el oraculo..." -ExitCode 0
+} elseif (-not $isUnattended) {
+    [void](Read-Host "Presiona Enter para disolver el oraculo...")
+}
+
+exit 0

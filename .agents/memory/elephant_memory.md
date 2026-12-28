@@ -1,5 +1,5 @@
 # Elephant Persistent Project Memory
-> last_verified_commit: `a409b87`
+> last_verified_commit: `0684732`
 > last_updated: `2026-12-27`
 
 ## 1. Arquitectura y Mapa de Verdad
@@ -12,7 +12,7 @@
   - `Generar_Manifiesto_SHA256.ps1`: genera o valida (`-CheckOnly`) `files` (28 módulos) y `libraries` (`EJECUTABLES/LIB/*.psm1`) en `SoftTech_Manifest.json`.
   - `Compilar_SoftTech_Exe.ps1`, `Compilar_SoftTech_Setup.ps1`, `Compilar_SoftTech_Msi.ps1`, `Package_Release.ps1` (con `-FailIfLocked`, `-SkipManifestRegen`, `-SkipMsi`, `SHA256SUMS.txt`).
   - `Test_Suite_SoftTech.ps1`: AST (`*.ps1`/`*.psm1`/`*.psd1`), catálogo (rotos/duplicados/huérfanos), manifiesto SHA-256 vía `-CheckOnly`, UTF-8 BOM (`*.ps1`/`*.psm1`) + JSON válido, `PSScriptAnalyzer` y runtime opcional (`-SkipRuntime`).
-  - `tests/Build.Tests.ps1` y `tests/Common.Tests.ps1`: pruebas unitarias Pester 5 ejecutadas en CI (`Invoke-Pester -Path ./tests -CI`).
+  - `tests/Build.Tests.ps1`, `tests/Common.Tests.ps1`, `tests/Stage2.Tests.ps1` y `tests/Stage3.Tests.ps1`: pruebas unitarias Pester 5 ejecutadas en CI (`Invoke-Pester -Path ./tests -CI`).
 - **Archivos con Versión Sincronizada:** `VERSION` (`4.5.1`).
 
 ## 2. Decisiones Arquitectónicas Vigentes (Mini-ADRs)
