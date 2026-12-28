@@ -8,16 +8,33 @@
 ================================================================================
 #>
 
-try {
+$scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { "" }
+$commonLibPath = if ($scriptRoot) { Join-Path (Split-Path -Parent $scriptRoot) "LIB\SoftTech.Common.psm1" } else { "" }
+if ($commonLibPath -and (Test-Path -LiteralPath $commonLibPath)) {
+    Import-Module -Name $commonLibPath -Force -ErrorAction SilentlyContinue
+}
 
-    if ([System.Console]::Title) {
-
+if (Get-Command Initialize-SoftTechConsole -ErrorAction SilentlyContinue) {
+    Initialize-SoftTechConsole -Title "SOFTTECH // PROBADOR EXPRESS DE PERIFÉRICOS"
+} else {
+    try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-
+        [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+        $global:OutputEncoding = [System.Text.Encoding]::UTF8
+        if ([System.Console]::Title) { $Host.UI.RawUI.WindowTitle = "SOFTTECH // PROBADOR EXPRESS DE PERIFÉRICOS" }
+    } catch {
+        Write-Verbose "Init consola omitida: $($_.Exception.Message)"
     }
+}
 
-} catch {}
-$Host.UI.RawUI.WindowTitle = "SOFTTECH // PROBADOR EXPRESS DE PERIFÉRICOS"
+$isUnattended = ($env:SOFTTECH_UNATTENDED -eq "1" -or [Console]::IsInputRedirected)
+if ($isUnattended) {
+    Write-Warning "[ABORTADO] ProbadorPerifericos_LaPlaga es una herramienta interactiva (pantalla/audio/teclado) y no se ejecuta en modo desatendido."
+    if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+        Write-SoftTechModuleResult -ModuleId "ProbadorPerifericos_LaPlaga" -ExitCode 2 -Status "ABORTED" -Data @{ reason = "UnattendedNotAllowed" }
+    }
+    exit 2
+}
 
 $banner = @"
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -32,68 +49,95 @@ function Mostrar-Banner {
     Write-Host ""
 }
 
+function Wait-PerfPause {
+    if (Get-Command Wait-SoftTechExit -ErrorAction SilentlyContinue) {
+        Wait-SoftTechExit -Prompt "`n  Presiona Enter para continuar..."
+    } else {
+        [void](Read-Host "`n  Presiona Enter para continuar...")
+    }
+}
+
 function Iniciar-PruebaPantalla {
     if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne [System.Threading.ApartmentState]::STA) {
-        $psSta = [powershell]::Create().AddScript(${function:Iniciar-PruebaPantalla})
-        $rsSta = [runspacefactory]::CreateRunspace()
-        $rsSta.ApartmentState = [System.Threading.ApartmentState]::STA
-        $rsSta.ThreadOptions = "ReuseThread"
-        $rsSta.Open()
-        $psSta.Runspace = $rsSta
-        try { [void]$psSta.Invoke() } finally { $psSta.Dispose(); $rsSta.Close(); $rsSta.Dispose() }
+        $psSta = $null
+        $rsSta = $null
+        try {
+            $rsSta = [runspacefactory]::CreateRunspace()
+            $rsSta.ApartmentState = [System.Threading.ApartmentState]::STA
+            $rsSta.ThreadOptions = "ReuseThread"
+            $rsSta.Open()
+            $psSta = [powershell]::Create()
+            $psSta.Runspace = $rsSta
+            [void]$psSta.AddScript(${function:Iniciar-PruebaPantalla})
+            [void]$psSta.Invoke()
+            foreach ($infoRec in $psSta.Streams.Information) {
+                Write-Host ([string]$infoRec.MessageData) -ForegroundColor Cyan
+            }
+            if ($psSta.Streams.Error.Count -gt 0) {
+                Write-Host "  [-] Error en prueba WPF: $($psSta.Streams.Error[0].Exception.Message)" -ForegroundColor Red
+            }
+        } catch {
+            Write-Host "  [-] No se pudo iniciar la ventana RGB: $($_.Exception.Message)" -ForegroundColor Red
+        } finally {
+            if ($psSta) { $psSta.Dispose() }
+            if ($rsSta) { $rsSta.Close(); $rsSta.Dispose() }
+        }
         return
     }
-    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
-    $colores = @(
-        @{ Nombre = "ROJO PURO (Buscar subpíxeles muertos verdes/azules)"; Hex = "#FF0000" },
-        @{ Nombre = "VERDE PURO (Buscar subpíxeles muertos rojos)";        Hex = "#00FF00" },
-        @{ Nombre = "AZUL PURO (Buscar subpíxeles muertos amarillos)";    Hex = "#0000FF" },
-        @{ Nombre = "BLANCO PURO (Detectar píxeles muertos negros y manchas IPS)"; Hex = "#FFFFFF" },
-        @{ Nombre = "NEGRO PURO (Detectar píxeles atascados brillantes y fugas de luz)"; Hex = "#000000" },
-        @{ Nombre = "MAGENTA PURO"; Hex = "#FF00FF" },
-        @{ Nombre = "CIAN PURO";    Hex = "#00FFFF" }
-    )
+    try {
+        Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase -ErrorAction Stop
 
-    $win = New-Object System.Windows.Window
-    $win.Title = "SoftTech Dead Pixel Hunter"
-    $win.WindowStyle = [System.Windows.WindowStyle]::None
-    $win.WindowState = [System.Windows.WindowState]::Maximized
-    $win.Topmost = $true
-    $win.Cursor = [System.Windows.Input.Cursors]::None
+        $colores = @(
+            @{ Nombre = "ROJO PURO"; Hex = "#FF0000" },
+            @{ Nombre = "VERDE PURO"; Hex = "#00FF00" },
+            @{ Nombre = "AZUL PURO"; Hex = "#0000FF" },
+            @{ Nombre = "BLANCO PURO"; Hex = "#FFFFFF" },
+            @{ Nombre = "NEGRO PURO"; Hex = "#000000" },
+            @{ Nombre = "MAGENTA PURO"; Hex = "#FF00FF" },
+            @{ Nombre = "CIAN PURO"; Hex = "#00FFFF" }
+        )
 
-    $script:idxColor = 0
-    $win.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($colores[0].Hex)
+        $win = New-Object System.Windows.Window
+        $win.Title = "SoftTech Dead Pixel Hunter"
+        $win.WindowStyle = [System.Windows.WindowStyle]::None
+        $win.WindowState = [System.Windows.WindowState]::Maximized
+        $win.Topmost = $true
+        $win.Cursor = [System.Windows.Input.Cursors]::None
 
-    $cambiarColor = {
-        $script:idxColor++
-        if ($script:idxColor -ge $colores.Count) {
-            $win.Close()
-            return
+        $script:idxColor = 0
+        $brushConv = [System.Windows.Media.BrushConverter]::new()
+        $win.Background = $brushConv.ConvertFromString($colores[0].Hex)
+
+        $cambiarColor = {
+            $script:idxColor++
+            if ($script:idxColor -ge $colores.Count) {
+                $win.Close()
+                return
+            }
+            $win.Background = $brushConv.ConvertFromString($colores[$script:idxColor].Hex)
         }
-        $col = $colores[$script:idxColor]
-        $win.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($col.Hex)
+
+        $win.Add_KeyDown({
+            param($sender, $e)
+            if ($e.Key -eq [System.Windows.Input.Key]::Escape) {
+                $win.Close()
+            } else {
+                & $cambiarColor
+            }
+        })
+
+        $win.Add_MouseDown({ & $cambiarColor })
+
+        Write-Host "  [*] Iniciando Pantalla Completa RGB..." -ForegroundColor Cyan
+        Write-Host "      - Haz CLIC o presiona ESPACIO para cambiar de color." -ForegroundColor Yellow
+        Write-Host "      - Presiona ESC en cualquier momento para salir." -ForegroundColor Gray
+        Start-Sleep -Milliseconds 600
+        $null = $win.ShowDialog()
+        Write-Host "  [✓] Prueba de pantalla finalizada." -ForegroundColor Green
+    } catch {
+        Write-Error "Error en interfaz WPF: $($_.Exception.Message)"
     }
-
-    $win.Add_KeyDown({
-        param($sender, $e)
-        if ($e.Key -eq [System.Windows.Input.Key]::Escape) {
-            $win.Close()
-        } else {
-            & $cambiarColor
-        }
-    })
-
-    $win.Add_MouseDown({
-        & $cambiarColor
-    })
-
-    Write-Host "  [*] Iniciando Pantalla Completa RGB..." -ForegroundColor Cyan
-    Write-Host "      - Haz CLIC o presiona ESPACIO para cambiar de color." -ForegroundColor Yellow
-    Write-Host "      - Presiona ESC en cualquier momento para salir." -ForegroundColor Gray
-    Start-Sleep -Seconds 1
-    $null = $win.ShowDialog()
-    Write-Host "  [✓] Prueba de pantalla finalizada." -ForegroundColor Green
 }
 
 function Iniciar-PruebaAudio {
@@ -107,22 +151,33 @@ function Iniciar-PruebaAudio {
         @{ Freq = 1200; Dur = 300; Desc = "Tono Alto (1.2 kHz) - Tweeter" }
     )
 
+    $okBeeps = 0
     foreach ($t in $tonos) {
         Write-Host "    -> Emitiendo $($t.Desc)..." -NoNewline
         try {
             [System.Console]::Beep($t.Freq, $t.Dur)
+            $okBeeps++
             Write-Host " [OK]" -ForegroundColor Green
         } catch {
-            Write-Host " [EMULADO]" -ForegroundColor DarkGray
+            Write-Host " [NO DISPONIBLE]" -ForegroundColor DarkYellow
         }
         Start-Sleep -Milliseconds 150
     }
 
-    Write-Host "`n  [✓] Prueba acústica completada. Verifica que ambos canales hayan sonado sin distorsión." -ForegroundColor Green
+    if ($okBeeps -gt 0) {
+        Write-Host "`n  [✓] Prueba acústica completada ($okBeeps/$($tonos.Count) tonos emitidos)." -ForegroundColor Green
+    } else {
+        Write-Host "`n  [!] Ningún tono pudo emitirse en esta consola/dispositivo de audio." -ForegroundColor Yellow
+    }
 }
 
 function Iniciar-PruebaTeclado {
     Mostrar-Banner
+    if ([Console]::IsInputRedirected) {
+        Write-Host "  [!] La entrada de consola está redirigida; la prueba interactiva de teclado requiere una consola real." -ForegroundColor Yellow
+        return
+    }
+
     Write-Host "  === PROBADOR INTERACTIVO DE TECLADO EN VIVO ===" -ForegroundColor Yellow
     Write-Host "  Presiona cualquier tecla para comprobar su respuesta y código." -ForegroundColor Cyan
     Write-Host "  Presiona [ESC] para finalizar la prueba.`n" -ForegroundColor DarkGray
@@ -130,7 +185,7 @@ function Iniciar-PruebaTeclado {
     while ($true) {
         if ([System.Console]::KeyAvailable) {
             $keyInfo = [System.Console]::ReadKey($true)
-            if ($keyInfo.Key -eq "Escape") {
+            if ($keyInfo.Key -eq [System.ConsoleKey]::Escape) {
                 Write-Host "`n  [✓] Prueba de teclado finalizada por el técnico." -ForegroundColor Green
                 break
             }
@@ -145,11 +200,26 @@ function Iniciar-PruebaTeclado {
 
 function Generar-ChecklistEntrega {
     Mostrar-Banner
-    $cliente = Read-Host "  Nombre del Cliente"
-    $equipo  = Read-Host "  Marca y Modelo del Equipo"
-    
+    $cliente = Read-Host "  Nombre del Cliente (Default: Cliente Particular)"
+    if ([string]::IsNullOrWhiteSpace($cliente)) { $cliente = "Cliente Particular" }
+    $equipo = Read-Host "  Marca y Modelo del Equipo (Default: Equipo Revisado)"
+    if ([string]::IsNullOrWhiteSpace($equipo)) { $equipo = "Equipo Revisado" }
+
+    $okPantalla = Read-Host "  ¿Pantalla / Display aprobó la inspección? (S/N, Default: S)"
+    $okAudio    = Read-Host "  ¿Sistema de Sonido aprobó la inspección? (S/N, Default: S)"
+    $okTeclado  = Read-Host "  ¿Teclado / Touchpad aprobó la inspección? (S/N, Default: S)"
+    $okUsb      = Read-Host "  ¿Puertos USB y Carga aprobaron la inspección? (S/N, Default: S)"
+    $okKernel   = Read-Host "  ¿Mantenimiento Kernel completado? (S/N, Default: S)"
+
+    $fmtItem = { param($ans) if ([string]::IsNullOrWhiteSpace($ans) -or $ans.Trim() -match '^(?i)(?:s|si|sí|y|yes)$') { "[✓]" } else { "[PENDIENTE/REVISAR]" } }
+
+    $desktopDir = if (Get-Command Get-SoftTechFolder -ErrorAction SilentlyContinue) {
+        Get-SoftTechFolder -Name "Desktop"
+    } else {
+        [Environment]::GetFolderPath("Desktop")
+    }
     $fecha = Get-Date -Format "yyyy-MM-dd_HH-mm"
-    $rutaDoc = "$env:USERPROFILE\Desktop\Checklist_Inspeccion_$fecha.txt"
+    $rutaDoc = Join-Path $desktopDir "Checklist_Inspeccion_$fecha.txt"
 
     $doc = @"
 ================================================================================
@@ -161,13 +231,12 @@ function Generar-ChecklistEntrega {
   Técnico Resp.  : SoftTech Tactical Engine
 --------------------------------------------------------------------------------
   CHECKLIST DE INTEGRIDAD OPERATIVA:
-  [✓] Pantalla / Display   : Sin píxeles muertos, sin líneas ni fugas de luz.
-  [✓] Sistema de Sonido    : Altavoces estéreo y conector de audio operativos.
-  [✓] Teclado / Touchpad   : Respuesta táctil correcta en todas las teclas.
-  [✓] Puertos USB & Carga  : Detección y entrega de voltaje estable.
-  [✓] Mantenimiento Kernel : Limpieza, optimización térmica y certificación VSS.
+  $(& $fmtItem $okPantalla) Pantalla / Display   : Inspección de píxeles, líneas y fugas de luz.
+  $(& $fmtItem $okAudio) Sistema de Sonido    : Altavoces estéreo y conector de audio.
+  $(& $fmtItem $okTeclado) Teclado / Touchpad   : Respuesta táctil de teclas.
+  $(& $fmtItem $okUsb) Puertos USB & Carga  : Detección y entrega de voltaje estable.
+  $(& $fmtItem $okKernel) Mantenimiento Kernel : Limpieza, optimización térmica y respaldo.
 --------------------------------------------------------------------------------
-  El equipo ha sido probado exhaustivamente y entregado en óptimas condiciones.
   Firma de Conformidad del Cliente: ___________________________________________
 ================================================================================
 "@
@@ -176,7 +245,8 @@ function Generar-ChecklistEntrega {
 
     Write-Host "`n  [✓] Acta de inspección generada en el Escritorio:" -ForegroundColor Green
     Write-Host "      $rutaDoc" -ForegroundColor Yellow
-    Start-Process notepad.exe -ArgumentList "`"$rutaDoc`""
+    $notepadExe = Join-Path $env:SystemRoot "System32\notepad.exe"
+    Start-Process -FilePath $notepadExe -ArgumentList "`"$rutaDoc`""
 }
 
 do {
@@ -190,23 +260,14 @@ do {
     $opcion = Read-Host "  Selecciona un edicto [0-4]"
 
     switch ($opcion) {
-        "1" {
-            Mostrar-Banner
-            Iniciar-PruebaPantalla
-            Pause
-        }
-        "2" {
-            Mostrar-Banner
-            Iniciar-PruebaAudio
-            Pause
-        }
-        "3" {
-            Iniciar-PruebaTeclado
-            Pause
-        }
-        "4" {
-            Generar-ChecklistEntrega
-            Pause
-        }
+        "1" { Mostrar-Banner; Iniciar-PruebaPantalla; Wait-PerfPause }
+        "2" { Mostrar-Banner; Iniciar-PruebaAudio; Wait-PerfPause }
+        "3" { Iniciar-PruebaTeclado; Wait-PerfPause }
+        "4" { Generar-ChecklistEntrega; Wait-PerfPause }
     }
-} while ($opcion -ne "0")
+} while ($opcion -ne "0" -and -not [string]::IsNullOrEmpty($opcion))
+
+if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+    Write-SoftTechModuleResult -ModuleId "ProbadorPerifericos_LaPlaga" -ExitCode 0 -Status "OK" -Data @{}
+}
+exit 0

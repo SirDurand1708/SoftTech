@@ -127,18 +127,23 @@ function Get-SoftTechFolder {
         "Temp"         { return [System.IO.Path]::GetTempPath().TrimEnd('\', '/') }
         "Downloads" {
             $shell = $null
+            $nsFolder = $null
+            $selfItem = $null
             try {
                 $shell = New-Object -ComObject Shell.Application
-                $dlPath = $shell.NameSpace("shell:Downloads").Self.Path
-                if (-not [string]::IsNullOrWhiteSpace($dlPath)) {
-                    return $dlPath
+                $nsFolder = $shell.NameSpace("shell:Downloads")
+                if ($nsFolder) {
+                    $selfItem = $nsFolder.Self
+                    if ($selfItem -and -not [string]::IsNullOrWhiteSpace($selfItem.Path)) {
+                        return $selfItem.Path
+                    }
                 }
             } catch {
                 Write-Verbose "Fallback Downloads por error COM: $($_.Exception.Message)"
             } finally {
-                if ($shell) {
-                    try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) } catch { Write-Verbose $_.Exception.Message }
-                }
+                if ($selfItem) { try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($selfItem) } catch { Write-Verbose $_.Exception.Message } }
+                if ($nsFolder) { try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($nsFolder) } catch { Write-Verbose $_.Exception.Message } }
+                if ($shell) { try { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) } catch { Write-Verbose $_.Exception.Message } }
             }
             return (Join-Path $env:USERPROFILE "Downloads")
         }
