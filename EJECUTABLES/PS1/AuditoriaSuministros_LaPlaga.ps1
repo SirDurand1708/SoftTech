@@ -2,32 +2,55 @@
 # AUDITORIA PORTATIL, FORJA DE SUMINISTROS Y DRIVERS - REINO DE LA PLAGA
 # ==============================================================================
 
-try {
-    if ([System.Console]::Title) {
+$scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { "" }
+$commonLibPath = if ($scriptRoot) { Join-Path (Split-Path -Parent $scriptRoot) "LIB\SoftTech.Common.psm1" } else { "" }
+if ($commonLibPath -and (Test-Path -LiteralPath $commonLibPath)) {
+    Import-Module -Name $commonLibPath -Force -ErrorAction SilentlyContinue
+}
+
+if (Get-Command Initialize-SoftTechConsole -ErrorAction SilentlyContinue) {
+    Initialize-SoftTechConsole -Title "AUDITORIA Y FORJA DE SISTEMA - LA PLAGA"
+} else {
+    try {
         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        $OutputEncoding = [System.Text.Encoding]::UTF8
+        [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+        $global:OutputEncoding = [System.Text.Encoding]::UTF8
+        if ([System.Console]::Title) { $Host.UI.RawUI.WindowTitle = "AUDITORIA Y FORJA DE SISTEMA - LA PLAGA" }
+    } catch {
+        Write-Verbose "Init consola omitida: $($_.Exception.Message)"
     }
 }
-catch {}
 
-$Host.UI.RawUI.WindowTitle = "AUDITORIA Y FORJA DE SISTEMA - LA PLAGA"
-Clear-Host
+$isUnattended = ($env:SOFTTECH_UNATTENDED -eq "1" -or [Console]::IsInputRedirected)
+$sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { "C:" }
+$sysDriveRoot = "$sysDrive\"
+$slmgrPath = Join-Path $env:SystemRoot "System32\slmgr.vbs"
 
-# 0. Elevacion automatica a Administrador (evita bloqueo en tests con stdin redirigido)
-$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$currentPrincipal = [Security.Principal.WindowsPrincipal]$currentIdentity
-$isAdmin = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$isAdmin = if (Get-Command Test-SoftTechAdmin -ErrorAction SilentlyContinue) {
+    Test-SoftTechAdmin
+} else {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
 
-if (-not $isAdmin -and -not [Console]::IsInputRedirected) {
+if (-not $isAdmin -and -not $isUnattended) {
     $selfScript = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Path }
     if ($selfScript) {
-        try {
-            Write-Host "  [UAC] Solicitando privilegios de Administrador para forja completa..." -ForegroundColor Yellow
-            Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$selfScript`"" -Verb RunAs
-            exit 0
-        } catch {}
+        if (Get-Command Assert-SoftTechAdmin -ErrorAction SilentlyContinue) {
+            [void](Assert-SoftTechAdmin -ScriptPath $selfScript)
+        } else {
+            try {
+                Write-Host "  [UAC] Solicitando privilegios de Administrador para forja completa..." -ForegroundColor Yellow
+                $hostExe = (Get-Process -Id $PID).Path
+                $pElev = Start-Process -FilePath $hostExe -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$selfScript`"") -Verb RunAs -Wait -PassThru
+                exit $(if ($pElev) { $pElev.ExitCode } else { 2 })
+            } catch {
+                Write-Verbose "Elevacion cancelada: $($_.Exception.Message)"
+            }
+        }
     }
 }
+
+if (-not $isUnattended) { Clear-Host }
 if (-not $isAdmin) { Write-Host "  [AVISO]: Ejecutando con permisos estandar. La telemetria se recolectara con normalidad." -ForegroundColor DarkYellow }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -49,26 +72,26 @@ Write-Host "[2/8] ACTIVACION DE WINDOWS" -ForegroundColor Yellow
 $activado = $false
 
 try {
-    # Filtro de alta velocidad sobre licencias activas reales (300ms vs 4800ms)
-    $licStatus = Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey is not null and LicenseStatus = 1 and Name like 'Windows%'" -Property Name, LicenseStatus -ErrorAction Stop
+    $licStatus = Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey is not null and LicenseStatus = 1 and ApplicationID = '55c92734-d682-4d71-98e3-d6ec3f16059f'" -Property Name, LicenseStatus -ErrorAction Stop
     if ($licStatus) { $activado = $true }
+} catch {
+    Write-Verbose "Consulta CIM licencia fallo: $($_.Exception.Message)"
 }
-catch {}
 
-if (-not $activado) {
+if (-not $activado -and (Test-Path -LiteralPath $slmgrPath)) {
     try {
-        $slmgrOutput = cscript //nologo C:\Windows\System32\slmgr.vbs /dli 2>$null | Out-String
+        $slmgrOutput = & cscript.exe //nologo "$slmgrPath" /dli 2>$null | Out-String
         if ($slmgrOutput -match "(?:Estado de la licencia|License Status)\s*:\s*(?:Con licencia|Licensed)") {
             $activado = $true
         }
+    } catch {
+        Write-Verbose "Consulta slmgr fallo: $($_.Exception.Message)"
     }
-    catch {}
 }
 
 if ($activado) {
     Write-Host "  [OK] Windows ACTIVADO de forma legitima y permanente." -ForegroundColor Green
-}
-else {
+} else {
     Write-Host "  [ALERTA] Windows NO reporta activacion legitima." -ForegroundColor Red
 }
 Write-Host ""
@@ -85,7 +108,7 @@ $officeExePath = $null
 foreach ($wp in $wordPaths) {
     if (Test-Path $wp) {
         $officeExePath = (Get-ItemProperty -Path $wp -ErrorAction SilentlyContinue).'(default)'
-        if ($officeExePath -and (Test-Path $officeExePath)) {
+        if ($officeExePath -and (Test-Path -LiteralPath $officeExePath)) {
             $officeInstalled = $true
             break
         }
@@ -93,10 +116,9 @@ foreach ($wp in $wordPaths) {
 }
 
 if ($officeInstalled) {
-    $versionInfo = (Get-Item $officeExePath).VersionInfo.ProductVersion
+    $versionInfo = (Get-Item -LiteralPath $officeExePath).VersionInfo.ProductVersion
     Write-Host "  [OK] Microsoft Office detectado y funcional (v$versionInfo)." -ForegroundColor Green
-}
-else {
+} else {
     Write-Host "  [FALTA] No se detecto instalacion activa de Microsoft Office." -ForegroundColor Red
 }
 Write-Host ""
@@ -190,8 +212,7 @@ try {
             if ($pp.Name) { $driverAudit.CatalogQueries += $pp.Name }
         }
     }
-}
-catch {
+} catch {
     Write-Host "  [AVISO] No se pudo completar la auditoria PnP/Impresoras: $($_.Exception.Message)" -ForegroundColor DarkYellow
 }
 Write-Host ""
@@ -200,9 +221,7 @@ Write-Host ""
 Write-Host "[5/8] HORA DEL SISTEMA Y SINCRONIZACION" -ForegroundColor Yellow
 $horaActual = Get-Date
 $anoActual = $horaActual.Year
-
-# Validación inteligente contra el año de instalación del OS y mínimo aceptable
-$fechaInstalacion = if ($os.InstallDate) { $os.InstallDate.Year } else { 2024 }
+$fechaInstalacion = if ($os -and $os.InstallDate) { $os.InstallDate.Year } else { 2024 }
 $anoMinimoEsperado = [math]::Min($fechaInstalacion, 2024)
 
 $clockNeedsSync = $false
@@ -210,58 +229,45 @@ if ($anoActual -lt $anoMinimoEsperado) {
     $clockNeedsSync = $true
     Write-Host "  [PELIGRO CRITICO] Fecha retrasada ($($horaActual.ToString('yyyy-MM-dd HH:mm')))." -ForegroundColor Red
     Write-Host "  Sospecha: Pila CMOS agotada o reloj de hardware desfasado (afecta SSL/Winget)." -ForegroundColor DarkYellow
-}
-else {
+} else {
     Write-Host "  [OK] Fecha y hora alineadas ($($horaActual.ToString('yyyy-MM-dd HH:mm')))." -ForegroundColor Green
 }
 Write-Host ""
 
-# 6. ENLACE DE RED Y DNS (Comprobación Socket Asíncrono de Baja Latencia)
+# 6. ENLACE DE RED Y DNS (Test-SoftTechWan sin fuga de sockets)
 Write-Host "[6/8] ESTADO DE RED E INTERNET" -ForegroundColor Yellow
-$fastProbe = {
-    param([string]$targetHost, [int]$port = 53, [int]$timeoutMs = 400)
-    try {
-        $client = New-Object System.Net.Sockets.TcpClient
-        $iar = $client.BeginConnect($targetHost, $port, $null, $null)
-        $waitOk = $iar.AsyncWaitHandle.WaitOne($timeoutMs, $false)
-        if ($waitOk -and $client.Connected) {
-            $client.EndConnect($iar)
-            $client.Close()
-            return $true
-        }
-        $client.Close()
-        return $false
-    } catch { return $false }
+$pingDNS = $false
+$pingWeb = $false
+if (Get-Command Test-SoftTechWan -ErrorAction SilentlyContinue) {
+    $pingDNS = Test-SoftTechWan -TargetHost "1.1.1.1" -Port 53 -TimeoutMs 500
+    $pingWeb = Test-SoftTechWan -TargetHost "google.com" -Port 80 -TimeoutMs 600
 }
-
-$pingDNS = & $fastProbe "1.1.1.1" 53 400
-$pingWeb = & $fastProbe "google.com" 80 500
 
 if ($pingWeb) {
     Write-Host "  [OK] Conectividad a Internet y resolucion DNS operativa." -ForegroundColor Green
-}
-elseif ($pingDNS) {
+} elseif ($pingDNS) {
     Write-Host "  [ALERTA] Hay enlace IP pero FALLA la resolucion DNS." -ForegroundColor DarkYellow
-}
-else {
+} else {
     Write-Host "  [SIN RED] La maquina esta aislada o sin acceso exterior." -ForegroundColor Red
 }
 Write-Host ""
 
-# 7. ESPACIO EN DISCO DE SISTEMA (C:)
-Write-Host "[7/8] ESTADO DEL DISCO DE SISTEMA (C:)" -ForegroundColor Yellow
-$discoC = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -ErrorAction SilentlyContinue
-if ($discoC) {
-    $libreGB = [math]::Round($discoC.FreeSpace / 1GB, 2)
-    $totalGB = [math]::Round($discoC.Size / 1GB, 2)
-    $porcentajeLibre = [math]::Round(($discoC.FreeSpace / $discoC.Size) * 100, 1)
+# 7. ESPACIO EN DISCO DE SISTEMA
+Write-Host "[7/8] ESTADO DEL DISCO DE SISTEMA ($sysDrive)" -ForegroundColor Yellow
+$discoSys = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$sysDrive'" -ErrorAction SilentlyContinue
+if ($discoSys -and $null -ne $discoSys.Size -and $discoSys.Size -gt 0) {
+    $libreRaw = if ($null -ne $discoSys.FreeSpace) { [double]$discoSys.FreeSpace } else { 0.0 }
+    $libreGB = [math]::Round($libreRaw / 1GB, 2)
+    $totalGB = [math]::Round($discoSys.Size / 1GB, 2)
+    $porcentajeLibre = [math]::Round(($libreRaw / $discoSys.Size) * 100, 1)
 
     if ($libreGB -lt 15) {
         Write-Host "  [PELIGRO] Espacio critico: solo quedan $libreGB GB libres ($porcentajeLibre%)." -ForegroundColor Red
-    }
-    else {
+    } else {
         Write-Host "  [OK] Espacio suficiente: $libreGB GB libres de $totalGB GB ($porcentajeLibre%)." -ForegroundColor Green
     }
+} else {
+    Write-Host "  [AVISO] No se pudo consultar el espacio disponible en $sysDrive." -ForegroundColor DarkYellow
 }
 Write-Host ""
 
@@ -295,34 +301,72 @@ function Find-WingetExecutable {
             if ($LASTEXITCODE -eq 0 -and $verOut) {
                 return [PSCustomObject]@{ Path = $cand; Version = ($verOut | Select-Object -First 1).ToString().Trim() }
             }
-        } catch {}
+        } catch {
+            Write-Verbose "Candidato winget '$cand' no ejecutable: $($_.Exception.Message)"
+        }
     }
     return $null
 }
 
+function Set-PrivateTempAcl {
+    param([Parameter(Mandatory = $true)][string]$DirPath)
+    try {
+        $acl = Get-Acl -LiteralPath $DirPath -ErrorAction Stop
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($er in @($acl.Access)) { [void]$acl.RemoveAccessRule($er) }
+        foreach ($sid in @([System.Security.Principal.WindowsIdentity]::GetCurrent().User, [System.Security.Principal.SecurityIdentifier]::new("S-1-5-18"), [System.Security.Principal.SecurityIdentifier]::new("S-1-5-32-544"))) {
+            $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($sid, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow"))
+        }
+        Set-Acl -LiteralPath $DirPath -AclObject $acl -ErrorAction Stop
+    } catch { Write-Verbose "ACL temp dir: $($_.Exception.Message)" }
+}
+
+function Test-MicrosoftSignedFile {
+    param([Parameter(Mandatory = $true)][string]$FilePath)
+    $sig = Get-AuthenticodeSignature -FilePath $FilePath -ErrorAction SilentlyContinue
+    if (-not $sig -or $sig.Status -ne "Valid" -or -not $sig.SignerCertificate) { return $false }
+    return ($sig.SignerCertificate.Subject -match '^CN=Microsoft Corporation,\s')
+}
+
+function Test-AllowedDownloadUrl {
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string[]]$AllowedHosts
+    )
+    $uri = $null
+    if (-not [System.Uri]::TryCreate($Url, [System.UriKind]::Absolute, [ref]$uri)) { return $false }
+    if ($uri.Scheme -ne 'https') { return $false }
+    return ($AllowedHosts -contains $uri.Host.ToLowerInvariant())
+}
+
 function Install-WingetWithoutStore {
     Write-Host "`n[*] Descargando e instalando Winget de forma autonoma (sin Microsoft Store)..." -ForegroundColor Cyan
-    $wgTemp = Join-Path $env:TEMP ("SoftTech_Winget_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    $allowedWingetHosts = @("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com", "aka.ms", "download.microsoft.com")
+    $wgTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("SoftTech_Winget_" + [guid]::NewGuid().ToString("N"))
     try {
         New-Item -ItemType Directory -Path $wgTemp -Force -ErrorAction Stop | Out-Null
+        Set-PrivateTempAcl -DirPath $wgTemp
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $headers = @{ "User-Agent" = "SoftTech-Sovereign" }
         $release = Invoke-RestMethod -Uri "https://api.github.com/repos/microsoft/winget-cli/releases/latest" -Headers $headers -TimeoutSec 25 -ErrorAction Stop
         $archTag = Get-HostArchTag
 
-        # 1. Dependencias (VCLibs primero, luego UI.Xaml / WindowsAppRuntime) desde DesktopAppInstaller_Dependencies.zip
         $depPaths = @()
         $depAsset = $release.assets | Where-Object { $_.name -eq "DesktopAppInstaller_Dependencies.zip" } | Select-Object -First 1
-        if ($depAsset) {
+        if ($depAsset -and (Test-AllowedDownloadUrl -Url ([string]$depAsset.browser_download_url) -AllowedHosts $allowedWingetHosts)) {
             $depZip = Join-Path $wgTemp "deps.zip"
             $depDir = Join-Path $wgTemp "deps"
             Write-Host "  -> Descargando dependencias oficiales ($archTag)..." -ForegroundColor Gray
-            Invoke-WebRequest -Uri $depAsset.browser_download_url -OutFile $depZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+            Invoke-WebRequest -Uri ([string]$depAsset.browser_download_url) -OutFile $depZip -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
             Expand-Archive -Path $depZip -DestinationPath $depDir -Force
             $depPkgs = Get-ChildItem -Path $depDir -Recurse -Include *.appx, *.msix -ErrorAction SilentlyContinue |
                 Where-Object { $_.FullName -match "\\$archTag\\" -or $_.Name -match "_${archTag}_" } |
                 Sort-Object { if ($_.Name -match "VCLibs") { 0 } elseif ($_.Name -match "UI\.Xaml") { 1 } else { 2 } }, Name
             foreach ($dp in $depPkgs) {
+                if (-not (Test-MicrosoftSignedFile -FilePath $dp.FullName)) {
+                    Write-Host "  [AVISO] Dependencia $($dp.Name) omitida por firma Authenticode invalida o no-Microsoft." -ForegroundColor Yellow
+                    continue
+                }
                 $depPaths += $dp.FullName
                 try {
                     Add-AppxPackage -Path $dp.FullName -ErrorAction Stop
@@ -331,11 +375,13 @@ function Install-WingetWithoutStore {
                 }
             }
         } else {
-            # Fallback minimo de VCLibs Desktop si no viene el ZIP
             $vcLibsUrl = "https://aka.ms/Microsoft.VCLibs.${archTag}.14.00.Desktop.appx"
             $vcLibsPath = Join-Path $wgTemp "VCLibs.appx"
             try {
                 Invoke-WebRequest -Uri $vcLibsUrl -OutFile $vcLibsPath -UseBasicParsing -TimeoutSec 45 -ErrorAction Stop
+                if (-not (Test-MicrosoftSignedFile -FilePath $vcLibsPath)) {
+                    throw "Firma digital invalida en fallback VCLibs."
+                }
                 $depPaths += $vcLibsPath
                 Add-AppxPackage -Path $vcLibsPath -ErrorAction SilentlyContinue
             } catch {
@@ -343,25 +389,33 @@ function Install-WingetWithoutStore {
             }
         }
 
-        # 2. Paquete principal Microsoft.DesktopAppInstaller (.msixbundle) + Licencia XML
         $bundleAsset = $release.assets | Where-Object { $_.name -like "Microsoft.DesktopAppInstaller_*.msixbundle" } | Select-Object -First 1
         if (-not $bundleAsset) {
             throw "No se encontro el paquete .msixbundle en el ultimo release de winget-cli."
         }
-        $bundlePath = Join-Path $wgTemp $bundleAsset.name
-        Write-Host "  -> Descargando $($bundleAsset.name) ($($release.tag_name))..." -ForegroundColor Gray
-        Invoke-WebRequest -Uri $bundleAsset.browser_download_url -OutFile $bundlePath -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
+        $safeBundleName = [System.IO.Path]::GetFileName([string]$bundleAsset.name)
+        if ($safeBundleName -notmatch '^[A-Za-z0-9._-]+$') {
+            throw "Nombre de bundle inesperado: '$safeBundleName'."
+        }
+        if (-not (Test-AllowedDownloadUrl -Url ([string]$bundleAsset.browser_download_url) -AllowedHosts $allowedWingetHosts)) {
+            throw "URL de bundle fuera de lista blanca HTTPS."
+        }
+        $bundlePath = Join-Path $wgTemp $safeBundleName
+        Write-Host "  -> Descargando $safeBundleName ($($release.tag_name))..." -ForegroundColor Gray
+        Invoke-WebRequest -Uri ([string]$bundleAsset.browser_download_url) -OutFile $bundlePath -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
 
-        $sigBundle = Get-AuthenticodeSignature -FilePath $bundlePath -ErrorAction SilentlyContinue
-        if (-not $sigBundle -or $sigBundle.Status -ne "Valid" -or -not $sigBundle.SignerCertificate -or ($sigBundle.SignerCertificate.Subject -notmatch "Microsoft")) {
-            throw "Firma digital invalida o no confiable en $($bundleAsset.name) ($($sigBundle.Status))."
+        if (-not (Test-MicrosoftSignedFile -FilePath $bundlePath)) {
+            throw "Firma digital invalida o no-Microsoft en $safeBundleName."
         }
 
         $licenseAsset = $release.assets | Where-Object { $_.name -like "*License*.xml" } | Select-Object -First 1
         $licensePath = $null
         if ($licenseAsset) {
-            $licensePath = Join-Path $wgTemp $licenseAsset.name
-            try { Invoke-WebRequest -Uri $licenseAsset.browser_download_url -OutFile $licensePath -UseBasicParsing -TimeoutSec 25 -ErrorAction Stop } catch { $licensePath = $null }
+            $safeLicName = [System.IO.Path]::GetFileName([string]$licenseAsset.name)
+            if ($safeLicName -match '^[A-Za-z0-9._-]+$' -and (Test-AllowedDownloadUrl -Url ([string]$licenseAsset.browser_download_url) -AllowedHosts $allowedWingetHosts)) {
+                $licensePath = Join-Path $wgTemp $safeLicName
+                try { Invoke-WebRequest -Uri ([string]$licenseAsset.browser_download_url) -OutFile $licensePath -UseBasicParsing -TimeoutSec 25 -ErrorAction Stop } catch { $licensePath = $null }
+            }
         }
 
         Write-Host "  -> Registrando Microsoft.DesktopAppInstaller en Windows..." -ForegroundColor Yellow
@@ -374,12 +428,19 @@ function Install-WingetWithoutStore {
             }
             $installedOk = $true
         } catch {
-            Write-Host "  [INFO] Add-AppxPackage retorno: $($_.Exception.Message)" -ForegroundColor DarkGray
-            if ($isAdmin) {
+            Write-Host "  [INFO] Add-AppxPackage con dependencias retorno: $($_.Exception.Message)" -ForegroundColor DarkGray
+            try {
+                # Fallback sin -DependencyPath si las dependencias ya estaban instaladas en version superior
+                Add-AppxPackage -Path $bundlePath -ErrorAction Stop
+                $installedOk = $true
+            } catch {
+                Write-Host "  [INFO] Add-AppxPackage simple retorno: $($_.Exception.Message)" -ForegroundColor DarkGray
+            }
+            if (-not $installedOk -and $isAdmin) {
                 try {
                     $provParams = @{ Online = $true; PackagePath = $bundlePath; ErrorAction = "Stop" }
                     if ($depPaths.Count -gt 0) { $provParams["DependencyPackagePath"] = $depPaths }
-                    if ($licensePath -and (Test-Path $licensePath)) {
+                    if ($licensePath -and (Test-Path -LiteralPath $licensePath)) {
                         $provParams["LicensePath"] = $licensePath
                     } else {
                         $provParams["SkipLicense"] = $true
@@ -396,7 +457,7 @@ function Install-WingetWithoutStore {
         $verified = Find-WingetExecutable
         if ($verified) {
             Write-Host "  [OK] Motor Winget instalado y operativo ($($verified.Version))." -ForegroundColor Green
-            try { & $verified.Path source update --disable-interactivity 2>$null | Out-Null } catch {}
+            try { & $verified.Path source update --disable-interactivity 2>$null | Out-Null } catch { Write-Verbose $_.Exception.Message }
             return $verified.Path
         } elseif ($installedOk) {
             Write-Host "  [AVISO] Paquete registrado, pero winget.exe aun no responde en PATH." -ForegroundColor DarkYellow
@@ -406,7 +467,9 @@ function Install-WingetWithoutStore {
     } catch {
         Write-Host "  [ERROR] Fallo la instalacion autonoma de Winget: $($_.Exception.Message)" -ForegroundColor Red
     } finally {
-        Remove-Item -Path $wgTemp -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $wgTemp) {
+            Remove-Item -LiteralPath $wgTemp -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     return $null
 }
@@ -431,13 +494,13 @@ $regPaths = @(
     "HKLM:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
 )
 
-$apps = Get-ItemProperty -Path $regPaths -ErrorAction SilentlyContinue | 
-Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName } | 
-Select-Object -ExpandProperty DisplayName
+$apps = Get-ItemProperty -Path $regPaths -ErrorAction SilentlyContinue |
+    Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName } |
+    Select-Object -ExpandProperty DisplayName
 
 $Catalogo = @(
-    @{ Nombre = "Visual C++ Runtimes (x64)"; Pattern = "Visual C\+\+.*(2015|2017|2019|2022).*x64"; WingetId = "Microsoft.VCRedist.2015+.x64"; DirectUrl = "https://aka.ms/vs/17/release/vc_redist.x64.exe"; DirectArgs = "/install /quiet /norestart" },
-    @{ Nombre = "Visual C++ Runtimes (x86)"; Pattern = "Visual C\+\+.*(2015|2017|2019|2022).*x86"; WingetId = "Microsoft.VCRedist.2015+.x86"; DirectUrl = "https://aka.ms/vs/17/release/vc_redist.x86.exe"; DirectArgs = "/install /quiet /norestart" },
+    @{ Nombre = "Visual C++ Runtimes (x64)"; Pattern = "Visual C\+\+.*(2015|2017|2019|2022|v14).*x64"; WingetId = "Microsoft.VCRedist.2015+.x64"; DirectUrl = "https://aka.ms/vs/17/release/vc_redist.x64.exe"; DirectArgs = "/install /quiet /norestart" },
+    @{ Nombre = "Visual C++ Runtimes (x86)"; Pattern = "Visual C\+\+.*(2015|2017|2019|2022|v14).*x86"; WingetId = "Microsoft.VCRedist.2015+.x86"; DirectUrl = "https://aka.ms/vs/17/release/vc_redist.x86.exe"; DirectArgs = "/install /quiet /norestart" },
     @{ Nombre = "DirectX / DirectX 9.0c (D3DX9/XInput)"; Pattern = ""; WingetId = "Microsoft.DirectX"; DirectUrl = "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe"; DirectArgs = "/Q"; CheckScript = { if ([Environment]::Is64BitOperatingSystem) { (Test-Path "$env:WINDIR\System32\d3dx9_43.dll") -and (Test-Path "$env:WINDIR\SysWOW64\d3dx9_43.dll") } else { Test-Path "$env:WINDIR\System32\d3dx9_43.dll" } } },
     @{ Nombre = ".NET Desktop Runtime 8 (LTS)"; Pattern = "(?:\.NET|Windows).*Desktop Runtime.*8\."; WingetId = "Microsoft.DotNet.DesktopRuntime.8" },
     @{ Nombre = "Descompresor (7-Zip)"; Pattern = "7-Zip|WinRAR"; WingetId = "7zip.7zip" },
@@ -457,29 +520,52 @@ foreach ($item in $Catalogo) {
     }
     if ($present) {
         Write-Host "  [OK] $($item.Nombre) detectado." -ForegroundColor Green
-    }
-    else {
+    } else {
         Write-Host "  [FALTA] $($item.Nombre) NO esta presente." -ForegroundColor Red
         $Faltantes += $item
     }
 }
 Write-Host ""
 
+if ($isUnattended) {
+    if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+        Write-SoftTechModuleResult -ModuleId "AuditoriaSuministros_LaPlaga" -ExitCode 0 -Status "OK" -Data @{
+            windowsActivated = $activado
+            officeInstalled  = $officeInstalled
+            driverIssues     = $driverAudit.HasIssues
+            wingetPresent    = [bool]$wingetPath
+            missingCount     = $Faltantes.Count
+            internetOk       = $pingWeb
+            clockNeedsSync   = $clockNeedsSync
+        }
+    }
+    exit 0
+}
+
 function Install-DirectDependencyFallback ($paquete) {
     if (-not $paquete.ContainsKey("DirectUrl") -or -not $paquete.DirectUrl) { return $false }
-    $dlTemp = Join-Path $env:TEMP ("SoftTech_Dep_" + [guid]::NewGuid().ToString("N").Substring(0, 8) + ".exe")
+    $allowedDirectHosts = @("aka.ms", "download.microsoft.com")
+    if (-not (Test-AllowedDownloadUrl -Url ([string]$paquete.DirectUrl) -AllowedHosts $allowedDirectHosts)) {
+        Write-Host "  [ERROR] URL directa fuera de lista blanca: $($paquete.DirectUrl)" -ForegroundColor Red
+        return $false
+    }
+    $dlDir = Join-Path ([System.IO.Path]::GetTempPath()) ("SoftTech_Dep_" + [guid]::NewGuid().ToString("N"))
+    $dlTemp = Join-Path $dlDir "installer.exe"
     try {
+        New-Item -ItemType Directory -Path $dlDir -Force -ErrorAction Stop | Out-Null
+        Set-PrivateTempAcl -DirPath $dlDir
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Write-Host "  -> Descargando instalador oficial directo para $($paquete.Nombre)..." -ForegroundColor Gray
         Invoke-WebRequest -Uri $paquete.DirectUrl -OutFile $dlTemp -UseBasicParsing -TimeoutSec 90 -ErrorAction Stop
         $sigDep = Get-AuthenticodeSignature -FilePath $dlTemp -ErrorAction SilentlyContinue
-        if (-not $sigDep -or $sigDep.Status -ne "Valid" -or ($sigDep.SignerCertificate.Subject -notmatch "Microsoft")) {
-            throw "Firma Authenticode no valida para instalador oficial ($($sigDep.Status))."
+        if (-not $sigDep -or $sigDep.Status -ne "Valid" -or -not $sigDep.SignerCertificate -or ($sigDep.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation,\s')) {
+            throw "Firma Authenticode no valida o no-Microsoft para instalador oficial ($($sigDep.Status))."
         }
         $startParams = @{ FilePath = $dlTemp; Wait = $true; PassThru = $true }
         if ($paquete.ContainsKey("DirectArgs") -and $paquete.DirectArgs) { $startParams["ArgumentList"] = $paquete.DirectArgs }
         if ($isAdmin) { $startParams["NoNewWindow"] = $true } else { $startParams["Verb"] = "RunAs" }
         $pDirect = Start-Process @startParams
+        if (-not $pDirect) { return $false }
         if ($pDirect.ExitCode -eq 3010) {
             Write-Host "  [AVISO]: $($paquete.Nombre) instalado; requiere reinicio para completar cambios." -ForegroundColor DarkYellow
         }
@@ -488,7 +574,9 @@ function Install-DirectDependencyFallback ($paquete) {
         Write-Host "  [ERROR] Fallo descarga directa de $($paquete.Nombre): $($_.Exception.Message)" -ForegroundColor Red
         return $false
     } finally {
-        Remove-Item -LiteralPath $dlTemp -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $dlDir) {
+            Remove-Item -LiteralPath $dlDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -523,14 +611,18 @@ function Invoke-DriversAutoResolve ($auditInfo, $wgPath) {
             Write-Host "  -> Descargando e instalando $($resultado.Updates.Count) controlador(es) WHQL..." -ForegroundColor Yellow
             $downloader = $session.CreateUpdateDownloader()
             $downloader.Updates = $resultado.Updates
-            $null = $downloader.Download()
-            $installer = $session.CreateUpdateInstaller()
-            $installer.Updates = $resultado.Updates
-            $installResult = $installer.Install()
-            if ($installResult.ResultCode -in @(2, 3)) {
-                Write-Host "  [OK] Drivers WHQL aplicados (Codigo: $($installResult.ResultCode))." -ForegroundColor Green
+            $dlRes = $downloader.Download()
+            if ($dlRes.ResultCode -in @(2, 3)) {
+                $installer = $session.CreateUpdateInstaller()
+                $installer.Updates = $resultado.Updates
+                $installResult = $installer.Install()
+                if ($installResult.ResultCode -in @(2, 3)) {
+                    Write-Host "  [OK] Drivers WHQL aplicados (Codigo: $($installResult.ResultCode))." -ForegroundColor Green
+                } else {
+                    Write-Host "  [AVISO] Instalacion WHQL retorno codigo $($installResult.ResultCode)." -ForegroundColor DarkYellow
+                }
             } else {
-                Write-Host "  [AVISO] Instalacion WHQL retorno codigo $($installResult.ResultCode)." -ForegroundColor DarkYellow
+                Write-Host "  [AVISO] Descarga WHQL retorno codigo $($dlRes.ResultCode)." -ForegroundColor DarkYellow
             }
         } else {
             Write-Host "  [INFO] Windows Update no reporto paquetes WHQL pendientes." -ForegroundColor DarkGray
@@ -539,37 +631,50 @@ function Invoke-DriversAutoResolve ($auditInfo, $wgPath) {
         Write-Host "  [AVISO] Windows Update Driver API: $($_.Exception.Message)" -ForegroundColor DarkYellow
     }
 
-    # Capa 2: Asistentes oficiales por fabricante (GPU / CPU) via Winget o pagina oficial
+    # Capa 2: Asistentes oficiales por fabricante (GPU / CPU) via Winget (--source winget) o pagina oficial
     if ($auditInfo.GenericGpu -or $auditInfo.BadDevs.Count -gt 0) {
         if ($wgPath -and ($auditInfo.GpuVendors -contains "NVIDIA") -and $auditInfo.GenericGpu) {
             Write-Host "  -> GPU NVIDIA sin driver oficial: instalando NVIDIA App / GeForce..." -ForegroundColor Yellow
-            Start-Process -FilePath $wgPath -ArgumentList "install --id Nvidia.GeForceExperience -e --silent --accept-package-agreements --accept-source-agreements" -Wait -PassThru -NoNewWindow | Out-Null
+            $pNv = Start-Process -FilePath $wgPath -ArgumentList "install --id Nvidia.GeForceExperience -e --source winget --silent --accept-package-agreements --accept-source-agreements" -Wait -PassThru -NoNewWindow
+            $rcNv = if ($pNv) { $pNv.ExitCode } else { -1 }
+            if ($rcNv -eq 0 -or $rcNv -eq 3010) {
+                Write-Host "  [OK] NVIDIA App/GeForce instalado (codigo $rcNv)." -ForegroundColor Green
+            } else {
+                Write-Host "  [AVISO] NVIDIA installer retorno codigo $rcNv." -ForegroundColor Yellow
+            }
         }
         if ($wgPath -and (($auditInfo.GpuVendors -contains "Intel") -or ($auditInfo.CpuVendor -eq "Intel"))) {
             Write-Host "  -> Instalando Intel Driver & Support Assistant (Chipset / Graficos Intel)..." -ForegroundColor Yellow
-            Start-Process -FilePath $wgPath -ArgumentList "install --id Intel.IntelDriverAndSupportAssistant -e --silent --accept-package-agreements --accept-source-agreements" -Wait -PassThru -NoNewWindow | Out-Null
+            $pIn = Start-Process -FilePath $wgPath -ArgumentList "install --id Intel.IntelDriverAndSupportAssistant -e --source winget --silent --accept-package-agreements --accept-source-agreements" -Wait -PassThru -NoNewWindow
+            $rcIn = if ($pIn) { $pIn.ExitCode } else { -1 }
+            if ($rcIn -eq 0 -or $rcIn -eq 3010) {
+                Write-Host "  [OK] Intel Driver & Support Assistant instalado (codigo $rcIn)." -ForegroundColor Green
+            } else {
+                Write-Host "  [AVISO] Intel DSA installer retorno codigo $rcIn." -ForegroundColor Yellow
+            }
         }
         if (($auditInfo.GpuVendors -contains "AMD") -and $auditInfo.GenericGpu) {
-            Write-Host "  -> Abriendo pagina oficial de drivers AMD Radeon..." -ForegroundColor Yellow
-            try { Start-Process "https://www.amd.com/en/support/download/drivers.html" -ErrorAction Stop } catch {}
+            Write-Host "  -> Portal oficial AMD Radeon: https://www.amd.com/en/support/download/drivers.html" -ForegroundColor Yellow
+            if (-not $isAdmin) { try { Start-Process "https://www.amd.com/en/support/download/drivers.html" -ErrorAction Stop } catch { Write-Verbose $_.Exception.Message } }
         }
     }
 
     # Capa 3: Microsoft Update Catalog por Hardware ID exacto para perifericos/impresoras sin resolver
     $uniqueQueries = @($auditInfo.CatalogQueries | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique | Select-Object -First 4)
     if ($uniqueQueries.Count -gt 0 -and ($auditInfo.GenericGpu -or $auditInfo.BadDevs.Count -gt 0 -or $auditInfo.PrinterIssues.Count -gt 0)) {
-        Write-Host "  -> Consultando Microsoft Update Catalog por HardwareID / Modelo para descarga manual si falta:" -ForegroundColor Cyan
+        Write-Host "  -> Consultando Microsoft Update Catalog por HardwareID / Modelo:" -ForegroundColor Cyan
         foreach ($q in $uniqueQueries) {
             $enc = [System.Uri]::EscapeDataString($q)
             $catUrl = "https://www.catalog.update.microsoft.com/Search.aspx?q=$enc"
             Write-Host "     * $q -> $catUrl" -ForegroundColor Gray
-            try { Start-Process $catUrl -ErrorAction Stop } catch {}
+            if (-not $isAdmin) { try { Start-Process $catUrl -ErrorAction Stop } catch { Write-Verbose $_.Exception.Message } }
         }
     }
 }
 
 # INTERVENCION UNIFICADA: MODO AUTO-PILOTO (1-CLIC)
 $algoPendiente = $driverAudit.HasIssues -or (-not $wingetPath) -or ($Faltantes.Count -gt 0) -or $clockNeedsSync
+$installFailures = 0
 
 if ($algoPendiente) {
     Write-Host "==============================================================================" -ForegroundColor DarkYellow
@@ -584,16 +689,34 @@ if ($algoPendiente) {
         Write-Host "💀 Sin conexion a Internet. Imposible descargar drivers, Winget o suministros." -ForegroundColor Red
     } else {
         $eleccion = Read-Host "¿Ejecutar MODO AUTO-PILOTO (1-Clic: Punto de Restauracion + Drivers + Winget + Runtimes/Apps)? (S/N)"
-        if ($eleccion -match "^[sS]") {
-            # 1. Punto de Restauracion preventivo
+        if ($eleccion -match '^[sSyY]') {
+            # 1. Punto de Restauracion preventivo vía CIM (compatible PS 5.1/7+)
             if ($isAdmin) {
-                Write-Host "`n[1/5] Creando Punto de Restauracion preventivo..." -ForegroundColor Cyan
+                Write-Host "`n[1/5] Creando Punto de Restauracion preventivo en $sysDriveRoot..." -ForegroundColor Cyan
                 try {
-                    Enable-ComputerRestore -Drive "C:\" -ErrorAction Stop
-                    Checkpoint-Computer -Description "SoftTech_AutoPiloto_Suministros" -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
-                    Write-Host "  [OK] Respaldo preventivo asegurado." -ForegroundColor Green
+                    [void](Invoke-CimMethod -Namespace "root/default" -ClassName "SystemRestore" -MethodName "Enable" -Arguments @{ Drive = $sysDriveRoot } -ErrorAction Stop)
+                    $rpRes = Invoke-CimMethod -Namespace "root/default" -ClassName "SystemRestore" -MethodName "CreateRestorePoint" -Arguments @{
+                        Description      = "SoftTech_AutoPiloto_Suministros"
+                        RestorePointType = [uint32]0
+                        EventType        = [uint32]100
+                    } -ErrorAction Stop
+                    if ($rpRes -and $rpRes.ReturnValue -eq 0) {
+                        Write-Host "  [OK] Respaldo preventivo asegurado." -ForegroundColor Green
+                    } else {
+                        Write-Host "  [INFO] Punto de restauracion retorno codigo $($rpRes.ReturnValue)." -ForegroundColor DarkGray
+                    }
                 } catch {
-                    Write-Host "  [INFO] Punto de restauracion omitido (cooldown 24h o deshabilitado): $($_.Exception.Message)" -ForegroundColor DarkGray
+                    if ((Get-Command Enable-ComputerRestore -ErrorAction SilentlyContinue) -and (Get-Command Checkpoint-Computer -ErrorAction SilentlyContinue)) {
+                        try {
+                            Enable-ComputerRestore -Drive $sysDriveRoot -ErrorAction Stop
+                            Checkpoint-Computer -Description "SoftTech_AutoPiloto_Suministros" -RestorePointType "MODIFY_SETTINGS" -ErrorAction Stop
+                            Write-Host "  [OK] Respaldo preventivo asegurado." -ForegroundColor Green
+                        } catch {
+                            Write-Host "  [INFO] Punto de restauracion omitido: $($_.Exception.Message)" -ForegroundColor DarkGray
+                        }
+                    } else {
+                        Write-Host "  [INFO] Punto de restauracion omitido: $($_.Exception.Message)" -ForegroundColor DarkGray
+                    }
                 }
             }
 
@@ -606,7 +729,7 @@ if ($algoPendiente) {
                     if ($LASTEXITCODE -eq 0) {
                         Write-Host "  [OK] Reloj sincronizado: $(Get-Date -Format 'yyyy-MM-dd HH:mm')." -ForegroundColor Green
                     } else {
-                        Write-Host "  [AVISO] w32tm retorno codigo $LASTEXITCODE (desfase CMOS elevado; ajustar fecha manualmente en BIOS/Windows)." -ForegroundColor DarkYellow
+                        Write-Host "  [AVISO] w32tm retorno codigo $LASTEXITCODE (desfase CMOS elevado; ajustar fecha manualmente)." -ForegroundColor DarkYellow
                     }
                 } catch {
                     Write-Host "  [AVISO] Error al sincronizar reloj: $($_.Exception.Message)" -ForegroundColor DarkYellow
@@ -619,7 +742,7 @@ if ($algoPendiente) {
                 $wingetPath = Install-WingetWithoutStore
             }
 
-            # 4. Resolver Drivers (GPU, CPU, Perifericos e Impresoras)
+            # 4. Resolver Drivers
             if ($driverAudit.HasIssues) {
                 Write-Host "`n[4/5] Resolviendo drivers faltantes..." -ForegroundColor Cyan
                 Invoke-DriversAutoResolve -auditInfo $driverAudit -wgPath $wingetPath
@@ -632,24 +755,25 @@ if ($algoPendiente) {
                     $installed = $false
                     if ($wingetPath) {
                         Write-Host "📦 Forjando: $($paquete.Nombre) [$($paquete.WingetId)]..." -ForegroundColor Yellow
-                        # Usar --source winget evita el error 0x8a15005e (-1978335138) cuando msstore falla por certificado en equipos sin configurar
                         $argString = "install --id $($paquete.WingetId) -e --source winget --silent --accept-package-agreements --accept-source-agreements"
                         $pInst = Start-Process -FilePath $wingetPath -ArgumentList $argString -Wait -PassThru -NoNewWindow
-                        if ($pInst.ExitCode -eq 0 -or $pInst.ExitCode -eq 3010) {
+                        $rcInst = if ($pInst) { $pInst.ExitCode } else { -1 }
+                        if ($rcInst -eq 0 -or $rcInst -eq 3010) {
                             $installed = $true
                             Write-Host "  [INSTALADO]: $($paquete.Nombre) anadido al arsenal." -ForegroundColor Green
-                        } elseif ($pInst.ExitCode -eq -1978335138) {
+                        } elseif ($rcInst -eq -1978335138) {
                             Write-Host "  [AVISO]: Error de certificado/fuente Winget (0x8a15005e). Actualizando indice 'winget' y reintentando..." -ForegroundColor DarkYellow
                             & $wingetPath source update --name winget | Out-Null
                             $pRetry = Start-Process -FilePath $wingetPath -ArgumentList $argString -Wait -PassThru -NoNewWindow
-                            if ($pRetry.ExitCode -eq 0 -or $pRetry.ExitCode -eq 3010) {
+                            $rcRetry = if ($pRetry) { $pRetry.ExitCode } else { -1 }
+                            if ($rcRetry -eq 0 -or $rcRetry -eq 3010) {
                                 $installed = $true
                                 Write-Host "  [INSTALADO]: $($paquete.Nombre) anadido al arsenal." -ForegroundColor Green
                             } else {
-                                Write-Host "  [AVISO]: Winget retorno codigo $($pRetry.ExitCode) para $($paquete.Nombre)." -ForegroundColor DarkYellow
+                                Write-Host "  [AVISO]: Winget retorno codigo $rcRetry para $($paquete.Nombre)." -ForegroundColor DarkYellow
                             }
                         } else {
-                            Write-Host "  [AVISO]: Winget retorno codigo $($pInst.ExitCode) para $($paquete.Nombre)." -ForegroundColor DarkYellow
+                            Write-Host "  [AVISO]: Winget retorno codigo $rcInst para $($paquete.Nombre)." -ForegroundColor DarkYellow
                         }
                     }
 
@@ -659,9 +783,16 @@ if ($algoPendiente) {
                             Write-Host "  [INSTALADO VIA DIRECTA]: $($paquete.Nombre) instalado correctamente." -ForegroundColor Green
                         }
                     }
+                    if (-not $installed) {
+                        $installFailures++
+                    }
                 }
             }
-            Write-Host "`n❄️ MODO AUTO-PILOTO COMPLETADO. Equipo listo y operativo." -ForegroundColor Green
+            if ($installFailures -eq 0) {
+                Write-Host "`n❄️ MODO AUTO-PILOTO COMPLETADO. Equipo listo y operativo." -ForegroundColor Green
+            } else {
+                Write-Host "`n[AVISO] MODO AUTO-PILOTO finalizado con $installFailures paquete(s) no instalado(s)." -ForegroundColor Yellow
+            }
         }
     }
 } else {
@@ -687,15 +818,42 @@ if ($pingWeb) {
             foreach ($pkgId in $packIds) {
                 Write-Host "  -> Instalando $pkgId..." -ForegroundColor Cyan
                 & $wingetPath install --id $pkgId -e --source winget --silent --accept-package-agreements --accept-source-agreements
-                if ($LASTEXITCODE -ne 0) {
+                if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) {
+                    $installFailures++
                     Write-Host "  [AVISO] Winget retorno codigo $LASTEXITCODE para $pkgId." -ForegroundColor DarkYellow
                 }
             }
+        } else {
+            $installFailures += $packIds.Count
+            Write-Host "  [ERROR] Winget no esta disponible; no se pudo instalar el pack seleccionado." -ForegroundColor Red
         }
     }
 }
+$finalExit = if ($installFailures -gt 0) { 1 } else { 0 }
+$finalStatus = if ($finalExit -eq 0) { "OK" } else { "ERROR" }
+
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "     EL JUICIO DE LA PLAGA HA CONCLUIDO. ARRODILLATE.                         " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host ""
-Read-Host "Presiona Enter para disolver el oraculo..."
+
+if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+    Write-SoftTechModuleResult -ModuleId "AuditoriaSuministros_LaPlaga" -ExitCode $finalExit -Status $finalStatus -Data @{
+        windowsActivated = $activado
+        officeInstalled  = $officeInstalled
+        driverIssues     = $driverAudit.HasIssues
+        wingetPresent    = [bool]$wingetPath
+        missingCount     = $Faltantes.Count
+        installFailures  = $installFailures
+        internetOk       = $pingWeb
+        clockNeedsSync   = $clockNeedsSync
+    }
+}
+
+if (Get-Command Wait-SoftTechExit -ErrorAction SilentlyContinue) {
+    Wait-SoftTechExit -Prompt "Presiona Enter para disolver el oraculo..." -ExitCode $finalExit
+} elseif (-not $isUnattended) {
+    [void](Read-Host "Presiona Enter para disolver el oraculo...")
+}
+
+exit $finalExit

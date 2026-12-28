@@ -5,6 +5,7 @@
   PROPÓSITO: Centinela de Actualizaciones Dual:
              - Modo Escritorio (Instalado): actualiza vía Windows Installer (.msi)
              - Modo Portable: descarga solo SoftTech_Suite.exe y reemplaza in-place
+             Con verificación obligatoria de SHA256SUMS.txt + Authenticode.
   AUTOR: La Plaga / SoftTech Solutions // SirDurand1708
 ================================================================================
 #>
@@ -13,15 +14,6 @@ param(
     [string]$HostExe = "",
     [int]$HostPid = 0
 )
-
-try {
-    $OutputEncoding = [System.Text.Encoding]::UTF8
-    if ([System.Console]::Title) {
-        try {
-            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        } catch {}
-    }
-} catch {}
 
 $scriptRoot = if ($PSScriptRoot) {
     $PSScriptRoot
@@ -32,6 +24,85 @@ $scriptRoot = if ($PSScriptRoot) {
 } else {
     ""
 }
+
+$commonLibPath = if ($scriptRoot) { Join-Path (Split-Path -Parent $scriptRoot) "LIB\SoftTech.Common.psm1" } else { "" }
+if ($commonLibPath -and (Test-Path -LiteralPath $commonLibPath)) {
+    Import-Module -Name $commonLibPath -Force -ErrorAction SilentlyContinue
+}
+
+if (Get-Command Initialize-SoftTechConsole -ErrorAction SilentlyContinue) {
+    Initialize-SoftTechConsole -Title "SOFTTECH // CENTINELA DE ACTUALIZACIONES SOBERANAS"
+} else {
+    try {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+        $global:OutputEncoding = [System.Text.Encoding]::UTF8
+        if ([System.Console]::Title) { $Host.UI.RawUI.WindowTitle = "SOFTTECH // CENTINELA DE ACTUALIZACIONES SOBERANAS" }
+    } catch {
+        Write-Verbose "Init consola omitida: $($_.Exception.Message)"
+    }
+}
+
+$isUnattended = ($env:SOFTTECH_UNATTENDED -eq "1" -or [Console]::IsInputRedirected)
+$isAdmin = if (Get-Command Test-SoftTechAdmin -ErrorAction SilentlyContinue) {
+    Test-SoftTechAdmin
+} else {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function ConvertFrom-Sha256SumsText {
+    param([string]$Content)
+    $map = @{}
+    if ([string]::IsNullOrWhiteSpace($Content)) { return $map }
+    foreach ($line in ($Content -split "`r?`n")) {
+        $trimmed = $line.Trim()
+        if ([string]::IsNullOrWhiteSpace($trimmed) -or $trimmed.StartsWith("#")) { continue }
+        if ($trimmed -match '^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$') {
+            $hash = $matches[1].ToUpperInvariant()
+            $rawName = $matches[2].Trim() -replace '^\./', ''
+            $baseName = [System.IO.Path]::GetFileName($rawName)
+            if (-not [string]::IsNullOrWhiteSpace($baseName)) {
+                $map[$baseName.ToLowerInvariant()] = $hash
+            }
+        }
+    }
+    return $map
+}
+
+function Get-SafeReleaseUrl {
+    param(
+        [string]$CandidateUrl,
+        [string]$Owner,
+        [string]$Repo
+    )
+    $fallback = "https://github.com/$Owner/$Repo/releases"
+    if ([string]::IsNullOrWhiteSpace($CandidateUrl) -or $CandidateUrl -match '["\s\r\n\0]') { return $fallback }
+    $uri = $null
+    if (-not [System.Uri]::TryCreate($CandidateUrl, [System.UriKind]::Absolute, [ref]$uri)) { return $fallback }
+    if ($uri.Scheme -ne 'https' -or $uri.Host -ne 'github.com') { return $fallback }
+    $expectedPrefix = "/$Owner/$Repo/"
+    if (-not $uri.AbsolutePath.StartsWith($expectedPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { return $fallback }
+    if ($CandidateUrl -match '(?:\.\.|%2e%2e)') { return $fallback }
+    return $uri.AbsoluteUri
+}
+
+function Exit-Updater {
+    param(
+        [int]$ExitCode = 0,
+        [string]$Status = "OK",
+        [hashtable]$Data = @{}
+    )
+    if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+        Write-SoftTechModuleResult -ModuleId "Actualizador_LaPlaga" -ExitCode $ExitCode -Status $Status -Data $Data
+    }
+    if (Get-Command Wait-SoftTechExit -ErrorAction SilentlyContinue) {
+        Wait-SoftTechExit -Prompt "`n Presiona Enter para finalizar..." -ExitCode $ExitCode
+    } elseif (-not $isUnattended) {
+        [void](Read-Host "`n Presiona Enter para finalizar...")
+    }
+    exit $ExitCode
+}
+
 $currentVersion = "v4.5.1"
 $manifestCandidates = @()
 if ($scriptRoot) {
@@ -52,7 +123,9 @@ foreach ($mc in $manifestCandidates) {
                 $currentVersion = if ($verStr.StartsWith("v")) { $verStr } else { "v$verStr" }
                 break
             }
-        } catch {}
+        } catch {
+            Write-Verbose "No se pudo leer manifiesto '$mc': $($_.Exception.Message)"
+        }
     }
 }
 
@@ -61,8 +134,7 @@ $repoName = "SoftTech"
 $apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases/latest"
 $expectedThumb = "D260F3272A8F3F35ADA246F52D3D2780293D5387"
 
-$Host.UI.RawUI.WindowTitle = "SOFTTECH // CENTINELA DE ACTUALIZACIONES SOBERANAS"
-Clear-Host
+if (-not $isUnattended) { Clear-Host }
 
 # Resolver modo de ejecucion: Installed | Portable | Standalone
 if ([string]::IsNullOrWhiteSpace($RunMode) -and $env:SOFTTECH_RUN_MODE) { $RunMode = $env:SOFTTECH_RUN_MODE }
@@ -84,15 +156,14 @@ if ([string]::IsNullOrWhiteSpace($RunMode)) {
     }
 }
 
-$canInPlacePortable = ($RunMode -eq "Portable" -and $HostExe -and ($HostExe -match '\.exe$') -and ($HostExe -notmatch '\\(powershell|pwsh)\.exe$') -and (Test-Path -LiteralPath $HostExe))
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$canInPlacePortable = ($RunMode -eq "Portable" -and $HostExe -and ($HostExe -notmatch '["\r\n\0]') -and (-not $HostExe.EndsWith('\')) -and ($HostExe -match '\.exe$') -and ($HostExe -notmatch '\\(powershell|pwsh)\.exe$') -and (Test-Path -LiteralPath $HostExe))
 
 Write-Host ""
 Write-Host " ====================================================================" -ForegroundColor Cyan
 Write-Host "     🔄 LA PLAGA: CENTINELA DE ACTUALIZACIONES & SINCRONIZACIÓN 🔄   " -ForegroundColor White
 Write-Host " ====================================================================" -ForegroundColor Cyan
-Write-Host "   Consulta oficial de releases en GitHub para verificar novedades,   " -ForegroundColor DarkGray
-Write-Host "   parches del kernel y actualizar según tu edición instalada.       " -ForegroundColor DarkGray
+Write-Host "   Consulta oficial de releases en GitHub con verificación SHA-256   " -ForegroundColor DarkGray
+Write-Host "   obligatoria (SHA256SUMS.txt) y firma Authenticode.                " -ForegroundColor DarkGray
 Write-Host " --------------------------------------------------------------------" -ForegroundColor DarkCyan
 Write-Host ""
 Write-Host " [*] Versión local en ejecución : $currentVersion" -ForegroundColor White
@@ -108,11 +179,10 @@ $script:UseGhCli = $false
 $ghToken = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } elseif ($env:GH_TOKEN) { $env:GH_TOKEN } else { $null }
 
 try {
-    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-    try { [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]12288 } catch {}
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
     $headers = @{ "User-Agent" = "SoftTech-Sovereign-Updater" }
     if ($ghToken) { $headers["Authorization"] = "Bearer $ghToken" }
-    $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 10 -ErrorAction Stop
+    $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 10 -MaximumRedirection 0 -ErrorAction Stop
 } catch {
     $apiErr = $_.Exception.Message
     $ghCmd = Get-Command gh.exe -ErrorAction SilentlyContinue
@@ -120,10 +190,12 @@ try {
         try {
             $ghJson = & $ghCmd.Source api "repos/$repoOwner/$repoName/releases/latest" 2>$null
             if ($LASTEXITCODE -eq 0 -and $ghJson) {
-                $release = $ghJson | ConvertFrom-Json
+                $release = ($ghJson -join "`n") | ConvertFrom-Json
                 $script:UseGhCli = $true
             }
-        } catch {}
+        } catch {
+            Write-Verbose "Fallo fallback gh cli: $($_.Exception.Message)"
+        }
     }
     if (-not $release) {
         Write-Host ""
@@ -131,18 +203,16 @@ try {
         Write-Host "     Detalle API: $apiErr" -ForegroundColor DarkYellow
         if ($apiErr -match "403|404") {
             Write-Host "     NOTA: Si el repositorio '$repoOwner/$repoName' es PRIVADO, GitHub devuelve 403/404 sin autenticacion." -ForegroundColor Yellow
-            Write-Host "     Solucion: Haz el repositorio publico en GitHub o inicia sesion en este equipo con 'gh auth login'." -ForegroundColor Cyan
+            Write-Host "     Solucion: Haz el repositorio publico en GitHub o inicia sesion con 'gh auth login'." -ForegroundColor Cyan
         }
         Write-Host "     URL Releases: https://github.com/$repoOwner/$repoName/releases" -ForegroundColor Gray
-        Write-Host ""
-        if (-not [Console]::IsInputRedirected) { Read-Host " Presiona Enter para continuar..." }
-        exit
+        Exit-Updater -ExitCode 1 -Status "ERROR" -Data @{ localVersion = $currentVersion; error = $apiErr; runMode = $RunMode }
     }
 }
 
 $latestTag = if ($release.tag_name) { $release.tag_name.Trim() } else { $currentVersion }
 $releaseTitle = if ($release.name) { $release.name } else { "SoftTech Sovereign Release" }
-$releaseUrl = if ($release.html_url) { $release.html_url } else { "https://github.com/$repoOwner/$repoName/releases" }
+$releaseUrl = Get-SafeReleaseUrl -CandidateUrl ([string]$release.html_url) -Owner $repoOwner -Repo $repoName
 $releaseBody = if ($release.body) { $release.body.Trim() } else { "Sin notas de versión disponibles." }
 
 # Localizar assets descargables
@@ -182,28 +252,74 @@ foreach ($line in $previewLines) {
     Write-Host "   $line" -ForegroundColor Gray
 }
 
-function Get-VerifiedAsset {
-    param (
-        [string]$Url,
-        [string]$FileName,
-        [string]$DestPath
+if ($isUnattended) {
+    if (Get-Command Write-SoftTechModuleResult -ErrorAction SilentlyContinue) {
+        Write-SoftTechModuleResult -ModuleId "Actualizador_LaPlaga" -ExitCode 0 -Status "OK" -Data @{
+            localVersion = $currentVersion
+            latestTag    = $latestTag
+            isNewer      = $isNewer
+            runMode      = $RunMode
+        }
+    }
+    exit 0
+}
+
+function Set-PrivateDirAcl {
+    param([Parameter(Mandatory = $true)][string]$DirPath)
+    try {
+        $acl = Get-Acl -LiteralPath $DirPath -ErrorAction Stop
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($existingRule in @($acl.Access)) {
+            [void]$acl.RemoveAccessRule($existingRule)
+        }
+        $meSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+        $sysSid = [System.Security.Principal.SecurityIdentifier]::new("S-1-5-18")
+        $admSid = [System.Security.Principal.SecurityIdentifier]::new("S-1-5-32-544")
+        foreach ($sid in @($meSid, $sysSid, $admSid)) {
+            $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")
+            $acl.AddAccessRule($rule)
+        }
+        Set-Acl -LiteralPath $DirPath -AclObject $acl -ErrorAction Stop
+    } catch {
+        Write-Verbose "No se pudo endurecer ACL de '$DirPath': $($_.Exception.Message)"
+    }
+}
+
+function New-UpdaterWorkDir {
+    $dir = Join-Path ([System.IO.Path]::GetTempPath()) ("SoftTech_Upd_" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
+    Set-PrivateDirAcl -DirPath $dir
+    return $dir
+}
+
+function Download-ReleaseFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$FileName,
+        [Parameter(Mandatory = $true)][string]$DestPath
     )
-
-    Write-Host "`n [*] Descargando $FileName..." -ForegroundColor Cyan
-    Write-Host "     Destino: $DestPath" -ForegroundColor DarkGray
-
+    if ($FileName -notmatch '^[A-Za-z0-9._-]+$') {
+        throw "Nombre de asset no valido: '$FileName'."
+    }
     if ($script:UseGhCli) {
+        if ($latestTag -notmatch '^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9._-]+)?$') {
+            throw "Tag de release no valido para gh cli: '$latestTag'."
+        }
         $ghCmd = Get-Command gh.exe -ErrorAction Stop
         $destDir = Split-Path -Parent $DestPath
         & $ghCmd.Source release download $latestTag --repo "$repoOwner/$repoName" --pattern $FileName --dir $destDir --clobber
         $dlOrig = Join-Path $destDir $FileName
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dlOrig)) {
-            throw "gh release download retorno codigo $LASTEXITCODE."
+            throw "gh release download retornó código $LASTEXITCODE para '$FileName'."
         }
         if ($dlOrig -ne $DestPath) {
             Move-Item -LiteralPath $dlOrig -Destination $DestPath -Force
         }
     } else {
+        $uri = $null
+        if (-not [System.Uri]::TryCreate($Url, [System.UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -ne 'https' -or ($uri.Host -notin @('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'))) {
+            throw "URL de descarga no permitida (se exige HTTPS en GitHub): $Url"
+        }
         $wc = New-Object System.Net.WebClient
         try {
             $wc.Headers.Add("User-Agent", "SoftTech-Downloader")
@@ -213,17 +329,93 @@ function Get-VerifiedAsset {
             $wc.Dispose()
         }
     }
+}
+
+function Get-ReleaseSha256Map {
+    param([Parameter(Mandatory = $true)][string]$WorkDir)
+    $sumsAsset = $release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
+    if (-not $sumsAsset) {
+        throw "El release '$latestTag' no incluye SHA256SUMS.txt. Actualización abortada por política de integridad."
+    }
+    $sumsPath = Join-Path $WorkDir "SHA256SUMS.txt"
+    Download-ReleaseFile -Url ([string]$sumsAsset.browser_download_url) -FileName "SHA256SUMS.txt" -DestPath $sumsPath
+    $content = Get-Content -LiteralPath $sumsPath -Raw -Encoding UTF8 -ErrorAction Stop
+    $map = ConvertFrom-Sha256SumsText -Content $content
+    if ($map.Count -eq 0) {
+        throw "SHA256SUMS.txt descargado está vacío o tiene formato inválido. Actualización abortada."
+    }
+    return $map
+}
+
+function Get-VerifiedAsset {
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$FileName,
+        [Parameter(Mandatory = $true)][string]$DestPath,
+        [Parameter(Mandatory = $true)][hashtable]$Sha256Map
+    )
+
+    $lookupKey = $FileName.ToLowerInvariant()
+    if (-not $Sha256Map.ContainsKey($lookupKey)) {
+        throw "El archivo '$FileName' no figura en SHA256SUMS.txt del release '$latestTag'. Actualización abortada."
+    }
+    $expectedHash = $Sha256Map[$lookupKey]
+
+    Write-Host "`n [*] Descargando $FileName..." -ForegroundColor Cyan
+    Write-Host "     Destino: $DestPath" -ForegroundColor DarkGray
+
+    Download-ReleaseFile -Url $Url -FileName $FileName -DestPath $DestPath
 
     $sizeMB = [math]::Round((Get-Item -LiteralPath $DestPath).Length / 1MB, 2)
-    Write-Host " [OK] Descarga completada con éxito ($sizeMB MB)." -ForegroundColor Green
+    Write-Host " [OK] Descarga completada ($sizeMB MB). Verificando SHA-256..." -ForegroundColor Green
 
-    $sig = Get-AuthenticodeSignature -FilePath $DestPath -ErrorAction SilentlyContinue
-    $validStates = @("Valid", "UnknownError")
-    if (-not $sig -or ($validStates -notcontains $sig.Status) -or -not $sig.SignerCertificate -or ($sig.SignerCertificate.Thumbprint -ne $expectedThumb)) {
+    # 1. Verificación criptográfica SHA-256 obligatoria
+    $actualHash = (Get-FileHash -LiteralPath $DestPath -Algorithm SHA256 -ErrorAction Stop).Hash.ToUpperInvariant()
+    if ($actualHash -ne $expectedHash) {
         Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
-        throw "El binario descargado no supera la verificacion Authenticode ($($sig.Status)). Ejecucion abortada."
+        throw "SHA-256 NO coincide para '$FileName'. Esperado: $expectedHash | Obtenido: $actualHash. Ejecución abortada."
     }
-    Write-Host " [OK] Firma Authenticode verificada ($($sig.SignerCertificate.Thumbprint))." -ForegroundColor DarkCyan
+    Write-Host " [OK] Hash SHA-256 verificado contra SHA256SUMS.txt ($actualHash)." -ForegroundColor DarkCyan
+
+    # 2. Verificación Authenticode endurecida
+    $sig = Get-AuthenticodeSignature -FilePath $DestPath -ErrorAction SilentlyContinue
+    if (-not $sig) {
+        Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+        throw "No se pudo consultar la firma Authenticode de '$FileName'. Ejecución abortada."
+    }
+
+    switch ([string]$sig.Status) {
+        "HashMismatch" {
+            Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+            throw "Firma Authenticode alterada (HashMismatch) en '$FileName'. Ejecución abortada."
+        }
+        "NotTrusted" {
+            Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+            throw "Firma Authenticode no confiable (NotTrusted) en '$FileName'. Ejecución abortada."
+        }
+        "Valid" {
+            Write-Host " [OK] Firma Authenticode válida ($($sig.SignerCertificate.Thumbprint))." -ForegroundColor DarkCyan
+        }
+        "UnknownError" {
+            if (-not $sig.SignerCertificate -or $sig.SignerCertificate.Thumbprint -ne $expectedThumb -or $sig.SignerCertificate.NotAfter -le (Get-Date)) {
+                Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+                throw "Firma autofirmada expirada o con thumbprint inesperado en '$FileName'. Ejecución abortada."
+            }
+            Write-Host " [OK] Firma autofirmada del proyecto verificada ($expectedThumb)." -ForegroundColor DarkCyan
+        }
+        "NotSigned" {
+            Write-Host " [AVISO] Binario SIN firma Authenticode (integridad verificada por SHA256SUMS.txt oficial)." -ForegroundColor Yellow
+            $confUnsigned = Read-Host " ¿Confirmas continuar con este binario sin firma digital? (S/N)"
+            if ($confUnsigned -notmatch '^(?i)(?:s|si|sí|y|yes)$') {
+                Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+                throw "Ejecución cancelada por el usuario (binario sin firma Authenticode)."
+            }
+        }
+        default {
+            Remove-Item -LiteralPath $DestPath -Force -ErrorAction SilentlyContinue
+            throw "Estado de firma Authenticode no permitido ('$($sig.Status)') en '$FileName'. Ejecución abortada."
+        }
+    }
 }
 
 function Get-InstalledSuiteExePath {
@@ -242,62 +434,101 @@ function Get-InstalledSuiteExePath {
 function Invoke-InstalledMsiUpgrade {
     if (-not $isAdmin) {
         Write-Host "`n [*] Se requieren privilegios de Administrador para actualizar vía Windows Installer..." -ForegroundColor Yellow
-        $elevArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -RunMode Installed -HostExe `"$HostExe`" -HostPid $HostPid"
-        Start-Process -FilePath "powershell.exe" -ArgumentList $elevArgs -Verb RunAs
-        exit 0
+        $selfPath = if ($PSCommandPath) { $PSCommandPath } else { $MyInvocation.MyCommand.Path }
+        $passArgs = @("-RunMode", "Installed")
+        if ($HostExe -and ($HostExe -notmatch '["\r\n\0]') -and (-not $HostExe.EndsWith('\'))) {
+            $passArgs += @("-HostExe", $HostExe)
+        }
+        if ($HostPid -gt 0) {
+            $passArgs += @("-HostPid", [string]$HostPid)
+        }
+        if (Get-Command Assert-SoftTechAdmin -ErrorAction SilentlyContinue) {
+            [void](Assert-SoftTechAdmin -ScriptPath $selfPath -PassThruArgs $passArgs)
+        }
+        $hostExec = (Get-Process -Id $PID).Path
+        $elevArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$selfPath`"") + $passArgs
+        $pElev = Start-Process -FilePath $hostExec -ArgumentList $elevArgs -Verb RunAs -Wait -PassThru
+        exit $(if ($pElev) { $pElev.ExitCode } else { 2 })
     }
 
-    if ($msiAsset) {
-        $msiUrl = $msiAsset.browser_download_url
-        $msiName = $msiAsset.name
-        $tmpMsi = Join-Path $env:TEMP "SoftTech_Setup_$latestTag.msi"
-        Get-VerifiedAsset -Url $msiUrl -FileName $msiName -DestPath $tmpMsi
+    $workDir = New-UpdaterWorkDir
+    try {
+        $shaMap = Get-ReleaseSha256Map -WorkDir $workDir
+        if ($msiAsset) {
+            $msiUrl = [string]$msiAsset.browser_download_url
+            $msiName = [string]$msiAsset.name
+            $tmpMsi = Join-Path $workDir $msiName
+            Get-VerifiedAsset -Url $msiUrl -FileName $msiName -DestPath $tmpMsi -Sha256Map $shaMap
 
-        Write-Host "`n [*] Cerrando instancias activas de SoftTech para actualizar sin bloqueos..." -ForegroundColor Yellow
-        Get-Process -Name "SoftTech_Suite", "Purificador_Descargas" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Milliseconds 800
+            Write-Host "`n [*] Cerrando instancias activas de SoftTech para actualizar sin bloqueos..." -ForegroundColor Yellow
+            Get-Process -Name "SoftTech_Suite", "Purificador_Descargas" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 800
 
-        Write-Host " [*] Ejecutando Windows Installer (msiexec /i)..." -ForegroundColor Cyan
-        $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$tmpMsi`" /qb" -Wait -PassThru
-        Remove-Item -LiteralPath $tmpMsi -Force -ErrorAction SilentlyContinue
+            Write-Host " [*] Ejecutando Windows Installer (msiexec /i)..." -ForegroundColor Cyan
+            $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$tmpMsi`" /qb" -Wait -PassThru
 
-        $installedExe = Get-InstalledSuiteExePath
-        if ($proc.ExitCode -eq 0) {
-            Write-Host " [OK] Actualización vía Windows Installer completada." -ForegroundColor Green
-            if ($installedExe) { Start-Process -FilePath $installedExe }
-        } elseif ($proc.ExitCode -eq 3010) {
-            Write-Host " [!] Actualización completada (código 3010: se recomienda reiniciar Windows)." -ForegroundColor Yellow
-            if ($installedExe) { Start-Process -FilePath $installedExe }
-        } elseif ($proc.ExitCode -eq 1602) {
-            Write-Host " [!] Actualización cancelada por el usuario." -ForegroundColor Yellow
-            if ($installedExe) { Start-Process -FilePath $installedExe }
+            $installedExe = Get-InstalledSuiteExePath
+            if ($proc -and $proc.ExitCode -eq 0) {
+                Write-Host " [OK] Actualización vía Windows Installer completada." -ForegroundColor Green
+                if ($installedExe) { Start-Process -FilePath $installedExe }
+            } elseif ($proc -and $proc.ExitCode -eq 3010) {
+                Write-Host " [!] Actualización completada (código 3010: se recomienda reiniciar Windows)." -ForegroundColor Yellow
+                if ($installedExe) { Start-Process -FilePath $installedExe }
+            } elseif ($proc -and $proc.ExitCode -eq 1602) {
+                Write-Host " [!] Actualización cancelada por el usuario." -ForegroundColor Yellow
+                if ($installedExe) { Start-Process -FilePath $installedExe }
+                $script:UpgradeAborted = $true
+            } else {
+                $rc = if ($proc) { $proc.ExitCode } else { -1 }
+                throw "Windows Installer finalizó con código $rc."
+            }
+        } elseif ($setupExeAsset) {
+            Write-Host "`n [!] Este release no incluye .msi; usando instalador EXE de respaldo..." -ForegroundColor Yellow
+            $exeName = [string]$setupExeAsset.name
+            $tmpExe = Join-Path $workDir $exeName
+            Get-VerifiedAsset -Url ([string]$setupExeAsset.browser_download_url) -FileName $exeName -DestPath $tmpExe -Sha256Map $shaMap
+            $pSetup = Start-Process -FilePath $tmpExe -Verb RunAs -Wait -PassThru
+            $rcSetup = if ($pSetup) { $pSetup.ExitCode } else { -1 }
+            if ($rcSetup -eq 0 -or $rcSetup -eq 3010) {
+                Write-Host " [OK] Instalador EXE completado (código $rcSetup)." -ForegroundColor Green
+            } elseif ($rcSetup -eq 1602) {
+                Write-Host " [!] Instalación cancelada por el usuario." -ForegroundColor Yellow
+                $script:UpgradeAborted = $true
+            } else {
+                throw "El instalador EXE finalizó con código $rcSetup."
+            }
         } else {
-            Write-Host " [-] Windows Installer finalizó con código $($proc.ExitCode)." -ForegroundColor Red
+            throw "No se encontró instalador en el release $latestTag."
         }
-    } elseif ($setupExeAsset) {
-        Write-Host "`n [!] Este release aún no incluye .msi; usando instalador EXE de respaldo..." -ForegroundColor Yellow
-        $tmpExe = Join-Path $env:TEMP $setupExeAsset.name
-        Get-VerifiedAsset -Url $setupExeAsset.browser_download_url -FileName $setupExeAsset.name -DestPath $tmpExe
-        Start-Process -FilePath $tmpExe -Verb RunAs -Wait
-        Remove-Item -LiteralPath $tmpExe -Force -ErrorAction SilentlyContinue
-    } else {
-        throw "No se encontró instalador en el release $latestTag."
+    } finally {
+        if (Test-Path -LiteralPath $workDir) {
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 }
 
 function Invoke-PortableInPlaceUpgrade {
-    $assetName = if ($portableAsset) { $portableAsset.name } else { "SoftTech_Suite.exe" }
-    $downUrl = if ($portableAsset) { $portableAsset.browser_download_url } else { "https://github.com/$repoOwner/$repoName/releases/download/$latestTag/SoftTech_Suite.exe" }
-    $tmpNew = Join-Path $env:TEMP "SoftTech_Suite_Update_$latestTag.exe"
-    Get-VerifiedAsset -Url $downUrl -FileName $assetName -DestPath $tmpNew
+    $workDir = New-UpdaterWorkDir
+    $cleanupHere = $true
+    try {
+        $shaMap = Get-ReleaseSha256Map -WorkDir $workDir
+        $assetName = if ($portableAsset) { [string]$portableAsset.name } else { "SoftTech_Suite.exe" }
+        $downUrl = if ($portableAsset) { [string]$portableAsset.browser_download_url } else { "https://github.com/$repoOwner/$repoName/releases/download/$latestTag/SoftTech_Suite.exe" }
+        $tmpNew = Join-Path $workDir $assetName
+        Get-VerifiedAsset -Url $downUrl -FileName $assetName -DestPath $tmpNew -Sha256Map $shaMap
 
-    if ($canInPlacePortable) {
-        Write-Host "`n [*] Preparando reemplazo seguro de versión portable..." -ForegroundColor Cyan
-        Write-Host "     Objetivo: $HostExe" -ForegroundColor DarkGray
-        $helperScript = Join-Path $env:TEMP "SoftTech_PortableSwap.ps1"
-        $helperBody = @"
-param([int]`$TargetPid, [string]`$NewFile, [string]`$TargetFile)
+        if ($canInPlacePortable) {
+            Write-Host "`n [*] Preparando reemplazo seguro de versión portable..." -ForegroundColor Cyan
+            Write-Host "     Objetivo: $HostExe" -ForegroundColor DarkGray
+            $expectedNewHash = $shaMap[$assetName.ToLowerInvariant()]
+            $helperScript = Join-Path $workDir "SoftTech_PortableSwap.ps1"
+            $helperBody = @"
+param([int]`$TargetPid, [string]`$NewFile, [string]`$TargetFile, [string]`$WorkDir, [string]`$ExpectedSha256)
 Add-Type -AssemblyName PresentationFramework -ErrorAction SilentlyContinue
+`$actualSwapHash = (Get-FileHash -LiteralPath `$NewFile -Algorithm SHA256).Hash.ToUpperInvariant()
+if (`$actualSwapHash -ne `$ExpectedSha256.ToUpperInvariant()) {
+    throw "Verificacion SHA-256 fallida antes del reemplazo portable."
+}
 if (`$TargetPid -gt 0) {
     try {
         `$p = Get-Process -Id `$TargetPid -ErrorAction SilentlyContinue
@@ -323,7 +554,6 @@ for (`$i = 0; `$i -lt 30; `$i++) {
             throw "El archivo destino no se escribio correctamente."
         }
         Remove-Item -LiteralPath `$bakFile -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath `$NewFile -Force -ErrorAction SilentlyContinue
         `$swapped = `$true
         Start-Process -FilePath `$TargetFile
         break
@@ -335,7 +565,11 @@ for (`$i = 0; `$i -lt 30; `$i++) {
         Start-Sleep -Milliseconds 400
     }
 }
-if (-not `$swapped) {
+if (`$swapped) {
+    if (`$WorkDir -and (Test-Path -LiteralPath `$WorkDir)) {
+        Remove-Item -LiteralPath `$WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+} else {
     try {
         [System.Windows.MessageBox]::Show(
             "No se pudo reemplazar el ejecutable portable tras 12 segundos:`n`$lastErr`n`nLa nueva version verificada quedo guardada en:`n`$NewFile",
@@ -345,23 +579,39 @@ if (-not `$swapped) {
         ) | Out-Null
     } catch {}
 }
-Remove-Item -LiteralPath `$PSCommandPath -Force -ErrorAction SilentlyContinue
 "@
-        [System.IO.File]::WriteAllText($helperScript, $helperBody, [System.Text.UTF8Encoding]::new($false))
-        $argStr = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$helperScript`" -TargetPid $HostPid -NewFile `"$tmpNew`" -TargetFile `"$HostExe`""
-        Start-Process -FilePath "powershell.exe" -ArgumentList $argStr -WindowStyle Hidden
-        Write-Host " [OK] Reemplazo en curso. SoftTech Sovereign se reiniciará en segundos..." -ForegroundColor Green
-        Start-Sleep -Seconds 1
-        exit 0
-    } else {
-        $downloadsFolder = Join-Path $env:USERPROFILE "Downloads"
-        if (-not (Test-Path $downloadsFolder)) { $downloadsFolder = [Environment]::GetFolderPath("Desktop") }
-        $destPath = Join-Path $downloadsFolder "SoftTech_Suite.exe"
-        Move-Item -LiteralPath $tmpNew -Destination $destPath -Force
-        Write-Host " [OK] Guardado en: $destPath" -ForegroundColor Green
-        $launch = if (-not [Console]::IsInputRedirected) { Read-Host "`n ¿Deseas ejecutar el archivo descargado ahora mismo? (S/N, Default: S)" } else { "N" }
-        if ([string]::IsNullOrWhiteSpace($launch) -or $launch -match '^[sSyY]') {
-            Start-Process -FilePath $destPath
+            [System.IO.File]::WriteAllText($helperScript, $helperBody, [System.Text.UTF8Encoding]::new($true))
+            $hostPsExe = (Get-Process -Id $PID).Path
+            $argStr = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$helperScript`" -TargetPid $HostPid -NewFile `"$tmpNew`" -TargetFile `"$HostExe`" -WorkDir `"$workDir`" -ExpectedSha256 `"$expectedNewHash`""
+            Start-Process -FilePath $hostPsExe -ArgumentList $argStr -WindowStyle Hidden
+            $cleanupHere = $false
+            Write-Host " [OK] Reemplazo en curso. SoftTech Sovereign se reiniciará en segundos..." -ForegroundColor Green
+            Start-Sleep -Seconds 1
+            exit 0
+        } else {
+            $downloadsFolder = if (Get-Command Get-SoftTechFolder -ErrorAction SilentlyContinue) {
+                Get-SoftTechFolder -Name "Downloads"
+            } else {
+                Join-Path $env:USERPROFILE "Downloads"
+            }
+            if (-not $downloadsFolder -or -not (Test-Path -LiteralPath $downloadsFolder)) {
+                $downloadsFolder = if (Get-Command Get-SoftTechFolder -ErrorAction SilentlyContinue) {
+                    Get-SoftTechFolder -Name "Desktop"
+                } else {
+                    [Environment]::GetFolderPath("Desktop")
+                }
+            }
+            $destPath = Join-Path $downloadsFolder "SoftTech_Suite.exe"
+            Move-Item -LiteralPath $tmpNew -Destination $destPath -Force
+            Write-Host " [OK] Guardado en: $destPath" -ForegroundColor Green
+            $launch = Read-Host "`n ¿Deseas ejecutar el archivo descargado ahora mismo? (S/N, Default: S)"
+            if ([string]::IsNullOrWhiteSpace($launch) -or $launch -match '^(?i)(?:s|si|sí|y|yes)$') {
+                Start-Process -FilePath $destPath
+            }
+        }
+    } finally {
+        if ($cleanupHere -and (Test-Path -LiteralPath $workDir)) {
+            Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -369,6 +619,10 @@ Remove-Item -LiteralPath `$PSCommandPath -Force -ErrorAction SilentlyContinue
 Write-Host "`n ====================================================================" -ForegroundColor Cyan
 Write-Host "                         OPCIONES DE ACTUALIZACIÓN                    " -ForegroundColor White
 Write-Host " ====================================================================" -ForegroundColor Cyan
+
+$exitCode = 0
+$status = "OK"
+$script:UpgradeAborted = $false
 
 if ($RunMode -eq "Installed") {
     Write-Host "   [1] 🔄 Actualizar edición de Escritorio ahora (Windows Installer .msi)" -ForegroundColor Green
@@ -382,6 +636,8 @@ if ($RunMode -eq "Installed") {
             default { Write-Host "`n Cerrando centinela de actualizaciones..." -ForegroundColor DarkGray }
         }
     } catch {
+        $exitCode = 1
+        $status = "ERROR"
         Write-Host "`n [-] Error durante la actualización: $($_.Exception.Message)" -ForegroundColor Red
     }
 } elseif ($RunMode -eq "Portable") {
@@ -397,6 +653,8 @@ if ($RunMode -eq "Installed") {
             default { Write-Host "`n Cerrando centinela de actualizaciones..." -ForegroundColor DarkGray }
         }
     } catch {
+        $exitCode = 1
+        $status = "ERROR"
         Write-Host "`n [-] Error durante la actualización: $($_.Exception.Message)" -ForegroundColor Red
     }
 } else {
@@ -413,11 +671,20 @@ if ($RunMode -eq "Installed") {
             default { Write-Host "`n Cerrando centinela de actualizaciones..." -ForegroundColor DarkGray }
         }
     } catch {
+        $exitCode = 1
+        $status = "ERROR"
         Write-Host "`n [-] Error durante la actualización: $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 
-if (-not [Console]::IsInputRedirected) {
-    Write-Host "`n Presiona cualquier tecla para finalizar..." -ForegroundColor Gray
-    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+if ($script:UpgradeAborted -and $exitCode -eq 0) {
+    $exitCode = 2
+    $status = "ABORTED"
+}
+
+Exit-Updater -ExitCode $exitCode -Status $status -Data @{
+    localVersion = $currentVersion
+    latestTag    = $latestTag
+    isNewer      = $isNewer
+    runMode      = $RunMode
 }
